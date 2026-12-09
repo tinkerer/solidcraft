@@ -50,6 +50,11 @@ item count, including mass measurements and collider fits. **Cancel** or Esc
 returns to editing. Once Play starts, Editor View shows the assembly's joint
 symbols and origins as it moves. Press **Stop** to select and edit geometry again.
 
+A host can publish a preparation file beside a model. Opening that model loads the
+saved mass measurements and fitted moving colliders for the first Play run. Play
+still builds the live physics world and checks its initial contacts. See the
+[hosting guide](../packaging/propanes/README.md#publishing-play-data-with-a-model).
+
 After the first run, this browser can reuse saved mass and inertia measurements and
 fitted moving colliders, even after the page reloads. Changing a solid or its fitting
 options recomputes the affected entries. The simulation starts fresh each time.
