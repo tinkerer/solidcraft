@@ -264,7 +264,7 @@ pub fn run(root: &Path, site: Option<&str>, required: bool) -> Result<(), String
                 std::fs::write(&index, mark(&html, build)?).map_err(|e| format!("{}: {e}", index.display()))?;
             }
             // The wasm ran: the loading message is gone (started) or says why it couldn't start.
-            "(() => { const el = document.getElementById('solidcraft_loading'); return !el || !el.innerText.startsWith('Loading'); })()"
+            "(() => { const el = document.getElementById('solidcraft_loading'); return !el || !!el.querySelector('#solidcraft_loading_progress[hidden]'); })()"
         }
         None => {
             let registration = registration_script(root)?;
