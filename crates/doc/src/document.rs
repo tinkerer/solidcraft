@@ -7787,17 +7787,7 @@ impl Document {
     /// placement, each time searching the features.
     pub fn model_body_components(&self, state: &crate::ModelState) -> Vec<u64> {
         let features: std::collections::HashMap<u64, u64> = self.features.iter().rev().map(|f| (f.id, f.component)).collect();
-        state
-            .bodies
-            .iter()
-            .map(|b| {
-                if b.transferred || b.source_name.is_some() {
-                    b.component
-                } else {
-                    self.body_components.get(&b.name).copied().unwrap_or_else(|| features.get(&b.feature).copied().unwrap_or(0))
-                }
-            })
-            .collect()
+        state.bodies.iter().map(|body| self.model_body_component_with(body, |id| features.get(&id).copied())).collect()
     }
 
     /// The components that own a body in `state` ([`Document::model_body_component`] of each),

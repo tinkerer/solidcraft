@@ -100,6 +100,7 @@ cad-geom = { workspace = true }
 solidcraft-feature-cam = { workspace = true }
 solidcraft-doc = { workspace = true }
 solidcraft-dynamics = { workspace = true }
+solidcraft-physics = { workspace = true }
 solidcraft-io = { workspace = true }
 # Palette-role SVG validation shared with the UI icon renderer.
 solidcraft-icon-svg = { workspace = true }

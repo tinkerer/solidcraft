@@ -36,13 +36,15 @@ fn placed_bodies(s: &Session) -> usize {
     let root = if placements.iter().any(|(c, _, _)| *c == 0) { 0 } else { per_component.get(&0).copied().unwrap_or(0) };
     root + placements.iter().map(|(c, _, _)| per_component.get(c).copied().unwrap_or(0)).sum::<usize>()
 }
-const SAMPLE_PICTURES: [&[u8]; 6] = [
+const SAMPLE_PICTURES: [&[u8]; 8] = [
     include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/0.png")),
     include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/1.png")),
     include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/2.png")),
     include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/3.png")),
     include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/4.png")),
     include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/5.png")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/6.png")),
+    include_bytes!(concat!(env!("OUT_DIR"), "/package-inputs/assets/samples/exports/7.png")),
 ];
 
 /// What a background job makes: a key ("sample:N" or a path), the picture, and for samples the
@@ -99,6 +101,56 @@ pub struct HomeState {
     /// Bumped when a path's recent entry changes: an answer from an older presence/provenance
     /// request for the same path must not overwrite the newer one after a save.
     generation: HashMap<String, u64>,
+    /// Samples the host serves beside the app ([`set_hosted_samples`]), after the built-in ones.
+    hosted: Vec<HostedSample>,
+    /// A hosted sample picked: the link the host opens next ([`take_hosted_open`]).
+    hosted_open: Option<String>,
+}
+
+/// A sample a host serves beside the app: a design opened from its link, as `?open=` opens one.
+/// The web app reads a list of them from `samples.json` next to its page, when there is one.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HostedSample {
+    /// The card's title and line under it, as given (not translated).
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
+    /// The design's link: the page's own origin, or HTTPS.
+    pub open: String,
+    /// A picture for the card (PNG), fetched by the host.
+    #[serde(default)]
+    pub picture: Option<String>,
+}
+
+/// At most this many hosted samples are shown.
+pub const MAX_HOSTED_SAMPLES: usize = 24;
+
+/// The host's samples, shown after the built-in ones. Replaces any given before.
+pub fn set_hosted_samples(app: &mut SolveApp, mut samples: Vec<HostedSample>) {
+    samples.truncate(MAX_HOSTED_SAMPLES);
+    for i in 0..app.home.hosted.len() {
+        app.home.thumbs.remove(&format!("hosted:{i}"));
+    }
+    // A sample with no picture shows the placeholder, not a picture on its way.
+    for (i, _) in samples.iter().enumerate().filter(|(_, sample)| sample.picture.is_none()) {
+        let key = format!("hosted:{i}");
+        app.home.thumbs.insert(key.clone(), None);
+        app.home.failed.insert(key);
+    }
+    app.home.hosted = samples;
+}
+
+/// The picture of hosted sample `index`, as the host fetched it (PNG bytes).
+pub fn set_hosted_picture(app: &mut SolveApp, ctx: &egui::Context, index: usize, png: Vec<u8>) {
+    if index < app.home.hosted.len() {
+        install(&mut app.home, ctx, &format!("hosted:{index}"), decode_thumbnail(png));
+    }
+}
+
+/// The link of the hosted sample just picked, for the host to open; once.
+pub fn take_hosted_open(app: &mut SolveApp) -> Option<String> {
+    app.home.hosted_open.take()
 }
 
 impl HomeState {
@@ -787,6 +839,8 @@ enum FileAction {
     ForgetRecent(usize),
     ShowInFolder(usize),
     Sample(usize),
+    /// A sample the host serves ([`HostedSample`]).
+    Hosted(usize),
 }
 
 /// File view replaces the workspace while keeping the open design and its history intact.
@@ -1027,6 +1081,13 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
             thumbnail: texture(app.home.thumbs.get(&format!("sample:{index}")).and_then(Option::as_ref)),
             chosen: FileAction::Sample(index),
         })
+        .chain(app.home.hosted.iter().enumerate().map(|(index, sample)| start_page::Sample {
+            title: sample.name.as_str().into(),
+            description: sample.about.as_str().into(),
+            icon: start_page::Icon::Kit("box"),
+            thumbnail: texture(app.home.thumbs.get(&format!("hosted:{index}")).and_then(Option::as_ref)),
+            chosen: FileAction::Hosted(index),
+        }))
         .collect();
     start_page::Start {
         banner,
@@ -1325,6 +1386,12 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
             }
         }
         FileAction::Sample(index) => open_sample(app, index),
+        FileAction::Hosted(index) => {
+            if let Some(sample) = app.home.hosted.get(index) {
+                app.home.hosted_open = Some(sample.open.clone());
+                app.home.open = false;
+            }
+        }
     }
 }
 
@@ -2000,6 +2067,36 @@ mod tests {
         assert!(!app.home.open);
         assert_eq!(app.session.doc.name, "Sample Plate");
         assert!(!app.session.is_dirty());
+    }
+
+    /// A host's samples follow the built-in ones; picking one hands its link to the host once,
+    /// and one without a picture shows the placeholder rather than waiting for one.
+    #[test]
+    fn hosted_samples_follow_the_built_in_ones_and_open_by_their_link() {
+        let mut app = SolveApp::new(Session::default(), crate::Services::default());
+        let list: Vec<HostedSample> = serde_json::from_str(
+            r#"[{"name": "Loader", "about": "Tracks", "open": "/models/loader.sc", "picture": "/models/loader.png"}, {"name": "Bare", "open": "/b.sc"}]"#,
+        )
+        .unwrap();
+        set_hosted_samples(&mut app, list);
+        assert!(serde_json::from_str::<Vec<HostedSample>>(r#"[{"name": "x", "open": "/a.sc", "run": "rm"}]"#).is_err(), "unknown keys are refused");
+        let built_in = solidcraft_engine::sample::samples().len();
+        let cards = start_body(&app).samples;
+        assert_eq!(cards.len(), built_in + 2);
+        assert!(matches!(cards.get(built_in).map(|c| &c.chosen), Some(FileAction::Hosted(0))));
+        assert!(app.home.failed.contains("hosted:1") && !app.home.failed.contains("hosted:0"));
+        app.home.show(app.session.revision);
+        dispatch(&mut app, &egui::Context::default(), FileAction::Hosted(0));
+        assert!(!app.home.open);
+        assert_eq!(take_hosted_open(&mut app).as_deref(), Some("/models/loader.sc"));
+        assert_eq!(take_hosted_open(&mut app), None);
+        dispatch(&mut app, &egui::Context::default(), FileAction::Hosted(7));
+        assert_eq!(take_hosted_open(&mut app), None, "no such sample opens nothing");
+        set_hosted_samples(
+            &mut app,
+            (0..40).map(|i| HostedSample { name: format!("{i}"), about: String::new(), open: "/a.sc".into(), picture: None }).collect(),
+        );
+        assert_eq!(start_body(&app).samples.len(), built_in + MAX_HOSTED_SAMPLES);
     }
 
     /// The gear, Ctrl+, and Home's own links open Preferences over Home, not after leaving it.

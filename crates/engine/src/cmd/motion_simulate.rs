@@ -22,7 +22,7 @@ use solidcraft_dynamics as dyn_;
 use solidcraft_dynamics::{Body, Coord, Link, Marker, Mat3, Model, Quat, STANDARD_GRAVITY, Settings, Stop};
 
 use super::CommandSpec;
-use super::mass_properties::assembly;
+use super::mass_properties::{Shape, assembly_with_shapes};
 use crate::params::bad;
 use crate::schema::motion_simulate::{
     GroupPose, IntegratorParam, JointValues, SimulateParams, SimulateResult, SimulatedGroup, SimulationEnergy, SimulationSample,
@@ -98,7 +98,7 @@ fn enabled(s: &Session) -> std::result::Result<(), String> {
 }
 
 /// A frame (column-major `Mat`) as origin and axes.
-fn frame_parts(m: &Mat) -> (Vec3, Vec3, Vec3, Vec3) {
+pub(crate) fn frame_parts(m: &Mat) -> (Vec3, Vec3, Vec3, Vec3) {
     let col = |c: usize| m.get(c).map_or(Vec3::ZERO, |v| Vec3::new(v[0], v[1], v[2]));
     (col(3), col(0), col(1), col(2))
 }
@@ -106,34 +106,36 @@ fn frame_parts(m: &Mat) -> (Vec3, Vec3, Vec3, Vec3) {
 /// A moving body's place: its centre of mass (world) and axes (body → world), and its centre in
 /// its group frame's coordinates.
 #[derive(Clone, Copy)]
-struct Placed {
-    index: usize,
-    center: Vec3,
-    axes: Mat3,
+pub(crate) struct Placed {
+    pub(crate) index: usize,
+    pub(crate) center: Vec3,
+    pub(crate) axes: Mat3,
     local_center: Vec3,
 }
 
 /// What the solver's model maps back to.
 pub(crate) struct Mapping {
+    /// Initial world poses in document occurrence order, shared by joints, colliders and display.
+    pub(crate) worlds: Vec<Mat>,
     /// Group index → its body, `None` for a fixed group.
-    bodies: BTreeMap<usize, Placed>,
+    pub(crate) bodies: BTreeMap<usize, Placed>,
     /// The joints simulated: (id, kind), in solver order.
-    joints: Vec<(u64, JointKind)>,
+    pub(crate) joints: Vec<(u64, JointKind)>,
     /// Effective document values, including the initial angular branch (radians and mm).
-    initial_values: BTreeMap<u64, Vec<f64>>,
+    pub(crate) initial_values: BTreeMap<u64, Vec<f64>>,
     links: Vec<usize>,
     /// Each simulated link's follower: (joint id, value index).
     link_followers: Vec<(u64, usize)>,
-    groups: Vec<SimulatedGroup>,
-    warnings: Vec<String>,
+    pub(crate) groups: Vec<SimulatedGroup>,
+    pub(crate) warnings: Vec<String>,
     /// Occurrence → its rigid group.
-    group_of: BTreeMap<u64, usize>,
+    pub(crate) group_of: BTreeMap<u64, usize>,
     /// The simulated joints' names, by id.
-    names: BTreeMap<u64, String>,
+    pub(crate) names: BTreeMap<u64, String>,
     /// The simulated joints' `joint.dynamics`, by id and value index.
     dynamics: BTreeMap<u64, Vec<Option<JointDynamics>>>,
     /// The simulated joints' motion limits (radians and mm), by id and value index, for the joints that have any.
-    limits: BTreeMap<u64, Vec<Option<(f64, f64)>>>,
+    pub(crate) limits: BTreeMap<u64, Vec<Option<(f64, f64)>>>,
 }
 
 fn arr(v: [f64; 3]) -> Vec3 {
@@ -142,6 +144,10 @@ fn arr(v: [f64; 3]) -> Vec3 {
 
 /// The design (pending moves applied) as a dynamics model with the given gravity (mm/s²).
 pub(crate) fn model_of(s: &Session, gravity: Vec3) -> Result<(Model, Mapping)> {
+    model_with_design(s, gravity, BTreeMap::new()).map(|(model, mapping, _)| (model, mapping))
+}
+
+pub(super) fn model_with_design(s: &Session, gravity: Vec3, shapes: BTreeMap<usize, Shape>) -> Result<(Model, Mapping, solidcraft_doc::Document)> {
     let mut doc = s.doc.active_assembly().into_owned();
     for occurrence in &mut doc.occurrences {
         if let Some(transform) = s.pending_moves.get(&occurrence.id) {
@@ -149,10 +155,14 @@ pub(crate) fn model_of(s: &Session, gravity: Vec3) -> Result<(Model, Mapping)> {
         }
     }
     let state = s.model.state();
-    let mass = assembly(&doc, &state, false)?;
+    let mass = assembly_with_shapes(&doc, &state, false, shapes)?;
     let group_of: BTreeMap<u64, usize> = mass.occurrences.iter().map(|o| (o.occurrence, o.group)).collect();
     let mut model = Model { gravity, ..Model::default() };
+    let worlds = joints::occurrence_worlds(&doc);
+    let by_id: BTreeMap<_, _> = doc.occurrences.iter().zip(&worlds).map(|(o, m)| (o.id, *m)).collect();
+    let pose = |id| by_id.get(&id).copied().unwrap_or(solidcraft_doc::IDENTITY);
     let mut map = Mapping {
+        worlds,
         bodies: BTreeMap::new(),
         joints: Vec::new(),
         initial_values: joints::joint_values(&doc.assembly),
@@ -250,9 +260,9 @@ pub(crate) fn model_of(s: &Session, gravity: Vec3) -> Result<(Model, Mapping)> {
             joints::resolve_origin(&doc, &state, o).map_err(|e| bad(CMD, format!("joint `{}`: its origin is lost ({e})", j.name)))
         };
         let (fa, fb) = (resolve(&j.a)?, resolve(&j.b)?);
-        let wa = mat_mul(&joints::occurrence_world(&doc, j.a.occurrence), &j.offset_frame_a(fa));
+        let wa = mat_mul(&pose(j.a.occurrence), &j.offset_frame_a(fa));
         let unmate = mat_inverse(&joints::flip_of(j)).ok_or_else(|| bad(CMD, format!("joint `{}`: its offset can't be undone", j.name)))?;
-        let wb = mat_mul(&mat_mul(&joints::occurrence_world(&doc, j.b.occurrence), &fb), &unmate);
+        let wb = mat_mul(&mat_mul(&pose(j.b.occurrence), &fb), &unmate);
         simulated.insert(j.id, model.joints.len());
         model.joints.push(dyn_::Joint { kind, a: marker(ga, &wa), b: marker(gb, &wb) });
         map.joints.push((j.id, j.kind));
@@ -281,7 +291,7 @@ pub(crate) fn model_of(s: &Session, gravity: Vec3) -> Result<(Model, Mapping)> {
         map.links.push(i);
         map.link_followers.push((l.b, l.ib));
     }
-    Ok((model, map))
+    Ok((model, map, doc))
 }
 
 fn finite_positive(cmd_field: &str, v: f64) -> Result<f64> {

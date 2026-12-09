@@ -157,6 +157,8 @@ The [architecture page](docs/architecture.md) has the layer table. The short ver
 - `crates/sketch`: our own constraint solver, plus profile finding.
 - `crates/dynamics`: multibody dynamics: rigid bodies, joint constraints, gravity and springs,
   integrated in time (RFC #9719). It depends only on `geom`.
+- `crates/physics`: Play mode's rigid-body world: gravity, contact and friction between the
+  parts of a `dynamics` model, solved by Rapier in real time. See `docs/play-mode.md`.
 - `crates/kernel`: the B-rep kernel boundary: solids, extrude/revolve, booleans, fillets,
   meshes, measures and STEP, behind our own API (implemented with `solidcore`). `crates/smlib` is
   the safe wrapper around `solidcore`, and `solidcore` is vendored in this repository at

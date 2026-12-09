@@ -154,7 +154,7 @@ impl Drop for Meshing {
 /// the bodies' outlines; `remember`: then draw the Home picture of that file.
 pub(crate) fn start(app: &mut SolveApp, remember: Option<String>) {
     app.open_meshing_next = false;
-    let mut meshing = Meshing::start(crate::open_meshing::session_world(&app.session), Caps::of(app));
+    let mut meshing = Meshing::start(still_world(app), Caps::of(app));
     meshing.remember = remember;
     app.open_meshing = Some(meshing);
     app.fit_view();
@@ -227,7 +227,7 @@ pub(crate) fn framing(app: &SolveApp) -> bool {
 /// picture.
 pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context) {
     let Some(m) = app.open_meshing.as_ref() else { return };
-    let world = crate::open_meshing::session_world(&app.session);
+    let world = still_world(app);
     let caps = Caps::of(app);
     let changed = !Arc::ptr_eq(&world, &m.world);
     if changed && m.complete {
@@ -289,6 +289,10 @@ pub(crate) fn session_world(s: &solidcraft_engine::Session) -> Arc<ModelState> {
 
 /// Why the session's model cannot be placed, if it cannot.
 pub(crate) fn placement_error(s: &solidcraft_engine::Session) -> Option<String> {
+    if s.playing() && s.play_preview.is_some() {
+        // Play was started on a successfully placed design. A physics pose cannot change that.
+        return None;
+    }
     s.world_state().err().map(|e| e.to_string())
 }
 
@@ -297,6 +301,13 @@ pub(crate) fn placement_error(s: &solidcraft_engine::Session) -> Option<String> 
 /// moving its bodies, the world the drag began on. Asking the session then would place the drag's
 /// frame, every moved body again, at every frame (#6325).
 pub(crate) fn still_world(app: &SolveApp) -> std::sync::Arc<solidcraft_engine::doc::ModelState> {
+    if app.session.playing()
+        && let Some(p) = &app.session.play_preview
+    {
+        // Opening and mesh-cache lookups run before the viewport has its GPU motion table.
+        // Its source geometry stays the same across every simulated pose.
+        return p.world.clone();
+    }
     crate::viewport::joint_motions::world(app).unwrap_or_else(|| session_world(&app.session))
 }
 
@@ -410,7 +421,7 @@ fn warm_part(b: &ModelBody, parts: &crate::viewport::WarmedParts, edges: bool, q
 
 /// The parts the design being opened made ahead, while it is the one shown.
 pub(crate) fn warmed_parts(app: &SolveApp) -> Option<crate::viewport::WarmedParts> {
-    app.open_meshing.as_ref().filter(|m| Arc::ptr_eq(&m.world, &session_world(&app.session))).map(|m| m.parts.clone())
+    app.open_meshing.as_ref().filter(|m| Arc::ptr_eq(&m.world, &still_world(app))).map(|m| m.parts.clone())
 }
 
 /// Whether the meshes may be made on a thread of their own. The web build cannot start one; a

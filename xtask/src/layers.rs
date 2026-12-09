@@ -96,6 +96,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("render", Class::Layer(1)),
     // multibody dynamics (rigid bodies, joints, forces, time integration; geom only)
     ("dynamics", Class::Layer(1)),
+    // Play mode's rigid-body world: contact and gravity by Rapier, over a dynamics model
+    ("physics", Class::Layer(1)),
     ("doc", Class::Layer(2)),
     ("io", Class::Layer(3)),
     // the stable snapshot analysis tools read designs through (reads designs with io)
@@ -167,6 +169,8 @@ pub const TABLE: &[(&str, Class)] = &[
 /// kernel adapter uses `step` and is used by sketch and by every feature crate. io is used by the
 /// exchange snapshot and uses cadmpeg. holes is used by fabrication, and sheet metal by plastic.
 pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
+    // the play world is built from a dynamics model
+    &["dynamics", "physics"],
     &["math", "geom"],
     &["kernel-services", "geom"],
     &["math", "kernel-services"],

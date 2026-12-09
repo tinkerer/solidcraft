@@ -1,0 +1,17 @@
+[package]
+name = "solidcraft-physics"
+description = "SolidCraft play mode: rigid bodies under gravity that collide, rest, slide and are held by joints and motors, stepped in real time"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+solidcraft-dynamics = { workspace = true }
+solidcraft-math = { workspace = true }
+rapier3d = { workspace = true }
+thiserror = { workspace = true }

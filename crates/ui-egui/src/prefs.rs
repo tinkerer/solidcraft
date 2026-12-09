@@ -2669,6 +2669,10 @@ pub fn zoom_sign(app: &SolveApp) -> f64 {
 /// the view's centre when nothing is visible.
 pub(crate) fn pivot_under(app: &SolveApp, proj: &crate::viewport::Proj, at: Pos2) -> Vec3 {
     use crate::viewport::Hit;
+    if app.session.play_view().game {
+        let (eye, dir) = proj.ray(at);
+        return app.session.play_hit(eye, dir).map_or(app.cam.target, |(_, point)| point);
+    }
     for h in crate::viewport::pick(app, proj, at) {
         match h {
             Hit::Face { point, .. } | Hit::Vertex { point, .. } | Hit::Edge { point, .. } | Hit::SketchCurve { point, .. } => {

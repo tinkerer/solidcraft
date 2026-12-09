@@ -187,6 +187,8 @@ pub const DOCUMENTED: &[&str] = &[
     "plastic.manage_rules",
     "plastic.rest",
     "plastic.snap_fit",
+    "play.start",
+    "play.stop",
     "pointcloud.insert",
     "pulley.insert",
     "scan.align",

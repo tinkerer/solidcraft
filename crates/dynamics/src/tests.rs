@@ -4,7 +4,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use solidcraft_kernel_api::Vec3;
+use solidcraft_math::Vec3;
 
 use crate::system::{System, testing};
 use crate::*;

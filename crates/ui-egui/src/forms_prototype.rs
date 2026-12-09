@@ -1457,6 +1457,7 @@ fn viewport_frame(app: &SolveApp, proj: &Proj, ppp: f32, key: u64) -> Frame {
         analysis_colors: [0.0; 36],
         access: None,
         outline: false,
+        game_lod_px: None,
         edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
         eye: [eye.x as f32, eye.y as f32, eye.z as f32, if app.cam.fov > 0.0 { 1.0 } else { 0.0 }],
         ao_radius: 0.0,

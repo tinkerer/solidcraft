@@ -352,7 +352,7 @@ pub(crate) fn execute(app: &mut SolveApp, id: &str, params: Value) -> Result<Val
     // never fits the view. It adds no undo step either, so the history stays short and the check
     // below placed the world, the last step's shown moves included, before every step: about 50
     // ms a step on a large assembly, most of the time a script playing a study live took.
-    let shows_only = fit_id == "motion.play" && params.get("preview").and_then(Value::as_bool) == Some(true);
+    let shows_only = fit_id.starts_with("play.") || fit_id == "motion.play" && params.get("preview").and_then(Value::as_bool) == Some(true);
     // Placement failure does not establish an empty model. Keep its camera and
     // let the existing placement diagnostic explain the unavailable world.
     let was_empty = fit_command && !shows_only && history_may_fit && app.session.world_state().is_ok_and(|world| world.bodies.is_empty());
