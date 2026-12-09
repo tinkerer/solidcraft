@@ -38,6 +38,8 @@ mod mouse_buttons;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pen_detection;
 #[cfg(any(target_arch = "wasm32", test))]
+mod play_cache;
+#[cfg(any(target_arch = "wasm32", test))]
 mod pointer_stream;
 #[cfg(any(target_arch = "wasm32", test))]
 mod space_mouse;
@@ -1884,7 +1886,7 @@ mod web {
                         let form_check_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
                         let ahead_worker = Rc::new(crate::ahead_worker::AheadWorker::new(&cc.egui_ctx));
                         let collider_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
-                        collider_worker.colliders(&cc.egui_ctx);
+                        collider_worker.colliders(&cc.egui_ctx, launch.persists());
                         let mut app = SolveApp::new(Session::default(), services)
                             .with_control(receiver)
                             .with_browser_form_check(form_check_worker.clone())

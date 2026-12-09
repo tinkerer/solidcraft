@@ -94,7 +94,7 @@ impl Open {
             }
             if !self.cached {
                 if self.port.is_none() {
-                    self.port = Some(Port::open(ctx).map_err(|_| ())?);
+                    self.port = Some(Port::open(ctx, false).map_err(|_| ())?);
                 }
                 let port = self.port.as_ref().ok_or(())?;
                 let id = self.slot as u64;
