@@ -171,6 +171,7 @@ mod web {
 
     use solidcraft_engine::Session;
     use solidcraft_engine::io::vfs;
+    use solidcraft_ui_egui::i18n::{Locale, SYSTEM};
     use solidcraft_ui_egui::{Services, SolveApp, ui_kit};
     use wasm_bindgen::JsCast as _;
 
@@ -181,6 +182,29 @@ mod web {
 
     const CANVAS_ID: &str = "solidcraft_canvas";
     const LOADING_ID: &str = "solidcraft_loading";
+
+    /// Update the splash when startup completes a stage. The HTML covers the first stage,
+    /// when the browser is still loading and compiling WebAssembly.
+    fn loading_status(document: &web_sys::Document, completed: Option<u8>, status: &str, next: Option<&str>) {
+        let locale = Locale::for_language(SYSTEM);
+        if let Some(el) = document.get_element_by_id("solidcraft_loading_progress") {
+            if let Some(completed) = completed {
+                let _ = el.set_attribute("value", &completed.to_string());
+            } else {
+                let _ = el.set_attribute("hidden", "");
+            }
+        }
+        if let Some(el) = document.get_element_by_id("solidcraft_loading_status") {
+            if let Some(region) = el.parent_element() {
+                let _ = region.set_attribute("lang", locale.name());
+            }
+            el.set_text_content(Some(locale.text(status)));
+        }
+        if let Some(el) = document.get_element_by_id("solidcraft_loading_next") {
+            el.set_text_content(next.map(|key| locale.text(key)));
+        }
+    }
+
     /// A 32-bit float depth buffer (no stencil): WebGPU and WebGL2 both have it, and the viewport
     /// draws it with reversed depth, whose precision follows the distance from the eye (#1434).
     const DEPTH_BITS: u8 = 32;
@@ -907,8 +931,11 @@ mod web {
             let Some(document) = window.document() else { return };
             let Some(canvas) = document.get_element_by_id(CANVAS_ID).and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok()) else {
                 log::error!("missing <canvas id=\"{CANVAS_ID}\">");
+                loading_status(&document, None, "ui.web_startup_failed", None);
                 return;
             };
+            loading_status(&document, Some(1), "ui.web_startup_graphics", Some("ui.web_startup_next_workspace"));
+            let loading_document = document.clone();
             let mut options = eframe::WebOptions { depth_buffer: DEPTH_BITS, ..Default::default() };
             if webgl()
                 && let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup
@@ -920,6 +947,7 @@ mod web {
                     canvas,
                     options,
                     Box::new(move |cc| {
+                        loading_status(&loading_document, Some(2), "ui.web_startup_workspace", None);
                         solidcraft_ui_egui::fonts::setup_fonts(&cc.egui_ctx);
                         let files = Rc::new(Files::default());
                         if launch.persists() {
@@ -1031,9 +1059,13 @@ mod web {
                 .await;
             if let Some(el) = document.get_element_by_id(LOADING_ID) {
                 match result {
-                    Ok(()) => dismiss_loading(el),
+                    Ok(()) => {
+                        loading_status(&document, Some(3), "ui.web_startup_ready", None);
+                        dismiss_loading(el);
+                    }
                     Err(e) => {
-                        el.set_inner_html(&format!("<p>SolidCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>"))
+                        log::error!("SolidCraft failed to start: {e:?}");
+                        loading_status(&document, None, "ui.web_startup_failed", Some("ui.web_startup_graphics_required"));
                     }
                 }
             }

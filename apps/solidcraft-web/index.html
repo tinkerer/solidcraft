@@ -41,7 +41,15 @@
 </head>
 <body>
   <canvas id="solidcraft_canvas"></canvas>
-  <div id="solidcraft_loading" role="status"><img src="loading-logo.svg" alt=""><span class="sr-only">Loading SolidCraft&hellip;</span></div>
+  <div id="solidcraft_loading">
+    <img src="loading-logo.svg" alt="SolidCraft">
+    <div role="status">
+      <!-- The browser loads this text before the Rust message catalogs are available. -->
+      <p id="solidcraft_loading_status" dir="auto">Loading the CAD engine&hellip;</p>
+      <p id="solidcraft_loading_next" dir="auto">Next comes graphics setup, then the workspace.</p>
+    </div>
+    <progress id="solidcraft_loading_progress" max="3" aria-labelledby="solidcraft_loading_status"></progress>
+  </div>
   <script>
     // Offline use and updates (sw.js; written into release builds by `cargo xtask web-offline`).
     if ("serviceWorker" in navigator) {
