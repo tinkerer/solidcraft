@@ -1,0 +1,66 @@
+{
+  "ar": {
+    "ui.web_startup_failed": "تعذّر تشغيل SolidCraft.",
+    "ui.web_startup_graphics": "جارٍ إعداد الرسومات…",
+    "ui.web_startup_graphics_required": "يلزم استخدام متصفح يدعم WebGPU أو WebGL2.",
+    "ui.web_startup_next_workspace": "سيتم فتح مساحة العمل بعد ذلك.",
+    "ui.web_startup_ready": "SolidCraft جاهز.",
+    "ui.web_startup_workspace": "جارٍ فتح مساحة العمل…"
+  },
+  "de": {
+    "ui.web_startup_failed": "SolidCraft konnte nicht gestartet werden.",
+    "ui.web_startup_graphics": "Grafik wird eingerichtet …",
+    "ui.web_startup_graphics_required": "Ein Browser mit WebGPU oder WebGL2 ist erforderlich.",
+    "ui.web_startup_next_workspace": "Als Nächstes wird der Arbeitsbereich geöffnet.",
+    "ui.web_startup_ready": "SolidCraft ist bereit.",
+    "ui.web_startup_workspace": "Arbeitsbereich wird geöffnet …"
+  },
+  "en": {
+    "ui.web_startup_failed": "SolidCraft failed to start.",
+    "ui.web_startup_graphics": "Setting up graphics…",
+    "ui.web_startup_graphics_required": "A browser with WebGPU or WebGL2 is required.",
+    "ui.web_startup_next_workspace": "The workspace opens next.",
+    "ui.web_startup_ready": "SolidCraft is ready.",
+    "ui.web_startup_workspace": "Opening the workspace…"
+  },
+  "he": {
+    "ui.web_startup_failed": "לא ניתן היה להפעיל את SolidCraft.",
+    "ui.web_startup_graphics": "מגדיר את התצוגה הגרפית…",
+    "ui.web_startup_graphics_required": "נדרש דפדפן שתומך ב־WebGPU או ב־WebGL2.",
+    "ui.web_startup_next_workspace": "סביבת העבודה תיפתח בשלב הבא.",
+    "ui.web_startup_ready": "SolidCraft מוכן לשימוש.",
+    "ui.web_startup_workspace": "פותח את סביבת העבודה…"
+  },
+  "ja": {
+    "ui.web_startup_failed": "SolidCraft を起動できませんでした。",
+    "ui.web_startup_graphics": "グラフィックスを設定しています…",
+    "ui.web_startup_graphics_required": "WebGPU または WebGL2 に対応したブラウザーが必要です。",
+    "ui.web_startup_next_workspace": "次にワークスペースを開きます。",
+    "ui.web_startup_ready": "SolidCraft の準備ができました。",
+    "ui.web_startup_workspace": "ワークスペースを開いています…"
+  },
+  "ko": {
+    "ui.web_startup_failed": "SolidCraft를 시작하지 못했습니다.",
+    "ui.web_startup_graphics": "그래픽 설정 중…",
+    "ui.web_startup_graphics_required": "WebGPU 또는 WebGL2를 지원하는 브라우저가 필요합니다.",
+    "ui.web_startup_next_workspace": "다음으로 작업 공간을 엽니다.",
+    "ui.web_startup_ready": "SolidCraft를 사용할 수 있습니다.",
+    "ui.web_startup_workspace": "작업 공간을 여는 중…"
+  },
+  "vi": {
+    "ui.web_startup_failed": "Không thể khởi động SolidCraft.",
+    "ui.web_startup_graphics": "Đang thiết lập đồ họa…",
+    "ui.web_startup_graphics_required": "Cần trình duyệt hỗ trợ WebGPU hoặc WebGL2.",
+    "ui.web_startup_next_workspace": "Không gian làm việc sẽ mở tiếp theo.",
+    "ui.web_startup_ready": "SolidCraft đã sẵn sàng.",
+    "ui.web_startup_workspace": "Đang mở không gian làm việc…"
+  },
+  "zh": {
+    "ui.web_startup_failed": "SolidCraft 启动失败。",
+    "ui.web_startup_graphics": "正在设置图形…",
+    "ui.web_startup_graphics_required": "需要支持 WebGPU 或 WebGL2 的浏览器。",
+    "ui.web_startup_next_workspace": "接下来将打开工作区。",
+    "ui.web_startup_ready": "SolidCraft 已就绪。",
+    "ui.web_startup_workspace": "正在打开工作区…"
+  }
+}
