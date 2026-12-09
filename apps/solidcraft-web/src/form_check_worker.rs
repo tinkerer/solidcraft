@@ -101,7 +101,7 @@ struct Job {
 }
 
 enum Finished {
-    Collider(std::sync::Weak<()>, Sender<Result<Vec<u8>, String>>),
+    Physics(Kind, std::sync::Weak<()>, Sender<Result<Vec<u8>, String>>),
     Check(Sender<BrowserCheckOutcome>),
     Preview(Sender<BrowserPreviewOutcome>),
     Transform(Sender<BrowserTransformOutcome>),
@@ -110,7 +110,7 @@ enum Finished {
 impl Finished {
     fn response(&self) -> Kind {
         match self {
-            Self::Collider(..) => Kind::ColliderReady,
+            Self::Physics(reply, ..) => *reply,
             Self::Check(_) => Kind::Checked,
             Self::Preview(_) => Kind::Previewed,
             Self::Transform(_) => Kind::Transformed,
@@ -125,7 +125,7 @@ impl Finished {
             Self::Preview(done) => {
                 let _ = done.send(result.and_then(BrowserPreview::decode_reply));
             }
-            Self::Transform(done) | Self::Collider(_, done) => {
+            Self::Transform(done) | Self::Physics(_, _, done) => {
                 let _ = done.send(result.map(<[u8]>::to_vec));
             }
         }
@@ -188,10 +188,15 @@ impl BrowserTransformHost for FormCheckWorker {
 
 impl FormCheckWorker {
     pub(super) fn colliders(self: &Rc<Self>, ctx: &egui::Context) {
+        let mass = self.clone();
+        let repaint = ctx.clone();
+        solidcraft_engine::cmd::mass_properties::play_worker::browser::install(Rc::new(move |bytes, live, done| {
+            mass.submit_job(Kind::Mass, bytes, Rc::default(), Finished::Physics(Kind::MassReady, live, done), &repaint)
+        }));
         let worker = self.clone();
         let ctx = ctx.clone();
         solidcraft_engine::shape_worker::browser::install(Rc::new(move |bytes, live, done| {
-            worker.submit_job(Kind::Collider, bytes, Rc::default(), Finished::Collider(live, done), &ctx)
+            worker.submit_job(Kind::Collider, bytes, Rc::default(), Finished::Physics(Kind::ColliderReady, live, done), &ctx)
         }));
     }
 
@@ -210,6 +215,8 @@ impl FormCheckWorker {
         }
         state.last_id = id;
         state.job = Some(Job { id, request: Some(request), cancelled, done });
+        drop(state);
+        self.poll(ctx);
         ctx.request_repaint();
         Ok(())
     }
@@ -239,7 +246,7 @@ impl FormCheckWorker {
 
 impl State {
     fn cancel_abandoned(&mut self) {
-        if self.job.as_ref().is_some_and(|job| matches!(&job.done, Finished::Collider(live, _) if live.strong_count() == 0)) {
+        if self.job.as_ref().is_some_and(|job| matches!(&job.done, Finished::Physics(_, live, _) if live.strong_count() == 0)) {
             self.job = None;
             self.port = None;
             self.ready = false;
@@ -255,7 +262,7 @@ impl State {
             let message = message?;
             match read(&message)? {
                 (Kind::Ready, _, _) if !self.ready => self.ready = true,
-                (kind @ (Kind::Checked | Kind::Previewed | Kind::Transformed | Kind::ColliderReady), id, payload) if self.ready => {
+                (kind @ (Kind::Checked | Kind::Previewed | Kind::Transformed | Kind::ColliderReady | Kind::MassReady), id, payload) if self.ready => {
                     if !self.job.as_ref().is_some_and(|job| job.id == id && job.request.is_none() && job.done.response() == kind) {
                         return Err("unexpected Form CAD worker job reply".into());
                     }

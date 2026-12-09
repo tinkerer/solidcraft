@@ -698,3 +698,21 @@ fn replies_are_unchanged_when_every_body_has_an_inertia() {
     let g = &r["groups"][o["group"].as_u64().unwrap_or(0) as usize];
     assert_eq!(keys(g), ["fixed", "frame", "frame_occurrence", "group", "mass", "occurrences"]);
 }
+
+#[test]
+fn play_worker_measures_native_bodies_in_order_and_rejects_incomplete_batches() {
+    let mut batch = Vec::new();
+    for side in [2.0, 3.0] {
+        let cube = solidcraft_kernel::box_solid(Vec3::ZERO, Vec3::new(side, side, side)).unwrap();
+        let native = solidcraft_kernel::encode_native_body(&cube).unwrap();
+        batch.extend_from_slice(&(native.len() as u32).to_le_bytes());
+        batch.extend_from_slice(&native);
+    }
+    let result: Vec<super::Shape> = serde_json::from_slice(&super::play_worker::run(&batch).unwrap()).unwrap();
+    assert_eq!(result.len(), 2);
+    near(result[0].volume, 8.0, 1e-9);
+    near(result[1].volume, 27.0, 1e-9);
+    assert!(result.iter().all(|s| s.closed && s.gyration.is_some()));
+    batch.pop();
+    assert!(super::play_worker::run(&batch).is_err());
+}

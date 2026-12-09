@@ -10969,6 +10969,17 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
 fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     #[cfg(test)]
     crate::dialogs::another_window_sets_quality();
+    // Progress updates share the browser event loop with WebGL. During setup only the
+    // status surface needs drawing, even when the editor camera sees millions of triangles.
+    if crate::play_mode::is_preparing(app) {
+        let rect = ui.max_rect();
+        app.viewport.rect = Some(rect);
+        if !app.viewport.card {
+            let notice = app.viewport.window.unwrap_or(rect);
+            crate::play_mode::show(app, ui, crate::shell::bottom_readout_rect(app, notice));
+        }
+        return;
+    }
     let scene_slot = app.viewport.scene_slot();
     if app.viewport.scene_target != scene_slot {
         app.viewport.invalidate_view_uploads();

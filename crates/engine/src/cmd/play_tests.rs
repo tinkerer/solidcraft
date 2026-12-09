@@ -50,6 +50,8 @@ fn a_block_falls_onto_a_grounded_slab_and_the_design_is_untouched() {
     let mut s = Session::default();
     slab(&mut s);
     part(&mut s, "Block", false, [20.0; 3], [-10.0, -10.0, 50.0]);
+    let setup = super::Setup::new(&s, &json!({})).unwrap();
+    assert_eq!(setup.measure.len(), 1, "measure the moving block and retain the slab as collision geometry");
     let (doc, undo) = (s.doc.clone(), s.undo.len());
     assert!(refused(&mut s, "play.step", json!({})).contains("not playing"));
     let started = run(&mut s, "play.start", json!({}));
@@ -377,6 +379,8 @@ fn play_prepared_a_little_a_call_starts_as_play_started_at_once() {
         let prepared = run(&mut s, "play.prepare", json!({"friction": 0.4, "work": 300}));
         let (done, total) = (prepared["done"].as_u64().unwrap(), prepared["total"].as_u64().unwrap());
         assert!(done >= last && done <= total, "{prepared}");
+        assert!(prepared["completed"].as_u64().unwrap() <= prepared["count"].as_u64().unwrap());
+        assert!(matches!(prepared["phase"].as_str(), Some("mass" | "mesh" | "joints" | "colliders" | "install" | "contacts" | "ready")));
         last = done;
         calls += 1;
         assert!(calls < 500, "never ready: {prepared}");

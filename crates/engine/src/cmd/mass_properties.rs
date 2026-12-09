@@ -232,6 +232,7 @@ impl Session {
 
 /// A body measured once: closed, and if so its volume (mm³), centre (mm) and spread, all in its
 /// component's frame before its offset.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Shape {
     closed: bool,
     volume: f64,
@@ -286,6 +287,10 @@ pub(super) fn measure_shape(state: &ModelState, i: usize) -> Shape {
     } else {
         solidcraft_kernel::measure_mass(&body.body).map(|measured| (measured.volume, measured.centroid)).map_err(EngineError::from)
     };
+    finish_measurement(&body.body, volume_centroid, sheet)
+}
+
+fn finish_measurement(body: &solidcraft_kernel::Body, volume_centroid: Result<(f64, Vec3)>, sheet: Option<&solidcraft_doc::SurfaceSheet>) -> Shape {
     let (volume, centroid) = match volume_centroid {
         Ok(pair) => pair,
         Err(err) => {
@@ -299,7 +304,7 @@ pub(super) fn measure_shape(state: &ModelState, i: usize) -> Shape {
             };
         }
     };
-    let (gyration, inertia_error) = match solidcraft_io::inertia_properties(&body.body) {
+    let (gyration, inertia_error) = match solidcraft_io::inertia_properties(body) {
         Ok(Some(mut moments)) => {
             if let Some(sheet) = sheet {
                 match sheet.correct_perforation_mass_properties(&mut moments, &IDENTITY) {
@@ -313,19 +318,19 @@ pub(super) fn measure_shape(state: &ModelState, i: usize) -> Shape {
         Ok(None) => (None, None),
         Err(err) => (None, Some(err.to_string())),
     };
-    Shape { closed, volume, centroid, gyration, measure_error: None, inertia_error }
+    Shape { closed: true, volume, centroid, gyration, measure_error: None, inertia_error }
 }
 
 /// [`Session::mass_properties_listing`] of a document and its evaluated state.
 pub fn assembly(doc: &Document, state: &ModelState, every_placement: bool) -> Result<AssemblyMassResult> {
-    assembly_with_shapes(doc, state, every_placement, BTreeMap::new())
+    assembly_with_shapes(doc, state, every_placement, None)
 }
 
 pub(super) fn assembly_with_shapes(
     doc: &Document,
     state: &ModelState,
     every_placement: bool,
-    mut shape: BTreeMap<usize, Shape>,
+    prepared: Option<BTreeMap<usize, Shape>>,
 ) -> Result<AssemblyMassResult> {
     if doc.occurrences.len() >= MAX_PLACEMENTS {
         return Err(bad(CMD, format!("assembly exceeds {MAX_PLACEMENTS} occurrences")));
@@ -490,7 +495,8 @@ pub(super) fn assembly_with_shapes(
     for (k, &owner) in owners.iter().enumerate() {
         bodies_by_comp.entry(owner).or_default().push(k);
     }
-    let missing: Vec<_> = measured.into_iter().filter(|k| !shape.contains_key(k)).collect();
+    let missing = if prepared.is_some() { Vec::new() } else { measured };
+    let mut shape = prepared.unwrap_or_default();
     let shapes = solidcraft_kernel::map_on_threads(&missing, 16, |&i| measure_shape(state, i));
     for (i, s) in missing.into_iter().zip(shapes) {
         shape.insert(
@@ -654,3 +660,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
 #[path = "mass_properties_tests.rs"]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests;
+
+#[cfg(any(target_arch = "wasm32", test))]
+#[path = "play_mass_worker.rs"]
+pub mod play_worker;

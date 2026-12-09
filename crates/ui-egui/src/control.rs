@@ -1627,6 +1627,7 @@ fn ui_inspect(app: &SolveApp) -> Outcome {
             })),
         }))),
         "adapter": app.viewport.adapter,
+        "play_preparation": crate::play_mode::preparation_status(app),
         "file_busy": app.file_load.busy(),
         "file_picker_busy": app.file_picker_busy(),
         "file_dialog_open": app.file_picker_busy(),

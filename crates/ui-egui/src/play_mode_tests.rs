@@ -34,11 +34,18 @@ fn play_from_the_window_is_prepared_over_frames_then_starts() {
     h.frames(3);
     assert!(h.app.session.play_view().game);
     assert!(h.app.session.execute("play.state", &json!({"contacts":true})).unwrap()["contacts"].is_array());
-    // Esc while preparing starts nothing.
+    // Clicking the preparation panel’s Cancel button returns to editing.
     h.app.session.execute("play.stop", &json!({})).unwrap();
     h.frames(1);
     h.app.start("play.start");
-    assert!(stop_preparing(&mut h.app));
+    if let Some(p) = h.app.viewport.play.preparing.as_mut() {
+        p.work = *WORK.start();
+    }
+    h.frames(2);
+    let at = crate::scenario::handle_at("play_cancel").unwrap();
+    h.app.synthetic.push(egui::Event::PointerMoved(at));
+    h.frame();
+    h.call("ui.click", json!({"x": at.x, "y": at.y}));
     h.frames(3);
     assert!(!playing(&h.app) && h.app.viewport.play.preparing.is_none());
 }

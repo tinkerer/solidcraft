@@ -178,3 +178,5 @@ precision at a fixed step, fast enough to play and not a substitute for
 `motion.simulate`'s tolerances. Bodies are rigid; scaled or mirrored occurrences
 touch nothing; springs, dampers and joint friction set for `motion.simulate` are
 not applied yet.
+
+During startup the viewport shows the current preparation stage and item count. Cancel returns to the editor. Grounded groups still collide, and only moving groups require mass and inertia measurements. Identical collision meshes share a fitted shape.

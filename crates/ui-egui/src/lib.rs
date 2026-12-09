@@ -5647,7 +5647,9 @@ impl SolveApp {
         }
         frame_watch::begin(self);
         refused_part::next_frame(self, ctx);
-        gpu::tick_tessellation(self);
+        if !play_mode::is_preparing(self) {
+            gpu::tick_tessellation(self);
+        }
         file_picker::tick(self, ctx);
         forms_prototype::background_tick(self, ctx);
         dialogs_save_mesh::tick_wait(self, ctx);
@@ -5674,10 +5676,14 @@ impl SolveApp {
         if self.saving.is_some() || self.verifying.is_some() || self.edit_in_place.refreshing() || self.insert_read.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
         }
-        open_meshing::tick(self, ctx);
+        if !play_mode::is_preparing(self) {
+            open_meshing::tick(self, ctx);
+        }
         stand_up::tick(self, ctx);
         play_mode::tick(self, ctx, fresh_input);
-        open_meshing::refresh(self, ctx.input(|i| i.time));
+        if !play_mode::is_preparing(self) {
+            open_meshing::refresh(self, ctx.input(|i| i.time));
+        }
         // Routing survives a layout re-pass, but never the next input frame. The legacy
         // policy retains its original per-pass cancellation flag behavior.
         if fresh_input {

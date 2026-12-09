@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 use cad_values::Vec3;
 use serde_json::Value;
@@ -144,14 +145,23 @@ fn arr(v: [f64; 3]) -> Vec3 {
 
 /// The design (pending moves applied) as a dynamics model with the given gravity (mm/s²).
 pub(crate) fn model_of(s: &Session, gravity: Vec3) -> Result<(Model, Mapping)> {
-    model_with_design(s, gravity, BTreeMap::new()).map(|(model, mapping, _)| (model, mapping))
+    model_with_design(s, gravity, None).map(|(model, mapping, _)| (model, mapping))
 }
 
-pub(super) fn model_with_design(s: &Session, gravity: Vec3, shapes: BTreeMap<usize, Shape>) -> Result<(Model, Mapping, solidcraft_doc::Document)> {
-    let mut doc = s.doc.active_assembly().into_owned();
-    for occurrence in &mut doc.occurrences {
-        if let Some(transform) = s.pending_moves.get(&occurrence.id) {
-            occurrence.transform = *transform;
+pub(super) fn model_with_design(
+    s: &Session,
+    gravity: Vec3,
+    shapes: Option<BTreeMap<usize, Shape>>,
+) -> Result<(Model, Mapping, Arc<solidcraft_doc::Document>)> {
+    let mut doc = match s.doc.active_assembly() {
+        std::borrow::Cow::Borrowed(_) => Arc::clone(&s.doc),
+        std::borrow::Cow::Owned(active) => Arc::new(active),
+    };
+    if !s.pending_moves.is_empty() {
+        for occurrence in &mut Arc::make_mut(&mut doc).occurrences {
+            if let Some(transform) = s.pending_moves.get(&occurrence.id) {
+                occurrence.transform = *transform;
+            }
         }
     }
     let state = s.model.state();

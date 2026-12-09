@@ -20,6 +20,8 @@ pub enum Kind {
     Transformed,
     Collider,
     ColliderReady,
+    Mass,
+    MassReady,
 }
 impl Kind {
     fn byte(self) -> u8 {
@@ -34,12 +36,15 @@ impl Kind {
             Self::Transformed => 7,
             Self::Collider => 8,
             Self::ColliderReady => 9,
+            Self::Mass => 10,
+            Self::MassReady => 11,
         }
     }
 
     fn max_payload(self) -> usize {
         match self {
             Self::Ready | Self::Failed => 0,
+            Self::Mass | Self::MassReady => 32 * 1024 * 1024,
             Self::Collider | Self::ColliderReady => solidcraft_engine::shape_worker::MAX_BYTES,
             Self::Check | Self::Checked => BrowserCheck::MAX_PAYLOAD,
             Self::Transform => BrowserTransform::MAX_REQUEST,
@@ -81,6 +86,8 @@ pub fn read(bytes: &[u8]) -> Result<(Kind, u64, &[u8]), &'static str> {
         (Some(7), 1.., false) => Kind::Transformed,
         (Some(8), 1.., false) => Kind::Collider,
         (Some(9), 1.., false) => Kind::ColliderReady,
+        (Some(10), 1.., false) => Kind::Mass,
+        (Some(11), 1.., false) => Kind::MassReady,
         _ => return Err("invalid Form CAD worker frame"),
     };
     if payload.len() > kind.max_payload() {

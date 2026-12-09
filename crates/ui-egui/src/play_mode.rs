@@ -77,6 +77,10 @@ pub(crate) struct State {
 }
 
 struct Preparing {
+    shown: bool,
+    phase: String,
+    completed: u64,
+    count: u64,
     done: usize,
     total: usize,
     work: usize,
@@ -104,7 +108,7 @@ pub(crate) fn begin(app: &mut SolveApp) {
     if let Some(params) = app.viewport.play.params.as_mut() {
         params["game"] = json!(view.game);
     }
-    app.viewport.play.preparing = Some(Preparing { done: 0, total: 0, work: 60_000 });
+    app.viewport.play.preparing = Some(Preparing { shown: false, phase: String::new(), completed: 0, count: 0, done: 0, total: 0, work: 60_000 });
 }
 
 /// One frame of preparing; starts play once everything is ready.
@@ -114,6 +118,9 @@ fn prepare(app: &mut SolveApp, ctx: &egui::Context, fresh_input: bool) {
         return;
     }
     let Some(preparing) = app.viewport.play.preparing.as_mut() else { return };
+    if !preparing.shown || ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_released() || i.key_pressed(egui::Key::Escape)) {
+        return;
+    }
     let mut params = app.viewport.play.params.clone().unwrap_or_else(|| json!({}));
     if let Some(map) = params.as_object_mut() {
         map.insert("work".into(), json!(preparing.work));
@@ -134,6 +141,9 @@ fn prepare(app: &mut SolveApp, ctx: &egui::Context, fresh_input: bool) {
     match answer {
         Ok(v) => {
             let count = |key: &str| v.get(key).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok()).unwrap_or(0);
+            preparing.phase = v["phase"].as_str().unwrap_or_default().to_owned();
+            preparing.completed = v["completed"].as_u64().unwrap_or_default();
+            preparing.count = v["count"].as_u64().unwrap_or_default();
             (preparing.done, preparing.total) = (count("done"), count("total"));
             if v.get("ready").and_then(Value::as_bool) == Some(true) {
                 app.viewport.play.preparing = None;
@@ -145,6 +155,19 @@ fn prepare(app: &mut SolveApp, ctx: &egui::Context, fresh_input: bool) {
             app.set_status(e.to_string(), true);
         }
     }
+}
+
+pub(crate) fn is_preparing(app: &SolveApp) -> bool {
+    app.viewport.play.preparing.is_some()
+}
+
+pub(crate) fn preparation_status(app: &SolveApp) -> Option<Value> {
+    app.viewport.play.preparing.as_ref().map(|p| {
+        json!({
+            "phase": if p.phase.is_empty() { "layout" } else { &p.phase },
+            "completed": p.completed, "count": p.count, "done": p.done, "total": p.total
+        })
+    })
 }
 
 /// Whether the design is being played.
@@ -287,6 +310,16 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::Rect) {
         let container = ui_kit::Container::new(ui.ctx(), ui_kit::Surface::ViewportStatus);
         let game_label = tr!(app, "ui.play.game");
         let mut game = app.viewport.play.params.as_ref().and_then(|p| p.get("game")).and_then(Value::as_bool).unwrap_or(false);
+        let phase = match preparing.phase.as_str() {
+            "mass" => tr!(app, "ui.play.mass"),
+            "joints" => tr!(app, "ui.play.joints"),
+            "mesh" => tr!(app, "ui.play.mesh"),
+            "colliders" => tr!(app, "ui.play.colliders"),
+            "install" => tr!(app, "ui.play.install"),
+            "contacts" => tr!(app, "ui.play.check_contacts"),
+            _ => tr!(app, "ui.play.layout"),
+        };
+        let detail = if preparing.count > 1 { format!("{phase}   {} / {}", preparing.completed, preparing.count) } else { phase.to_string() };
         let mut stop = false;
         let result = container
             .area(egui::Id::unique("sc_play_preparing"))
@@ -297,17 +330,20 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::Rect) {
             .show(ui.ctx(), |ui| {
                 let frame = container.frame(ui.ctx(), t.overlay, crate::frame::Side::Right).inner_margin(t.space_8);
                 container.show_frame(ui, frame, free, |ui| {
-                    ui.set_max_width(t.control_height * 12.0);
-                    ui.horizontal(|ui| {
-                        ui_kit::text(ui, &label, ui_kit::Text::Note("play_preparing"));
-                        ui_kit::checkbox(ui, game_label, &mut game);
-                        stop = ui_kit::text_button(ui, cancel, true).clicked();
-                    });
+                    ui.set_width((free.width() - 2.0 * t.space_12).clamp(t.control_height, t.control_height * 15.0));
+                    ui_kit::text(ui, &detail, ui_kit::Text::Inline);
+                    let response = ui_kit::progress_action(ui, "play_preparing", &label, "", percent as f32 / 100.0, cancel);
+                    crate::scenario::publish_target("play_cancel", response.rect);
+                    stop = response.clicked();
+                    ui_kit::checkbox(ui, game_label, &mut game);
                 });
             });
         crate::scenario::publish_target("play_mode", result.response.rect);
         if let Some(params) = app.viewport.play.params.as_mut() {
             params["game"] = json!(game);
+        }
+        if let Some(preparing) = app.viewport.play.preparing.as_mut() {
+            preparing.shown = true;
         }
         if stop {
             stop_preparing(app);
