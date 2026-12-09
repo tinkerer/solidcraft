@@ -126,6 +126,10 @@ pub struct PrepareParams {
 pub struct PlayPrepared {
     /// Whether `play.start` with the same parameters now starts at once.
     pub ready: bool,
+    /// Current operation and the number of items completed in that operation.
+    pub phase: &'static str,
+    pub completed: usize,
+    pub count: usize,
     /// How far it is, as `done` of `total` (1000): each body measured for its mass, then
     /// meshed, then made into a collision shape. Only ever goes up; `total` when ready.
     pub done: usize,

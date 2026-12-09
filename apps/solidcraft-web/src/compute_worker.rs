@@ -25,6 +25,7 @@ pub(crate) fn start() -> bool {
             let (kind, id, input) = read(&bytes).map_err(str::to_owned)?;
             let (kind, response) = match kind {
                 Kind::Mesh => (Kind::Meshed, solidcraft_web::mesh_wire::generate(input).ok_or("invalid mesh batch")?),
+                Kind::Mass => (Kind::MassReady, solidcraft_engine::cmd::mass_properties::play_worker::run(input)?),
                 Kind::Collider => (Kind::ColliderReady, solidcraft_engine::shape_worker::run(input)?),
                 Kind::Check => (Kind::Checked, BrowserCheck::run(input).map_err(|error| error.to_string())?),
                 Kind::Preview => (Kind::Previewed, BrowserPreview::run(input)?),

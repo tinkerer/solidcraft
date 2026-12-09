@@ -29,7 +29,14 @@
     "cmd.play_view": "Play View",
     "ui.play.game": "Game View",
     "ui.play.editor": "Editor View",
-    "ui.play.map": "Contact pressure"
+    "ui.play.map": "Contact pressure",
+    "ui.play.layout": "Mapping rigid groups",
+    "ui.play.mass": "Measuring mass and inertia",
+    "ui.play.joints": "Connecting joints",
+    "ui.play.mesh": "Reading collision meshes",
+    "ui.play.colliders": "Building collision shapes",
+    "ui.play.install": "Installing colliders",
+    "ui.play.check_contacts": "Checking initial contacts"
   },
   "ar": {
     "cmd.play_start": "تشغيل",
@@ -61,7 +68,14 @@
     "cmd.play_view": "عرض التشغيل",
     "ui.play.game": "عرض اللعبة",
     "ui.play.editor": "عرض المحرر",
-    "ui.play.map": "ضغط التلامس"
+    "ui.play.map": "ضغط التلامس",
+    "ui.play.layout": "تحديد المجموعات الصلبة",
+    "ui.play.mass": "قياس الكتلة والقصور الذاتي",
+    "ui.play.joints": "ربط المفاصل",
+    "ui.play.mesh": "قراءة شبكات التصادم",
+    "ui.play.colliders": "إنشاء أشكال التصادم",
+    "ui.play.install": "تثبيت أشكال التصادم",
+    "ui.play.check_contacts": "فحص نقاط التلامس الأولية"
   },
   "he": {
     "cmd.play_start": "הפעלה",
@@ -93,7 +107,14 @@
     "cmd.play_view": "תצוגת הפעלה",
     "ui.play.game": "תצוגת משחק",
     "ui.play.editor": "תצוגת עורך",
-    "ui.play.map": "לחץ מגע"
+    "ui.play.map": "לחץ מגע",
+    "ui.play.layout": "מיפוי קבוצות קשיחות",
+    "ui.play.mass": "מדידת מסה והתמד",
+    "ui.play.joints": "חיבור מפרקים",
+    "ui.play.mesh": "קריאת רשתות התנגשות",
+    "ui.play.colliders": "בניית צורות התנגשות",
+    "ui.play.install": "התקנת צורות התנגשות",
+    "ui.play.check_contacts": "בדיקת נקודות המגע הראשוניות"
   },
   "ja": {
     "cmd.play_start": "再生",
@@ -125,7 +146,14 @@
     "cmd.play_view": "再生ビュー",
     "ui.play.game": "ゲームビュー",
     "ui.play.editor": "編集ビュー",
-    "ui.play.map": "接触圧力"
+    "ui.play.map": "接触圧力",
+    "ui.play.layout": "剛体グループを特定中",
+    "ui.play.mass": "質量と慣性を計測中",
+    "ui.play.joints": "ジョイントを接続中",
+    "ui.play.mesh": "衝突メッシュを読み込み中",
+    "ui.play.colliders": "衝突形状を生成中",
+    "ui.play.install": "コライダーを配置中",
+    "ui.play.check_contacts": "初期接触を確認中"
   },
   "vi": {
     "cmd.play_start": "Chạy",
@@ -157,7 +185,14 @@
     "cmd.play_view": "Chế độ phát",
     "ui.play.game": "Góc nhìn trò chơi",
     "ui.play.editor": "Góc nhìn chỉnh sửa",
-    "ui.play.map": "Áp suất tiếp xúc"
+    "ui.play.map": "Áp suất tiếp xúc",
+    "ui.play.layout": "Xác định nhóm vật rắn",
+    "ui.play.mass": "Đo khối lượng và quán tính",
+    "ui.play.joints": "Kết nối khớp",
+    "ui.play.mesh": "Đọc lưới va chạm",
+    "ui.play.colliders": "Tạo hình va chạm",
+    "ui.play.install": "Lắp bộ va chạm",
+    "ui.play.check_contacts": "Kiểm tra tiếp xúc ban đầu"
   },
   "zh": {
     "cmd.play_start": "运行",
@@ -189,7 +224,14 @@
     "cmd.play_view": "播放视图",
     "ui.play.game": "游戏视图",
     "ui.play.editor": "编辑器视图",
-    "ui.play.map": "接触压力"
+    "ui.play.map": "接触压力",
+    "ui.play.layout": "正在映射刚体组",
+    "ui.play.mass": "正在测量质量和惯性",
+    "ui.play.joints": "正在连接关节",
+    "ui.play.mesh": "正在读取碰撞网格",
+    "ui.play.colliders": "正在构建碰撞形状",
+    "ui.play.install": "正在安装碰撞体",
+    "ui.play.check_contacts": "正在检查初始接触"
   },
   "de": {
     "cmd.play_start": "Abspielen",
@@ -221,7 +263,14 @@
     "cmd.play_view": "Wiedergabeansicht",
     "ui.play.game": "Spielansicht",
     "ui.play.editor": "Editoransicht",
-    "ui.play.map": "Kontaktdruck"
+    "ui.play.map": "Kontaktdruck",
+    "ui.play.layout": "Starrkörpergruppen zuordnen",
+    "ui.play.mass": "Masse und Trägheit messen",
+    "ui.play.joints": "Gelenke verbinden",
+    "ui.play.mesh": "Kollisionsnetze lesen",
+    "ui.play.colliders": "Kollisionsformen erstellen",
+    "ui.play.install": "Kollisionskörper einsetzen",
+    "ui.play.check_contacts": "Anfangskontakte prüfen"
   },
   "ko": {
     "cmd.play_start": "재생",
@@ -253,6 +302,13 @@
     "cmd.play_view": "재생 보기",
     "ui.play.game": "게임 보기",
     "ui.play.editor": "편집기 보기",
-    "ui.play.map": "접촉 압력"
+    "ui.play.map": "접촉 압력",
+    "ui.play.layout": "강체 그룹 확인 중",
+    "ui.play.mass": "질량 및 관성 측정 중",
+    "ui.play.joints": "관절 연결 중",
+    "ui.play.mesh": "충돌 메시 읽는 중",
+    "ui.play.colliders": "충돌 형상 생성 중",
+    "ui.play.install": "충돌체 배치 중",
+    "ui.play.check_contacts": "초기 접촉 확인 중"
   }
 }

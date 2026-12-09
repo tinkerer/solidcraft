@@ -16,6 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use cad_values::Vec3;
@@ -499,12 +500,14 @@ pub struct Setup {
     measure: Vec<usize>,
     mass_shapes: BTreeMap<usize, super::mass_properties::Shape>,
     measured: usize,
+    #[cfg(target_arch = "wasm32")]
+    measuring: Option<super::mass_properties::play_worker::browser::Job>,
     built: Option<Box<Built>>,
 }
 
 /// A preparation past its measuring: the model mapped, its shapes being fetched and made.
 struct Built {
-    doc: Document,
+    doc: Arc<Document>,
     map: Mapping,
     joints: Vec<PlayedJoint>,
     scene: Scene,
@@ -519,18 +522,32 @@ struct Built {
     fetch: Vec<usize>,
     fetched: usize,
     mesh_of: BTreeMap<usize, usize>,
+    mesh_by_hash: BTreeMap<u64, Vec<usize>>,
     shapes: Option<Prepared>,
     placing: Option<WorldBuilder>,
     world: Option<World>,
 }
 
 impl Setup {
-    fn new(s: &Session, p: &Value) -> Setup {
+    fn new(s: &Session, p: &Value) -> Result<Setup> {
         let state = s.model.state();
         let owners = s.doc.model_body_components(&state);
-        let placed: BTreeSet<u64> = std::iter::once(0).chain(s.doc.active_occurrences().map(|o| o.component)).collect();
+        // Only moving groups need mass and inertia. Keep all placements for collision meshes.
+        let layout = super::mass_properties::assembly_with_shapes(&s.doc.active_assembly(), &state, false, Some(BTreeMap::new()))?;
+        let placed: BTreeSet<u64> =
+            layout.occurrences.iter().filter(|o| layout.groups.get(o.group).is_some_and(|g| !g.fixed)).map(|o| o.component).collect();
         let measure = (0..state.bodies.len()).filter(|k| owners.get(*k).is_some_and(|c| placed.contains(c))).collect();
-        Setup { revision: s.model_revision(), params: p.clone(), state, measure, mass_shapes: BTreeMap::new(), measured: 0, built: None }
+        Ok(Setup {
+            revision: s.model_revision(),
+            params: p.clone(),
+            state,
+            measure,
+            mass_shapes: BTreeMap::new(),
+            measured: 0,
+            #[cfg(target_arch = "wasm32")]
+            measuring: None,
+            built: None,
+        })
     }
 
     /// Prepared for this design as it is now, and these parameters. The window hands the
@@ -545,7 +562,35 @@ impl Setup {
         // Keep the complete mass result, including the mesh fallback, for the assembly calculation.
         let sliced = work <= 100_000_000;
         let began = web_time::Instant::now();
+        #[cfg(target_arch = "wasm32")]
+        if !sliced {
+            self.measuring = None;
+        }
         while work > 0 && self.measured < self.measure.len() {
+            #[cfg(target_arch = "wasm32")]
+            if sliced {
+                if let Some(job) = &self.measuring {
+                    let Some(shapes) = job.poll().map_err(|e| bad(PREPARE, e))? else { break };
+                    for shape in shapes {
+                        if let Some(&k) = self.measure.get(self.measured) {
+                            self.mass_shapes.insert(k, shape);
+                        }
+                        self.measured += 1;
+                    }
+                    self.measuring = None;
+                    if self.measured >= self.measure.len() {
+                        work = 0;
+                        break;
+                    }
+                }
+                let remaining = self.measure.get(self.measured..).unwrap_or_default();
+                let limit = work.div_ceil(MEASURE_WORK).min(remaining.len());
+                self.measuring =
+                    super::mass_properties::play_worker::browser::submit(&self.state, &remaining[..limit]).map_err(|e| bad(PREPARE, e))?;
+                if self.measuring.is_some() || remaining.is_empty() {
+                    break;
+                }
+            }
             if let Some(&k) = self.measure.get(self.measured) {
                 self.mass_shapes.insert(k, super::mass_properties::measure_shape(&self.state, k));
                 work = work.saturating_sub(MEASURE_WORK);
@@ -584,7 +629,7 @@ impl Built {
             None => Vec3::new(0.0, 0.0, -STANDARD_GRAVITY),
         };
         let powered = powered(s, params.powered.as_ref())?;
-        let (mut model, map, doc) = model_with_design(s, gravity, mass_shapes).map_err(said_by(START))?;
+        let (mut model, map, doc) = model_with_design(s, gravity, Some(mass_shapes)).map_err(said_by(START))?;
         // Forces and drives are `motion.simulate`'s; a stop is where the design has the limit, and
         // the world counts an angle from the half turn each side of zero.
         let mut joints = Vec::with_capacity(map.joints.len());
@@ -640,6 +685,7 @@ impl Built {
             fetch,
             fetched: 0,
             mesh_of: BTreeMap::new(),
+            mesh_by_hash: BTreeMap::new(),
             shapes: None,
             placing: None,
             world: None,
@@ -661,6 +707,10 @@ impl Built {
                     break;
                 }
                 *work = work.saturating_sub(1);
+                let (placed, total) = placing.progress();
+                if !synchronous && placed == total {
+                    break;
+                }
             }
             return Ok(());
         }
@@ -669,8 +719,23 @@ impl Built {
                 let shown = body.mesh();
                 let solidcraft_geom::Mesh { positions, triangles: faces, .. } = shown.as_ref();
                 *work = work.saturating_sub(faces.len().max(1));
-                self.scene.meshes.push(Mesh { points: positions.clone(), faces: faces.clone() });
-                self.mesh_of.insert(k, self.scene.meshes.len() - 1);
+                // Imported duplicate definitions can share a collider fit while retaining
+                // separate occurrences, contact materials and surface IDs.
+                let mut hash = DefaultHasher::new();
+                faces.hash(&mut hash);
+                for p in positions {
+                    [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()].hash(&mut hash);
+                }
+                let bucket = self.mesh_by_hash.entry(hash.finish()).or_default();
+                let meshes = &mut self.scene.meshes;
+                let shared = bucket.iter().copied().find(|&i| meshes.get(i).is_some_and(|m| m.points == *positions && m.faces == *faces));
+                let index = shared.unwrap_or_else(|| {
+                    let i = meshes.len();
+                    meshes.push(Mesh { points: positions.clone(), faces: faces.clone() });
+                    bucket.push(i);
+                    i
+                });
+                self.mesh_of.insert(k, index);
             }
             self.fetched += 1;
             if !synchronous && began.elapsed().as_millis() >= 8 {
@@ -719,8 +784,15 @@ impl Built {
                 while *work > 0 && began.elapsed().as_millis() < 8 {
                     let Some(cost) = shapes.next_work(&self.scene) else { break };
                     #[cfg(target_arch = "wasm32")]
-                    if shapes.make_in_browser(&self.scene).map_err(|e| bad(PREPARE, e.to_string()))? {
-                        break;
+                    {
+                        let before = shapes.progress();
+                        if shapes.make_in_browser(&self.scene).map_err(|e| bad(PREPARE, e.to_string()))? {
+                            if shapes.progress() == before {
+                                break;
+                            }
+                            *work = work.saturating_sub(cost);
+                            continue;
+                        }
                     }
                     shapes.make(&self.scene, 1);
                     *work = work.saturating_sub(cost);
@@ -796,11 +868,25 @@ fn prepare(s: &mut Session, p: &Value) -> Result<Value> {
     let (params, kept) = start_params(&s.doc, PREPARE, p)?;
     let mut setup = match s.play_setup.take() {
         Some(setup) if setup.fits(s, &kept) => setup,
-        _ => Box::new(Setup::new(s, &kept)),
+        _ => Box::new(Setup::new(s, &kept)?),
     };
     let (done, total, ready) = setup.advance(s, &params, work).map_err(said_by(PREPARE))?;
+    let (phase, completed, count) = match setup.built.as_deref() {
+        None if setup.measured < setup.measure.len() => ("mass", setup.measured, setup.measure.len()),
+        None => ("joints", 0, 1),
+        Some(b) if b.ready() => ("ready", 1, 1),
+        Some(b) if let Some(builder) = &b.placing => {
+            let (n, total) = builder.progress();
+            if n == total { ("contacts", 0, 1) } else { ("install", n, total) }
+        }
+        Some(b) if let Some(shapes) = &b.shapes => {
+            let (n, total) = shapes.progress();
+            ("colliders", n, total)
+        }
+        Some(b) => ("mesh", b.fetched, b.fetch.len()),
+    };
     s.play_setup = Some(setup);
-    typed(PREPARE, PlayPrepared { ready, done, total, continuous: true })
+    typed(PREPARE, PlayPrepared { ready, done, total, phase, completed, count, continuous: true })
 }
 
 fn start(s: &mut Session, p: &Value) -> Result<Value> {
@@ -809,7 +895,7 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
     // What `play.prepare` has done for this design and these parameters is not done again.
     let (mut setup, prepared) = match s.play_setup.take() {
         Some(setup) if setup.fits(s, &kept) => (setup, true),
-        _ => (Box::new(Setup::new(s, &kept)), false),
+        _ => (Box::new(Setup::new(s, &kept)?), false),
     };
     while !setup.advance(s, &params, usize::MAX)?.2 {}
     let Some(built) = setup.built.take() else { return Err(bad(START, "play could not be prepared")) };
@@ -869,7 +955,7 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
     s.play_preview = Some(crate::PlayPreview { design: s.doc.clone(), world: placed, pending: s.pending_moves.clone(), poses: false, warm: None });
     let play = Running {
         revision: s.model_revision(),
-        design: Arc::new(doc),
+        design: doc,
         world,
         bodies,
         names,
