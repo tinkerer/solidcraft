@@ -196,11 +196,19 @@ impl FormCheckWorker {
         let mass = self.clone();
         let repaint = ctx.clone();
         solidcraft_engine::cmd::mass_properties::play_worker::browser::install(Rc::new(move |bytes, live, done| {
+            if let Some(saved) = crate::play_pack::browser::mass(&bytes) {
+                let _ = done.send(Ok(saved));
+                return Ok(());
+            }
             mass.submit_job(Kind::Mass, bytes, Rc::default(), Finished::Physics(Kind::MassReady, live, done), &repaint)
         }));
         let worker = self.clone();
         let ctx = ctx.clone();
         solidcraft_engine::shape_worker::browser::install(Rc::new(move |bytes, live, done| {
+            if let Some(saved) = crate::play_pack::browser::collider(&bytes) {
+                let _ = done.send(Ok(saved));
+                return Ok(());
+            }
             worker.submit_job(Kind::Collider, bytes, Rc::default(), Finished::Physics(Kind::ColliderReady, live, done), &ctx)
         }));
     }

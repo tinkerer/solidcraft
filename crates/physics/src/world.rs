@@ -781,6 +781,17 @@ impl Prepared {
         use crate::shape_worker::{browser::HOST, decode, encode};
         let Some((index, fit)) = self.wanted.get(self.next).copied() else { return Ok(true) };
         let Some(mesh) = scene.meshes.get(index) else { return Err(PhysicsError::InvalidScene("missing mesh".into())) };
+        if self.waiting.is_none() {
+            if crate::shapes::quick_fit(mesh, fit, self.unit) {
+                return Ok(false);
+            }
+            let Some(submit) = HOST.with(|h| h.borrow().clone()) else { return Ok(false) };
+            let request = encode(mesh, self.unit, scene.options.pieces, fit).map_err(PhysicsError::InvalidScene)?;
+            let (tx, rx) = std::sync::mpsc::channel();
+            let live = std::sync::Arc::new(());
+            submit(request, std::sync::Arc::downgrade(&live), tx).map_err(PhysicsError::InvalidScene)?;
+            self.waiting = Some((live, rx));
+        }
         if let Some((_, rx)) = &self.waiting {
             match rx.try_recv() {
                 Ok(result) => {
@@ -795,17 +806,7 @@ impl Prepared {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
                 Err(_) => return Err(PhysicsError::InvalidScene("collider worker disconnected".into())),
             }
-            return Ok(true);
         }
-        if crate::shapes::quick_fit(mesh, fit, self.unit) {
-            return Ok(false);
-        }
-        let Some(submit) = HOST.with(|h| h.borrow().clone()) else { return Ok(false) };
-        let request = encode(mesh, self.unit, scene.options.pieces, fit).map_err(PhysicsError::InvalidScene)?;
-        let (tx, rx) = std::sync::mpsc::channel();
-        let live = std::sync::Arc::new(());
-        submit(request, std::sync::Arc::downgrade(&live), tx).map_err(PhysicsError::InvalidScene)?;
-        self.waiting = Some((live, rx));
         Ok(true)
     }
 

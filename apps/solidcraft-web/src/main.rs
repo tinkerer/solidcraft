@@ -36,6 +36,8 @@ mod pen_detection;
 #[cfg(any(target_arch = "wasm32", test))]
 mod play_cache;
 #[cfg(any(target_arch = "wasm32", test))]
+mod play_pack;
+#[cfg(any(target_arch = "wasm32", test))]
 mod pointer_stream;
 #[cfg(any(target_arch = "wasm32", test))]
 mod space_mouse;

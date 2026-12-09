@@ -24,6 +24,7 @@ impl Download {
     pub fn start(url: Option<&str>, ctx: &egui::Context) -> Self {
         let download = Self::default();
         if let Some(url) = url {
+            crate::play_pack::browser::for_link(url);
             let url = url.to_owned();
             let slot = download.reply.clone();
             let ctx = ctx.clone();
@@ -132,7 +133,7 @@ async fn fetch(value: &str) -> Reply {
     }
     let stream = response.body().ok_or("Download has no body")?;
     let reader: web_sys::ReadableStreamDefaultReader = stream.get_reader().dyn_into().map_err(|_| "Cannot read download stream")?;
-    let result = read(&reader).await;
+    let result = read(&reader, solidcraft_engine::io::MAX_DESIGN_BYTES).await;
     if result.is_err() {
         let _ = JsFuture::from(reader.cancel()).await;
     }
@@ -142,7 +143,7 @@ async fn fetch(value: &str) -> Reply {
     Ok((name, bytes))
 }
 
-async fn read(reader: &web_sys::ReadableStreamDefaultReader) -> Result<Vec<u8>, String> {
+pub(crate) async fn read(reader: &web_sys::ReadableStreamDefaultReader, limit: usize) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     // Bound even a stream which keeps returning empty chunks.
     for _ in 0..1_000_000 {
@@ -152,7 +153,9 @@ async fn read(reader: &web_sys::ReadableStreamDefaultReader) -> Result<Vec<u8>, 
         }
         let value = Reflect::get(&chunk, &JsValue::from_str("value")).map_err(|_| "Invalid download chunk")?;
         let chunk: Uint8Array = value.dyn_into().map_err(|_| "Invalid download bytes")?;
-        check_download_size(bytes.len(), u64::from(chunk.length()))?;
+        if chunk.length() as usize > limit.saturating_sub(bytes.len()) {
+            return Err("Download exceeds its size limit".into());
+        }
         bytes.extend_from_slice(&chunk.to_vec());
     }
     Err("Download returned too many chunks".into())

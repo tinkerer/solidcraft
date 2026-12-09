@@ -20,3 +20,19 @@ PORT=3088 node packaging/propanes/serve.mjs
 
 The app key in the script tag identifies the "SolidCraft" application in that
 ProPanes instance; change `data-app-key` to point the widget elsewhere.
+
+## Publishing Play data with a model
+
+Once the release is staged, run the publisher against that build of SolidCraft.
+It uses Python 3 and Playwright Chromium. The output goes beside the model in
+the site's `models/` directory.
+
+```sh
+python packaging/propanes/bake-play.py http://localhost:3088/ /models/tracked-loader.sc dist/web/models/tracked-loader.sc.play
+```
+
+Deploy the model, its `.sc.play` file and the matching web build together. The
+publisher prepares the design once and writes the completed file atomically.
+Fresh browsers fetch it while opening the design. Play reuses entries whose
+solid geometry or mesh and fitting settings match. After updating the build or
+model, rerun the publisher. Missing entries use normal preparation.
