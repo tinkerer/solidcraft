@@ -297,9 +297,9 @@ impl DragMotions {
                 Some(carrier) => {
                     let slot = arena.motion(&body.name);
                     // A streamed body gets its slot when its geometry is published. In
-                    // Game View it must not force thousands of ready parts through CAD
+                    // Play it must not force thousands of ready parts through CAD
                     // placement while its triangles are still absent from the scene.
-                    if slot == UNMOVED_SLOT && app.session.play_view().game && arena.slots(&body.name).is_none() {
+                    if slot == UNMOVED_SLOT && app.session.playing() && arena.slots(&body.name).is_none() {
                         self.waiting_for_upload = true;
                         continue;
                     }
@@ -374,9 +374,9 @@ fn first_path(doc: &Document, comp: u64) -> Vec<u64> {
 fn drawable(app: &SolveApp, l: &DragMotions) -> bool {
     // See-through surfaces blended without sorting need nothing from the CPU.
     let sorted_on_the_cpu = !app.viewport.gpu.is_some_and(|g| g.oit);
-    if app.session.play_view().game {
-        // Game View hides the CAD overlays that would need placing on the CPU.
-        // Its solids follow the same GPU motion table even with a CAD selection.
+    if app.session.playing() {
+        // Both Play views draw the physics pose on the GPU. Editor joint symbols
+        // follow the same occurrence transforms and need no placed solids.
         return true;
     }
     !l.stale

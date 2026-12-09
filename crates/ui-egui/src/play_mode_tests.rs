@@ -51,6 +51,31 @@ fn play_from_the_window_is_prepared_over_frames_then_starts() {
 }
 
 #[test]
+fn editor_play_uses_gpu_placements_from_the_first_upload() {
+    let mut h = crate::scenario::Harness::new();
+    h.app.home.open = false;
+    h.app.run("component.create", json!({"name":"Block","grounded":false})).unwrap();
+    h.app.run("solid.box", json!({"length":10,"width":10,"height":10})).unwrap();
+    h.app.run("play.start", json!({"floor":false})).unwrap();
+    let rest = h.app.session.play_preview.as_ref().unwrap().world.clone();
+    h.app.viewport.gpu = Some(crate::gpu::GpuTarget {
+        format: egui_wgpu::wgpu::TextureFormat::Rgba8Unorm,
+        depth: None,
+        samples: 1,
+        tess: false,
+        oit: false,
+        edges: false,
+    });
+    h.app.session.execute("play.step", &json!({"steps":5})).unwrap();
+    // The first frame has no uploaded geometry yet. Its camera must still read
+    // the rest world, then the renderer can move the uploaded body on the GPU.
+    h.frames(3);
+    assert!(std::sync::Arc::ptr_eq(&rest, &crate::open_meshing::shown_world(&h.app)));
+    assert!(!crate::viewport::joint_motions::motions(&h.app).is_empty());
+    assert!(h.app.session.cached_world_state().is_none());
+}
+
+#[test]
 fn game_drags_move_a_body_and_leave_empty_space_unselected() {
     let mut h = crate::scenario::Harness::new();
     h.app.run("component.create", json!({"name":"Crate","grounded":false})).unwrap();
