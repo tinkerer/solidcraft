@@ -6101,6 +6101,8 @@ impl Renderer {
         };
         let (m, sk, h, pv) = if cb.product {
             (&res.product, &res.empty, &res.pic.highlight, &res.empty)
+        } else if cb.game_lod_px.is_some() {
+            (&res.pic.model, &res.empty, &res.empty, &res.empty)
         } else if cb.pv_hide {
             (&res.pic.model, &res.pic.sketch, &res.pic.highlight, &res.empty)
         } else {
@@ -7552,6 +7554,8 @@ mod tests {
 
     #[test]
     fn spatial_cells_cover_every_body_and_share_its_motion() {
+    #[test]
+    fn game_view_cells_cover_every_body_and_share_its_motion() {
         let bodies: Vec<_> = (0..128)
             .map(|i| super::BodySpan { vertices: i * 3..i * 3 + 3, bounds: [[i as f32, 1.0, 2.0], [i as f32 + 0.5, 2.0, 3.0]], motion: i % 2 })
             .collect();

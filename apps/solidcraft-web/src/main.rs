@@ -24,6 +24,8 @@ mod files;
 #[cfg(target_arch = "wasm32")]
 mod form_check_worker;
 #[cfg(target_arch = "wasm32")]
+mod hosted_samples;
+#[cfg(target_arch = "wasm32")]
 mod install;
 #[cfg(any(target_arch = "wasm32", test))]
 mod keep;
@@ -560,6 +562,8 @@ mod web {
         api: Api,
         form_check_worker: Rc<crate::form_check_worker::FormCheckWorker>,
         ahead_worker: Rc<crate::ahead_worker::AheadWorker>,
+        hosted: crate::hosted_samples::Hosted,
+        collider_worker: Rc<crate::form_check_worker::FormCheckWorker>,
         files: Rc<Files>,
         /// When the last autosave attempt was made (seconds).
         autosaved_at: f64,
@@ -1612,6 +1616,7 @@ mod web {
             self.app.logic(ctx);
             self.form_check_worker.poll(ctx);
             self.ahead_worker.poll();
+            self.collider_worker.poll(ctx);
             self.api.poll();
             self.space_mouse.logic(&mut self.app, ctx);
             self.files_tick(ctx);
@@ -1646,6 +1651,10 @@ mod web {
             self.app.raw_input_hook_with_input(ctx, raw, input);
         }
         fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+            self.hosted.tick(&mut self.app, ui.ctx());
+            if let Some(link) = solidcraft_ui_egui::home::take_hosted_open(&mut self.app) {
+                self.linked = crate::linked::Download::start(Some(&link), ui.ctx());
+            }
             self.linked.tick(&mut self.app, ui.ctx());
             self.meshes.tick(&mut self.app, ui.ctx(), self.launch.persists());
             self.restored();
@@ -1874,6 +1883,8 @@ mod web {
                         let (sender, receiver) = std::sync::mpsc::channel();
                         let form_check_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
                         let ahead_worker = Rc::new(crate::ahead_worker::AheadWorker::new(&cc.egui_ctx));
+                        let collider_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
+                        collider_worker.colliders(&cc.egui_ctx);
                         let mut app = SolveApp::new(Session::default(), services)
                             .with_control(receiver)
                             .with_browser_form_check(form_check_worker.clone())
@@ -1939,6 +1950,8 @@ mod web {
                             api,
                             form_check_worker,
                             ahead_worker,
+                            hosted: crate::hosted_samples::Hosted::start(&cc.egui_ctx),
+                            collider_worker,
                             files,
                             autosaved_at: f64::NEG_INFINITY,
                             autosaved: None,

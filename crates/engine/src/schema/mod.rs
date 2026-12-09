@@ -165,6 +165,7 @@ pub mod parameters;
 pub mod parting_draft;
 pub mod parts;
 pub mod plastic;
+pub mod play;
 pub mod plugin;
 pub mod plugin_storage;
 pub mod point_cloud;

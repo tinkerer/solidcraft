@@ -232,7 +232,7 @@ impl Session {
 
 /// A body measured once: closed, and if so its volume (mm³), centre (mm) and spread, all in its
 /// component's frame before its offset.
-struct Shape {
+pub(super) struct Shape {
     closed: bool,
     volume: f64,
     centroid: Vec3,
@@ -263,8 +263,70 @@ fn all_placements(doc: &Document) -> Result<Vec<(u64, Vec<u64>, Mat)>> {
     Ok(all)
 }
 
+/// Measure one solid definition. Play can schedule this between frames and pass the result
+/// to the same assembly calculation used by mass reports.
+pub(super) fn measure_shape(state: &ModelState, i: usize) -> Shape {
+    let Some(body) = state.bodies.get(i) else {
+        return Shape {
+            closed: false,
+            volume: 0.0,
+            centroid: Vec3::ZERO,
+            gyration: None,
+            measure_error: Some("body index out of range".into()),
+            inertia_error: None,
+        };
+    };
+    let closed = body.is_closed();
+    if !closed {
+        return Shape { closed, volume: 0.0, centroid: Vec3::ZERO, gyration: None, measure_error: None, inertia_error: None };
+    }
+    let sheet = state.surface_sheets.iter().find(|sheet| sheet.body == body.definition_name() && !sheet.perforations.is_empty());
+    let volume_centroid: Result<(f64, Vec3)> = if sheet.is_some() {
+        super::inspect::measure_body(body, Some(state)).map(|measured| (measured.volume, measured.centroid))
+    } else {
+        solidcraft_kernel::measure_mass(&body.body).map(|measured| (measured.volume, measured.centroid)).map_err(EngineError::from)
+    };
+    let (volume, centroid) = match volume_centroid {
+        Ok(pair) => pair,
+        Err(err) => {
+            return Shape {
+                closed: false,
+                volume: 0.0,
+                centroid: Vec3::ZERO,
+                gyration: None,
+                measure_error: Some(err.to_string()),
+                inertia_error: None,
+            };
+        }
+    };
+    let (gyration, inertia_error) = match solidcraft_io::inertia_properties(&body.body) {
+        Ok(Some(mut moments)) => {
+            if let Some(sheet) = sheet {
+                match sheet.correct_perforation_mass_properties(&mut moments, &IDENTITY) {
+                    Ok(()) => (moments.gyration(), None),
+                    Err(err) => (None, Some(err.to_string())),
+                }
+            } else {
+                (moments.gyration(), None)
+            }
+        }
+        Ok(None) => (None, None),
+        Err(err) => (None, Some(err.to_string())),
+    };
+    Shape { closed, volume, centroid, gyration, measure_error: None, inertia_error }
+}
+
 /// [`Session::mass_properties_listing`] of a document and its evaluated state.
 pub fn assembly(doc: &Document, state: &ModelState, every_placement: bool) -> Result<AssemblyMassResult> {
+    assembly_with_shapes(doc, state, every_placement, BTreeMap::new())
+}
+
+pub(super) fn assembly_with_shapes(
+    doc: &Document,
+    state: &ModelState,
+    every_placement: bool,
+    mut shape: BTreeMap<usize, Shape>,
+) -> Result<AssemblyMassResult> {
     if doc.occurrences.len() >= MAX_PLACEMENTS {
         return Err(bad(CMD, format!("assembly exceeds {MAX_PLACEMENTS} occurrences")));
     }
@@ -428,58 +490,9 @@ pub fn assembly(doc: &Document, state: &ModelState, every_placement: bool) -> Re
     for (k, &owner) in owners.iter().enumerate() {
         bodies_by_comp.entry(owner).or_default().push(k);
     }
-    let shapes = solidcraft_kernel::map_on_threads(&measured, 16, |&i| -> Shape {
-        let Some(body) = state.bodies.get(i) else {
-            return Shape {
-                closed: false,
-                volume: 0.0,
-                centroid: Vec3::ZERO,
-                gyration: None,
-                measure_error: Some("body index out of range".into()),
-                inertia_error: None,
-            };
-        };
-        let closed = body.is_closed();
-        if !closed {
-            return Shape { closed, volume: 0.0, centroid: Vec3::ZERO, gyration: None, measure_error: None, inertia_error: None };
-        }
-        let sheet = state.surface_sheets.iter().find(|sheet| sheet.body == body.definition_name() && !sheet.perforations.is_empty());
-        let volume_centroid: Result<(f64, Vec3)> = if sheet.is_some() {
-            super::inspect::measure_body(body, Some(state)).map(|measured| (measured.volume, measured.centroid))
-        } else {
-            solidcraft_kernel::measure_mass(&body.body).map(|measured| (measured.volume, measured.centroid)).map_err(EngineError::from)
-        };
-        let (volume, centroid) = match volume_centroid {
-            Ok(pair) => pair,
-            Err(err) => {
-                return Shape {
-                    closed: false,
-                    volume: 0.0,
-                    centroid: Vec3::ZERO,
-                    gyration: None,
-                    measure_error: Some(err.to_string()),
-                    inertia_error: None,
-                };
-            }
-        };
-        let (gyration, inertia_error) = match solidcraft_io::inertia_properties(&body.body) {
-            Ok(Some(mut moments)) => {
-                if let Some(sheet) = sheet {
-                    match sheet.correct_perforation_mass_properties(&mut moments, &IDENTITY) {
-                        Ok(()) => (moments.gyration(), None),
-                        Err(err) => (None, Some(err.to_string())),
-                    }
-                } else {
-                    (moments.gyration(), None)
-                }
-            }
-            Ok(None) => (None, None),
-            Err(err) => (None, Some(err.to_string())),
-        };
-        Shape { closed, volume, centroid, gyration, measure_error: None, inertia_error }
-    });
-    let mut shape: BTreeMap<usize, Shape> = BTreeMap::new();
-    for (i, s) in measured.into_iter().zip(shapes) {
+    let missing: Vec<_> = measured.into_iter().filter(|k| !shape.contains_key(k)).collect();
+    let shapes = solidcraft_kernel::map_on_threads(&missing, 16, |&i| measure_shape(state, i));
+    for (i, s) in missing.into_iter().zip(shapes) {
         shape.insert(
             i,
             s.unwrap_or_else(|| Shape {

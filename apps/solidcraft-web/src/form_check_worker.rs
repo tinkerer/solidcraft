@@ -108,6 +108,7 @@ struct Job {
 }
 
 enum Finished {
+    Collider(std::sync::Weak<()>, Sender<Result<Vec<u8>, String>>),
     Check(Sender<BrowserCheckOutcome>),
     Preview(Sender<BrowserPreviewOutcome>),
     Transform(Sender<BrowserTransformOutcome>),
@@ -116,6 +117,7 @@ enum Finished {
 impl Finished {
     fn response(&self) -> Kind {
         match self {
+            Self::Collider(..) => Kind::ColliderReady,
             Self::Check(_) => Kind::Checked,
             Self::Preview(_) => Kind::Previewed,
             Self::Transform(_) => Kind::Transformed,
@@ -130,7 +132,7 @@ impl Finished {
             Self::Preview(done) => {
                 let _ = done.send(result.and_then(BrowserPreview::decode_reply));
             }
-            Self::Transform(done) => {
+            Self::Transform(done) | Self::Collider(_, done) => {
                 let _ = done.send(result.map(<[u8]>::to_vec));
             }
         }
@@ -192,8 +194,17 @@ impl BrowserTransformHost for FormCheckWorker {
 }
 
 impl FormCheckWorker {
+    pub(super) fn colliders(self: &Rc<Self>, ctx: &egui::Context) {
+        let worker = self.clone();
+        let ctx = ctx.clone();
+        solidcraft_engine::shape_worker::browser::install(Rc::new(move |bytes, live, done| {
+            worker.submit_job(Kind::Collider, bytes, Rc::default(), Finished::Collider(live, done), &ctx)
+        }));
+    }
+
     fn submit_job(&self, kind: Kind, request: Vec<u8>, cancelled: Rc<Cell<bool>>, done: Finished, ctx: &egui::Context) -> Result<(), String> {
         let mut state = self.0.borrow_mut();
+        state.cancel_abandoned();
         if state.job.is_some() {
             return Err("another Form CAD computation is running".into());
         }
@@ -212,6 +223,7 @@ impl FormCheckWorker {
 
     pub(super) fn poll(&self, ctx: &egui::Context) {
         let mut state = self.0.borrow_mut();
+        state.cancel_abandoned();
         if state.port.is_none() {
             return;
         }
@@ -233,6 +245,15 @@ impl FormCheckWorker {
 }
 
 impl State {
+    fn cancel_abandoned(&mut self) {
+        if self.job.as_ref().is_some_and(|job| matches!(&job.done, Finished::Collider(live, _) if live.strong_count() == 0)) {
+            self.job = None;
+            self.port = None;
+            self.ready = false;
+            self.deadline = None;
+        }
+    }
+
     fn progress(&mut self) -> Result<(), String> {
         let clock = now()?;
         let port = self.port.as_ref().ok_or("Form CAD worker disconnected")?;
@@ -241,7 +262,7 @@ impl State {
             let message = message?;
             match read(&message)? {
                 (Kind::Ready, _, _) if !self.ready => self.ready = true,
-                (kind @ (Kind::Checked | Kind::Previewed | Kind::Transformed), id, payload) if self.ready => {
+                (kind @ (Kind::Checked | Kind::Previewed | Kind::Transformed | Kind::ColliderReady), id, payload) if self.ready => {
                     if !self.job.as_ref().is_some_and(|job| job.id == id && job.request.is_none() && job.done.response() == kind) {
                         return Err("unexpected Form CAD worker job reply".into());
                     }

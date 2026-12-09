@@ -48,7 +48,86 @@ pub fn samples() -> Vec<Sample> {
         Sample { name: "Plastic Enclosure", about: "Shelled box with a lip, screw bosses, a rest and a snap fit", script: enclosure },
         Sample { name: "Bolted Flange", about: "Hub and flange with a circular pattern driven by a parameter", script: flange },
         Sample { name: "Vent Plate", about: "Slots in a rectangular pattern: rows, columns and pitch are parameters", script: vents },
+        Sample { name: "Falling Shapes", about: "Cubes, cylinders and spheres above a walled ground: press Play to drop them", script: falling },
+        Sample { name: "Concave Shapes", about: "Rings over pegs and balls into a cup: shapes with holes, press Play to drop them", script: concave },
     ]
+}
+
+/// The Play mode example (`examples/play-falling-shapes.json`, `docs/play-mode.md`): a walled
+/// ground with cubes, cylinders and spheres above it, each its own component.
+fn falling() -> Value {
+    let mut cmds = Vec::new();
+    let mut part = |name: &str, color: &str, grounded: bool, solid: &str, params: Value| {
+        cmds.push(json!({"command": "component.activate", "params": {"component": "root"}}));
+        cmds.push(if grounded {
+            json!({"command": "component.create", "params": {"name": name, "grounded": true}})
+        } else {
+            json!({"command": "component.create", "params": {"name": name}})
+        });
+        cmds.push(json!({"command": solid, "params": params}));
+        cmds.push(json!({"command": "appearance.assign", "params": {"components": [name], "color": color}}));
+    };
+    part("Ground", "#526477", true, "solid.box", json!({"length": 700, "width": 500, "height": 20, "corner": [-350, -250, -20]}));
+    part("Cube A", "#328BD3", false, "solid.box", json!({"length": 60, "width": 60, "height": 60, "corner": [-30, -30, 120]}));
+    part("Cube B", "#E3AB4B", false, "solid.box", json!({"length": 60, "width": 60, "height": 60, "corner": [5, -20, 260]}));
+    part("Cube C", "#C0563F", false, "solid.box", json!({"length": 40, "width": 40, "height": 40, "corner": [-45, 5, 420]}));
+    part("Cylinder A", "#4CA36B", false, "solid.cylinder", json!({"radius": 30, "height": 80, "base": [160, 0, 100]}));
+    part("Cylinder B", "#8A63C7", false, "solid.cylinder", json!({"radius": 25, "height": 120, "base": [90, 10, 300], "axis": "X"}));
+    part("Cylinder C", "#D17BA6", false, "solid.cylinder", json!({"radius": 20, "height": 90, "base": [-200, -40, 180], "axis": "Y"}));
+    part("Sphere A", "#E06C3A", false, "solid.sphere", json!({"radius": 35, "center": [-12, 8, 560]}));
+    part("Sphere B", "#3AB7C4", false, "solid.sphere", json!({"radius": 25, "center": [185, 6, 480]}));
+    part("Sphere C", "#B8B23A", false, "solid.sphere", json!({"radius": 30, "center": [-190, 10, 420]}));
+    // The walls join the ground's slab, the component still active.
+    let walls = [[20, 500, 330, -250], [20, 500, -350, -250], [700, 20, -350, 230], [700, 20, -350, -250]]
+        .map(|[length, width, x, y]| json!({"command": "solid.box", "params": {"length": length, "width": width, "height": 60, "corner": [x, y, 0], "operation": "join"}}));
+    cmds.splice(4..4, walls);
+    cmds.push(json!({"command": "component.activate", "params": {"component": "root"}}));
+    json!({ "commands": cmds })
+}
+
+/// The Play mode example of shapes with hollows (`examples/play-concave-shapes.json`,
+/// `docs/play-mode.md`): rings dropped over the pegs of a walled ground, and balls into a cup.
+/// The ground collides with its own triangles; the rings and the cup, which move, with convex
+/// pieces that keep their holes.
+fn concave() -> Value {
+    json!({"commands": [
+        {"command": "component.activate", "params": {"component": "root"}},
+        {"command": "component.create", "params": {"name": "Ground", "grounded": true}},
+        {"command": "solid.box", "params": {"length": 600, "width": 400, "height": 20, "corner": [-300, -200, -20], "operation": "new"}},
+        {"command": "solid.box", "params": {"length": 20, "width": 400, "height": 50, "corner": [280, -200, 0], "operation": "join"}},
+        {"command": "solid.box", "params": {"length": 20, "width": 400, "height": 50, "corner": [-300, -200, 0], "operation": "join"}},
+        {"command": "solid.box", "params": {"length": 600, "width": 20, "height": 50, "corner": [-300, 180, 0], "operation": "join"}},
+        {"command": "solid.box", "params": {"length": 600, "width": 20, "height": 50, "corner": [-300, -200, 0], "operation": "join"}},
+        {"command": "solid.cylinder", "params": {"radius": 12, "height": 130, "base": [-170, -80, 0], "operation": "join"}},
+        {"command": "solid.cylinder", "params": {"radius": 12, "height": 130, "base": [-170, 90, 0], "operation": "join"}},
+        {"command": "appearance.assign", "params": {"components": ["Ground"], "color": "#526477"}},
+        {"command": "component.activate", "params": {"component": "root"}},
+        {"command": "component.create", "params": {"name": "Ring A"}},
+        {"command": "solid.torus", "params": {"major": 40, "minor": 9, "center": [-164, -80, 200], "operation": "new"}},
+        {"command": "appearance.assign", "params": {"components": ["Ring A"], "color": "#E0663A"}},
+        {"command": "component.activate", "params": {"component": "root"}},
+        {"command": "component.create", "params": {"name": "Ring B"}},
+        {"command": "solid.torus", "params": {"major": 40, "minor": 9, "center": [-178, 90, 280], "operation": "new"}},
+        {"command": "appearance.assign", "params": {"components": ["Ring B"], "color": "#E3B341"}},
+        {"command": "component.activate", "params": {"component": "root"}},
+        {"command": "component.create", "params": {"name": "Cup"}},
+        {"command": "solid.cylinder", "params": {"radius": 70, "height": 80, "base": [110, 0, 0], "operation": "new"}},
+        {"command": "solid.cylinder", "params": {"radius": 45, "height": 80, "base": [110, 0, 10], "operation": "cut"}},
+        {"command": "appearance.assign", "params": {"components": ["Cup"], "color": "#4CA36B"}},
+        {"command": "component.activate", "params": {"component": "root"}},
+        {"command": "component.create", "params": {"name": "Ball A"}},
+        {"command": "solid.sphere", "params": {"radius": 16, "center": [100, 10, 180], "operation": "new"}},
+        {"command": "appearance.assign", "params": {"components": ["Ball A"], "color": "#328BD3"}},
+        {"command": "component.activate", "params": {"component": "root"}},
+        {"command": "component.create", "params": {"name": "Ball B"}},
+        {"command": "solid.sphere", "params": {"radius": 16, "center": [125, -15, 250], "operation": "new"}},
+        {"command": "appearance.assign", "params": {"components": ["Ball B"], "color": "#9B59B6"}},
+        {"command": "component.activate", "params": {"component": "root"}},
+        {"command": "component.create", "params": {"name": "Ball C"}},
+        {"command": "solid.sphere", "params": {"radius": 16, "center": [105, -5, 320], "operation": "new"}},
+        {"command": "appearance.assign", "params": {"components": ["Ball C"], "color": "#D94C8A"}},
+        {"command": "component.activate", "params": {"component": "root"}},
+    ]})
 }
 
 fn bracket() -> Value {

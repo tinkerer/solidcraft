@@ -1,0 +1,90 @@
+use super::*;
+
+/// Play from the window is prepared over several frames, a little each, and then starts: the
+/// frames in between (which redraw, and may hand the session a new document to hold) must not
+/// start the preparation over.
+#[test]
+fn play_from_the_window_is_prepared_over_frames_then_starts() {
+    let mut h = crate::scenario::Harness::new();
+    let script: Value = serde_json::from_str(include_str!("../../../examples/play-falling-shapes.json")).unwrap();
+    h.app.session.run_script(&script).unwrap();
+    h.frames(2);
+    h.app.start("play.start");
+    // The least a frame does, so that this small design takes several.
+    if let Some(preparing) = h.app.viewport.play.preparing.as_mut() {
+        preparing.work = *WORK.start();
+    }
+    assert!(h.app.viewport.play.preparing.is_some() && !playing(&h.app), "Play from the window prepares first");
+    let mut frames = 0;
+    let mut last = 0;
+    while h.app.viewport.play.preparing.is_some() {
+        h.frame();
+        frames += 1;
+        if let Some(preparing) = &h.app.viewport.play.preparing {
+            assert!(preparing.done >= last, "preparing went back from {last} to {}", preparing.done);
+            last = preparing.done;
+        }
+        assert!(frames < 200, "never ready: {last}");
+    }
+    assert!(frames > 1, "prepared in {frames} frames");
+    assert!(playing(&h.app), "started once prepared");
+    assert!(h.app.viewport.play.prepared, "the start took what the frames prepared, not doing it again in one frame");
+    let _ = std::sync::Arc::make_mut(&mut h.app.session.doc);
+    h.app.session.execute("play.view", &json!({"game":true,"lod_px":4.0,"contact_map":true})).unwrap();
+    h.frames(3);
+    assert!(h.app.session.play_view().game);
+    assert!(h.app.session.execute("play.state", &json!({"contacts":true})).unwrap()["contacts"].is_array());
+    // Esc while preparing starts nothing.
+    h.app.session.execute("play.stop", &json!({})).unwrap();
+    h.frames(1);
+    h.app.start("play.start");
+    assert!(stop_preparing(&mut h.app));
+    h.frames(3);
+    assert!(!playing(&h.app) && h.app.viewport.play.preparing.is_none());
+}
+
+#[test]
+fn game_drags_move_a_body_and_leave_empty_space_unselected() {
+    let mut h = crate::scenario::Harness::new();
+    h.app.run("component.create", json!({"name":"Crate","grounded":false})).unwrap();
+    h.app.run("solid.box", json!({"length":30,"width":30,"height":30,"corner":[-15,-15,0]})).unwrap();
+    h.call("ui.view", json!({"view":"top"}));
+    h.call("ui.view", json!({"view":"fit"}));
+    h.app.run("play.start", json!({"gravity":[0,0,0],"floor":false})).unwrap();
+    h.app.session.execute("play.view", &json!({"game":true})).unwrap();
+    h.frames(3);
+    let selection = h.app.session.selection.clone();
+    let base_world = h.app.session.play_preview.as_ref().unwrap().world.clone();
+    assert!(std::sync::Arc::ptr_eq(&base_world, &crate::open_meshing::still_world(&h.app)));
+    let [x, y] = h.at(&json!({"world":[0,0,30]})).unwrap();
+    let center = egui::pos2(x as f32, y as f32);
+    let drag = |h: &mut crate::scenario::Harness, a, b, expect_grab| {
+        let button = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        h.frame_with(vec![egui::Event::PointerMoved(a), button(a, true)]);
+        h.frame_with(vec![egui::Event::PointerMoved(b)]);
+        h.frame();
+        assert_eq!(h.app.viewport.play.held.is_some(), expect_grab);
+        assert!(h.app.viewport.boxsel.is_none());
+        if expect_grab {
+            h.app.session.execute("play.step", &json!({"steps":30})).unwrap();
+            assert!(std::sync::Arc::ptr_eq(&base_world, &crate::open_meshing::still_world(&h.app)));
+            let state = h.app.session.execute("play.state", &json!({})).unwrap();
+            let origin = &state["groups"][0]["origin"];
+            assert!(origin[0].as_f64().unwrap().hypot(origin[1].as_f64().unwrap()) > 0.1, "drag left the body at {origin}");
+        }
+        h.frame_with(vec![button(b, false)]);
+        assert!(h.app.viewport.play.held.is_none());
+        assert_eq!(h.app.session.selection, selection);
+    };
+    drag(&mut h, center, center + egui::vec2(30.0, 0.0), true);
+    let rect = h.app.viewport.rect.unwrap();
+    let proj = crate::viewport::projection(&h.app, rect);
+    let (eye, along) = proj.ray(center);
+    let (_, hit) = h.app.session.play_hit(eye, along).unwrap();
+    h.app.preferences.zoom_to_cursor = true;
+    let anchor = crate::navigation::zoom_anchor(&mut h.app, rect, Some(center), true).unwrap();
+    assert!((anchor - hit).len() < 1e-6);
+    assert!((crate::prefs::pivot_under(&h.app, &proj, center) - hit).len() < 1e-6);
+    let empty = rect.left_bottom() + egui::vec2(35.0, -35.0);
+    drag(&mut h, empty, center, false);
+}

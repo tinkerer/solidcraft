@@ -2899,6 +2899,10 @@ pub(crate) fn model_point_under(app: &SolveApp, proj: &crate::viewport::Proj, at
 /// one). Over empty space: the centre of the visible bodies and sketches (what Fit frames), or
 /// the view's centre when nothing is visible.
 pub(crate) fn pivot_under(app: &SolveApp, proj: &crate::viewport::Proj, at: Pos2) -> Vec3 {
+    if app.session.play_view().game {
+        let (eye, dir) = proj.ray(at);
+        return app.session.play_hit(eye, dir).map_or(app.cam.target, |(_, point)| point);
+    }
     if let Some(point) = model_point_under(app, proj, at) {
         return point;
     }
