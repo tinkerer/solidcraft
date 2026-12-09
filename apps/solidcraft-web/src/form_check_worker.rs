@@ -37,7 +37,7 @@ fn app_file(href: &str, suffix: &str) -> bool {
 impl Port {
     /// Start the compute worker: `compute-worker.js` runs this page's own wasm-bindgen script and
     /// compiled wasm (`compute_worker.rs`), so the app is downloaded and compiled once.
-    fn open(ctx: &egui::Context) -> Result<Self, String> {
+    fn open(ctx: &egui::Context, persist_play: bool) -> Result<Self, String> {
         let document = web_sys::window().and_then(|w| w.document()).ok_or("Form CAD worker: no page")?;
         // Trunk's preload links name the files this page runs.
         let link = |selector: &str| document.query_selector(selector).ok().flatten().and_then(|element| element.get_attribute("href"));
@@ -46,6 +46,9 @@ impl Port {
         let (Some(glue), Some(wasm)) = (glue, wasm) else { return Err("Form CAD worker: the app's files aren't named on this page".into()) };
         let options = WorkerOptions::new();
         options.set_type(WorkerType::Module);
+        if persist_play {
+            options.set_name(&format!("solidcraft-play-cache-{}", crate::channel::current()));
+        }
         let worker = Worker::new_with_options("compute-worker.js", &options).map_err(|e| format!("could not start Form CAD worker: {e:?}"))?;
         let start = js_sys::Object::new();
         let set = |key: &str, value: &wasm_bindgen::JsValue| js_sys::Reflect::set(&start, &key.into(), value).is_ok();
@@ -139,6 +142,7 @@ struct State {
     deadline: Option<f64>,
     job: Option<Job>,
     last_id: u64,
+    persist_play: bool,
 }
 
 #[derive(Default)]
@@ -187,7 +191,8 @@ impl BrowserTransformHost for FormCheckWorker {
 }
 
 impl FormCheckWorker {
-    pub(super) fn colliders(self: &Rc<Self>, ctx: &egui::Context) {
+    pub(super) fn colliders(self: &Rc<Self>, ctx: &egui::Context, persist: bool) {
+        self.0.borrow_mut().persist_play = persist;
         let mass = self.clone();
         let repaint = ctx.clone();
         solidcraft_engine::cmd::mass_properties::play_worker::browser::install(Rc::new(move |bytes, live, done| {
@@ -210,7 +215,7 @@ impl FormCheckWorker {
         let request = frame(kind, id, &request)?;
         if state.port.is_none() {
             let clock = now()?;
-            state.port = Some(Port::open(ctx)?);
+            state.port = Some(Port::open(ctx, state.persist_play)?);
             state.deadline = Some(clock + TIMEOUT_MS);
         }
         state.last_id = id;

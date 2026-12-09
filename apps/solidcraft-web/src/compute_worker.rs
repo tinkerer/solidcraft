@@ -15,36 +15,49 @@ use web_sys::{DedicatedWorkerGlobalScope, MessageEvent};
 /// Run as the compute worker when this wasm was started in a dedicated worker; false in a page.
 pub(crate) fn start() -> bool {
     let Ok(scope) = js_sys::global().dyn_into::<DedicatedWorkerGlobalScope>() else { return false };
-    let reply = scope.clone();
-    let receive = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
-        let handled = (|| -> Result<Vec<u8>, String> {
-            let bytes = frame_bytes(event.data()).map_err(str::to_owned)?;
-            let (kind, id, input) = read(&bytes).map_err(str::to_owned)?;
-            let (kind, response) = match kind {
-                Kind::Mass => (Kind::MassReady, solidcraft_engine::cmd::mass_properties::play_worker::run(input)?),
-                Kind::Collider => (Kind::ColliderReady, solidcraft_engine::shape_worker::run(input)?),
-                Kind::Check => (Kind::Checked, BrowserCheck::run(input).map_err(|error| error.to_string())?),
-                Kind::Preview => (Kind::Previewed, BrowserPreview::run(input)?),
-                Kind::Transform => (Kind::Transformed, BrowserTransform::run(input).map_err(|error| error.to_string())?),
-                _ => return Err("unexpected Form CAD worker request".into()),
-            };
-            frame(kind, id, &response).map_err(str::to_owned)
-        })();
-        let output = handled.or_else(|_| frame(Kind::Failed, 0, &[]));
-        if let Ok(bytes) = output
-            && reply.post_message(&js_sys::Uint8Array::from(bytes.as_slice())).is_ok()
+    wasm_bindgen_futures::spawn_local(async move {
+        let cache = crate::play_cache::browser::open(&scope).await;
+        let reply = scope.clone();
+        let receive = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
+            let bytes = frame_bytes(event.data());
+            let reply = reply.clone();
+            let cache = cache.clone();
+            wasm_bindgen_futures::spawn_local(async move {
+                let output = response(bytes, cache.as_ref()).await.or_else(|_| frame(Kind::Failed, 0, &[]));
+                if let Ok(bytes) = output
+                    && reply.post_message(&js_sys::Uint8Array::from(bytes.as_slice())).is_ok()
+                {
+                    return;
+                }
+                reply.close();
+            });
+        })
+        .into_js_value();
+        scope.set_onmessage(Some(receive.unchecked_ref()));
+        if let Ok(ready) = frame(Kind::Ready, 0, &[])
+            && scope.post_message(&js_sys::Uint8Array::from(ready.as_slice())).is_ok()
         {
             return;
         }
-        reply.close();
-    })
-    .into_js_value();
-    scope.set_onmessage(Some(receive.unchecked_ref()));
-    if let Ok(ready) = frame(Kind::Ready, 0, &[])
-        && scope.post_message(&js_sys::Uint8Array::from(ready.as_slice())).is_ok()
-    {
-        return true;
-    }
-    scope.close();
+        scope.close();
+    });
     true
+}
+
+async fn response(bytes: Result<Vec<u8>, &'static str>, cache: Option<&web_sys::FileSystemDirectoryHandle>) -> Result<Vec<u8>, String> {
+    let bytes = bytes.map_err(str::to_owned)?;
+    let (kind, id, input) = read(&bytes).map_err(str::to_owned)?;
+    let (kind, response) = match kind {
+        Kind::Mass | Kind::Collider if let Some(dir) = cache => {
+            let response = crate::play_cache::browser::run(dir, kind, input).await?;
+            (if kind == Kind::Mass { Kind::MassReady } else { Kind::ColliderReady }, response)
+        }
+        Kind::Mass => (Kind::MassReady, solidcraft_engine::cmd::mass_properties::play_worker::run(input)?),
+        Kind::Collider => (Kind::ColliderReady, solidcraft_engine::shape_worker::run(input)?),
+        Kind::Check => (Kind::Checked, BrowserCheck::run(input).map_err(|error| error.to_string())?),
+        Kind::Preview => (Kind::Previewed, BrowserPreview::run(input)?),
+        Kind::Transform => (Kind::Transformed, BrowserTransform::run(input).map_err(|error| error.to_string())?),
+        _ => return Err("unexpected Form CAD worker request".into()),
+    };
+    frame(kind, id, &response).map_err(str::to_owned)
 }

@@ -50,6 +50,12 @@ item count, including mass measurements and collider fits. **Cancel** or Esc
 returns to editing. Once Play starts, Editor View shows the assembly's joint
 symbols and origins as it moves. Press **Stop** to select and edit geometry again.
 
+After the first run, this browser can reuse saved mass and inertia measurements and
+fitted moving colliders, even after the page reloads. Changing a solid or its fitting
+options recomputes the affected entries. The simulation starts fresh each time.
+The cache belongs to this site's browser storage. Clearing site data discards it.
+Embedded views and browsers without storage compute the results as needed.
+
 While playing, a panel at the top of the view pauses, restarts and stops
 play and lists the joints:
 
