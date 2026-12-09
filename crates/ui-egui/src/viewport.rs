@@ -11004,12 +11004,13 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     refresh_layout(app, ui.ctx());
     let resp = ui.interact(rect, ui.scope_id().with("viewport"), Sense::click_and_drag());
     let design_dragged = egui::DragAndDrop::has_payload_of_type::<crate::parts_library::Dragged>(ui.ctx());
+    let playing = app.session.playing();
     let game = app.session.play_view().game;
-    let flat = !game && crate::dialogs_sheet::flat_active(app);
+    let flat = !playing && crate::dialogs_sheet::flat_active(app);
     if !flat {
         app.flat_view.fitted = false;
     }
-    if !flat && !game {
+    if !flat && !playing {
         crate::browser_canvas::tolerance_wheel(app, ui, rect, &resp);
         // In Assemble mode a right-button press on a free part spins it, before the camera can
         // take the drag.
@@ -11088,8 +11089,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.preview.rolled_back = preview_should_roll_back(app, preview_held, platform, busy_dragging);
     }
     let proj = projection(app, rect);
-    let skip_picking = !game && crate::pattern_skip::active(app);
-    let skip_markers = if game { Vec::new() } else { crate::pattern_skip::project(app, &proj) };
+    let skip_picking = !playing && crate::pattern_skip::active(app);
+    let skip_markers = if playing { Vec::new() } else { crate::pattern_skip::project(app, &proj) };
     if let Ok(mut cache) = app.viewport.display.lock() {
         cache.prepare(crate::open_meshing::shown_world(app), &proj, app.viewport.pixels_per_point());
     }
@@ -11118,7 +11119,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         || app.viewport.axis_drag.is_some()
         || app.viewport.spin
         || app.cam_anim.is_some();
-    let joint_handle_pointer = !game && hover.is_some_and(|p| inside && crate::joint_handles::owns_pointer(app, &proj, p));
+    let joint_handle_pointer = !playing && hover.is_some_and(|p| inside && crate::joint_handles::owns_pointer(app, &proj, p));
     // Nor while a component's triad drags it as a layer, unless the preference asks for the
     // highlight (`drag_layer::holds_pointer`). A part dragged along its joint owns the pointer
     // too: nothing under it lights up (#5137).
@@ -11137,7 +11138,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Where the pick under the pointer runs: nowhere while something else owns the pointer. An
     // empty `hits` means empty space only where it ran (`picked`).
     let picked = hover.filter(|_| {
-        !game
+        !playing
             && !brush_pointer
             && inside
             && app.viewport.boxsel.is_none()
@@ -11263,9 +11264,9 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         && !corner_hovered
         && !manipulator_dragging
         && !design_dragged;
-    app.viewport.quiet_motion = (still && !app.session.playing()).then(|| QuietMotion::record(app, ui, &resp, rect, axes, proj)).flatten();
+    app.viewport.quiet_motion = (still && !playing).then(|| QuietMotion::record(app, ui, &resp, rect, axes, proj)).flatten();
     // A part dragged in from the parts library: where it lands, and the insert on release.
-    let drop_at = if game { None } else { crate::parts_library::view_drop(app, ui, rect, &proj) };
+    let drop_at = if playing { None } else { crate::parts_library::view_drop(app, ui, rect, &proj) };
     // The picture may run past the view's own rectangle (the focused view of a tiled window).
     let paint = app.viewport.bleed.take().unwrap_or(rect);
     let layer = ui.layer_id();
@@ -11314,7 +11315,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         } else if !layered {
             publish_levels(app);
         }
-        if !game {
+        if !playing {
             refresh_sketch_scene_with_key(app, &proj, key, Some(ui.ctx()));
             if app.viewport.wireframe.busy() {
                 ui.ctx().request_repaint();
@@ -11343,8 +11344,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         let mut images = crate::ref_images::gpu_images(app);
         images.extend(crate::plugin_screens::gpu_images(app));
         let frame = Frame {
-            selection_all: !game && app.session.all_bodies_selected(),
-            hover_body: if game { None } else { app.viewport.hover_body.clone() },
+            selection_all: !playing && app.session.all_bodies_selected(),
+            hover_body: if playing { None } else { app.viewport.hover_body.clone() },
             product_lights: None,
             ssaa,
             ao_samples,
@@ -11437,9 +11438,13 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         crate::frame_rate::paint(app, ui, &painter, overlay_rect);
     }
 
-    // Game View owns primary input after camera navigation and drawing. CAD selection
-    // (including touch-hold, rectangle and lasso) never consumes a gameplay drag.
-    if game {
+    // A physics pose is drawn from reusable display geometry. CAD editing tools can
+    // request the exact placed world, so run them again once the simulation stops.
+    if playing {
+        if !game {
+            crate::dialogs_assembly::origins(app, &painter, &proj);
+            crate::dialogs_assembly::joint_glyphs(app, &painter, &proj);
+        }
         app.viewport.boxsel = None;
         app.viewport.boxsel_origin = None;
         if primary_nav.is_none() && mode.is_none() && !crate::ui_kit::input_blocked() {
@@ -12395,12 +12400,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Dragging a part moves its free chain (outside sketches), or reaches within its joints
     // when the chain is anchored. Shift, Ctrl/Cmd or Alt held as the drag starts
     // draws a selection box instead, as a drag from empty space does.
-    if crate::play_mode::playing(app) {
-        // While the design is played a drag pulls a part; nothing of the design moves.
-        if app.tool.is_none() && app.dialog.is_none() && primary_nav.is_none() && mode.is_none() && !held {
-            crate::play_mode::pointer(app, ui, &resp, &proj, rect);
-        }
-    } else if app.viewport.pen_sketch_stroke.is_none()
+    if app.viewport.pen_sketch_stroke.is_none()
         && app.tool.is_none()
         && !ink_drag
         && app.dialog.is_none()

@@ -45,6 +45,11 @@ Unlisted materials and the automatic floor use the run's top-level
 
 ## In the window
 
+When you press **Play**, the preparation panel shows the current step and its
+item count, including mass measurements and collider fits. **Cancel** or Esc
+returns to editing. Once Play starts, Editor View shows the assembly's joint
+symbols and origins as it moves. Press **Stop** to select and edit geometry again.
+
 While playing, a panel at the top of the view pauses, restarts and stops
 play and lists the joints:
 
