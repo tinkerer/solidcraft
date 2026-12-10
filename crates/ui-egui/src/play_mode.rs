@@ -216,6 +216,27 @@ fn loader_controls(app: &SolveApp) -> bool {
     LOADER_AXES.iter().all(|(name, ..)| app.session.doc.assembly.joints.iter().any(|j| j.name == *name))
 }
 
+/// Claim loader key presses, repeats and their text events before editor shortcuts
+/// or plugins can treat them as CAD commands. egui has already updated key_down.
+pub(crate) fn reserve_loader_keys(app: &SolveApp, ctx: &egui::Context) {
+    let game =
+        app.session.play_view().game || (is_preparing(app) && app.viewport.play.params.as_ref().and_then(|p| p["game"].as_bool()) == Some(true));
+    if !game || app.dialog.is_some() || ctx.egui_wants_keyboard_input() || !loader_controls(app) {
+        return;
+    }
+    ctx.input_mut(|input| {
+        let keep = |event: &egui::Event| match event {
+            egui::Event::Key { key, modifiers, .. } if modifiers.is_none() => !LOADER_AXES.iter().any(|(_, a, b, _)| key == a || key == b),
+            egui::Event::Text(text) if input.modifiers.is_none() => {
+                !LOADER_AXES.iter().any(|(_, a, b, _)| text.eq_ignore_ascii_case(a.name()) || text.eq_ignore_ascii_case(b.name()))
+            }
+            _ => true,
+        };
+        input.events.retain(keep);
+        input.raw.events.retain(keep);
+    });
+}
+
 fn drive_keyboard(app: &mut SolveApp, ctx: &egui::Context) {
     let enabled = app.session.play_view().game
         && !app.viewport.play.paused
@@ -224,16 +245,7 @@ fn drive_keyboard(app: &mut SolveApp, ctx: &egui::Context) {
         && ctx.input(|i| i.focused && i.modifiers.is_none())
         && loader_controls(app);
     for ((joint, positive, negative, rate), held) in LOADER_AXES.into_iter().zip(&mut app.viewport.play.keyboard) {
-        let direction = if enabled {
-            ctx.input_mut(|i| {
-                let direction = i8::from(i.key_down(positive)) - i8::from(i.key_down(negative));
-                i.consume_key(egui::Modifiers::NONE, positive);
-                i.consume_key(egui::Modifiers::NONE, negative);
-                direction
-            })
-        } else {
-            0
-        };
+        let direction = if enabled { ctx.input(|i| i8::from(i.key_down(positive)) - i8::from(i.key_down(negative))) } else { 0 };
         if *held != direction {
             let params =
                 if direction == 0 { json!({"joint":joint, "hold":true}) } else { json!({"joint":joint, "rate":rate * f64::from(direction)}) };

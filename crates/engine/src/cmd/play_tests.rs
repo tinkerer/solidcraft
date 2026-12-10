@@ -411,3 +411,31 @@ fn play_prepared_a_little_a_call_starts_as_play_started_at_once() {
     assert!(refused(&mut s, "play.prepare", json!({"work": 0})).contains("work"));
     assert!(refused(&mut s, "play.prepare", json!({"friction": -1})).contains("friction"));
 }
+
+#[test]
+fn baked_assembly_skips_measurement_after_reopening_and_refuses_stale_or_damaged_mass() {
+    let mut session = Session::default();
+    for i in 0..16 {
+        part(&mut session, &format!("Part{i}"), false, [5.0; 3], [10.0 * f64::from(i), 0.0, 0.0]);
+    }
+    let cold = run(&mut session, "play.prepare", json!({"work":1}));
+    assert_eq!(cold["phase"], "mass");
+    let initial = run(&mut session, "play.start", json!({}));
+    run(&mut session, "play.stop", json!({}));
+    let saved = solidcraft_io::write_design_container(&session.doc).unwrap();
+    let doc = solidcraft_io::read_design(&saved).unwrap();
+    assert!(doc.play_mass_table.is_some());
+    let mut reopened = Session::new(doc.clone());
+    let warm = run(&mut reopened, "play.prepare", json!({"work":1}));
+    assert_ne!(warm["phase"], "mass", "{warm}");
+    let restored = run(&mut reopened, "play.start", json!({}));
+    assert_eq!(initial["groups"], restored["groups"]);
+    run(&mut reopened, "play.stop", json!({}));
+    part(&mut reopened, "Added", false, [7.0; 3], [180.0, 0.0, 0.0]);
+    assert_eq!(run(&mut reopened, "play.prepare", json!({"work":1}))["phase"], "mass");
+    let mut damaged = doc;
+    let mut bytes = damaged.play_mass_table.take().unwrap().as_bytes().to_vec();
+    *bytes.last_mut().unwrap() ^= 1;
+    damaged.play_mass_table = Some(bytes.into());
+    assert_eq!(run(&mut Session::new(damaged), "play.prepare", json!({"work":1}))["phase"], "mass");
+}

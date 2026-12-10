@@ -224,3 +224,8 @@ touch nothing; springs, dampers and joint friction set for `motion.simulate` are
 not applied yet.
 
 During startup the viewport shows the current preparation stage and item count. Cancel returns to the editor. Grounded groups still collide, and only moving groups require mass and inertia measurements. Identical collision meshes share a fitted shape.
+
+For an assembly with at least 16 moving bodies, start Play once, stop, and save
+the design as a binary `.sc` file. Reopening it restores the assembly’s mass
+and inertia table when the evaluated geometry and moving bodies still match.
+Collider installation and physics-world creation still run on each start.

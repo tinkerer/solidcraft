@@ -511,6 +511,7 @@ pub(super) fn same_model_source(app: &SolveApp, document: &std::sync::Weak<solid
         ($($field:ident),* $(,)?) => {{
             let solidcraft_engine::doc::Document {
                 play_preparation: _,
+                play_mass_table: _,
                 render: _,
                 drawings: _,
                 markup_images: _,

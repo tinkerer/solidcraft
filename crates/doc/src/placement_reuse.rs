@@ -1352,6 +1352,7 @@ fn same_geometry_inputs(a: &Document, b: &Document) -> bool {
         plugin_data: _,
         plugin_data_omissions: _,
         play_preparation: _,
+        play_mass_table: _,
         // Review pictures: no feature reads them.
         markup_images: _,
         // Display only: where a plugin's canvas is drawn shapes nothing.
