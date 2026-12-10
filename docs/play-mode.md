@@ -50,16 +50,20 @@ item count, including mass measurements and collider fits. **Cancel** or Esc
 returns to editing. Once Play starts, Editor View shows the assembly's joint
 symbols and origins as it moves. Press **Stop** to select and edit geometry again.
 
-A host can publish a preparation file beside a model. Opening that model loads the
-saved mass measurements and fitted moving colliders for the first Play run. Play
-still builds the live physics world and checks its initial contacts. See the
+Once Play starts in the web editor, use **Save** or **Save As** to keep the
+preparation inside the `.sc` design. The file carries mass and inertia
+measurements, fitted moving colliders, welded ground collision meshes, and the
+pairs of bodies that overlap in the starting pose. A matching browser build
+can reuse them on another computer. It restores collider geometry in short
+slices while the CAD model opens. Changing geometry, starting poses, or physics
+options invalidates the affected results. The simulation clock starts fresh.
+A host can prepare the downloadable design ahead of time using the
 [hosting guide](../packaging/propanes/README.md#publishing-play-data-with-a-model).
 
-After the first run, this browser can reuse saved mass and inertia measurements and
-fitted moving colliders, even after the page reloads. Changing a solid or its fitting
-options recomputes the affected entries. The simulation starts fresh each time.
-The cache belongs to this site's browser storage. Clearing site data discards it.
-Embedded views and browsers without storage compute the results as needed.
+The full web editor also keeps mass measurements and fitted moving colliders
+in browser storage. These survive a reload even if you haven't saved the design.
+Clearing site data removes this browser copy. Embedded views and browsers
+without storage can compute missing results as needed.
 
 While playing, a panel at the top of the view pauses, restarts and stops
 play and lists the joints:

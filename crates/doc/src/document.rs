@@ -7610,6 +7610,10 @@ pub struct Document {
     /// serialize its current evidence explicitly, alongside separately stored plugin files.
     #[serde(default, skip_serializing_if = "serde_json::Value::is_null")]
     pub plugin_data_omissions: serde_json::Value,
+    /// Disposable collision geometry and mass properties in the binary design container.
+    /// Plain JSON and design signatures only describe the authoritative design.
+    #[serde(skip)]
+    pub play_preparation: Option<crate::blob::Blob>,
     /// Review markup pictures, by entry name (`<guid>.png` or `.jpg`), as bytes
     /// ([`crate::markup_image`]). A container keeps each under `markups/`, as a canvas keeps its
     /// image; a plain JSON design can't hold them ([`Document::binary_data`]). Shared, so an edit
@@ -8157,6 +8161,7 @@ impl Document {
             drawings: Vec::new(),
             plugin_data: Default::default(),
             plugin_data_omissions: serde_json::Value::Null,
+            play_preparation: None,
             markup_images: Default::default(),
         }
     }

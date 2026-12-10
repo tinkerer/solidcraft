@@ -63,7 +63,7 @@ pub struct Mesh {
 }
 
 /// How a mesh becomes a collision shape.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 pub enum Fit {
     /// Its convex hull: fast and stable, and fills every hollow.
     Hull,
@@ -77,7 +77,7 @@ pub enum Fit {
 /// A mesh placed on a body (or on the ground): `origin` and the axes are the mesh's frame in the
 /// body's own coordinates (origin at its centre of mass), in world coordinates for the ground.
 /// The axes must be unit and square to each other.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub struct Collider {
     /// Surface coefficients, or the scene defaults.
     pub contact: Option<ContactMaterial>,
@@ -100,7 +100,7 @@ impl Collider {
 }
 
 /// Dimensionless coefficients for sliding friction and normal impact response.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub struct ContactMaterial {
     pub friction: f64,
     pub restitution: f64,
@@ -116,7 +116,7 @@ impl ContactMaterial {
 }
 
 /// What a scene is run with.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub struct Options {
     /// Friction coefficient of every surface (0 to 10).
     pub friction: f64,

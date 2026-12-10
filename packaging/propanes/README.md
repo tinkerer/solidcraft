@@ -23,16 +23,19 @@ ProPanes instance; change `data-app-key` to point the widget elsewhere.
 
 ## Publishing Play data with a model
 
-Once the release is staged, run the publisher against that build of SolidCraft.
-It uses Python 3 and Playwright Chromium. The output goes beside the model in
-the site's `models/` directory.
+Open the model in the staged web release, press Play, stop, then Save As a
+`.sc` file. The design contains the cached physics data and can be opened
+from disk or published on another host using the same build.
+
+To publish a model on the Workbench, the Python 3 Playwright publisher runs
+those steps in Chromium and transfers the resulting cache entry to the original
+design archive. It writes the result atomically and preserves the source model's
+other entries. The output may be the served model itself.
 
 ```sh
-python packaging/propanes/bake-play.py http://localhost:3088/ /models/tracked-loader.sc dist/web/models/tracked-loader.sc.play
+python packaging/propanes/bake-play.py http://localhost:3088/ /models/tracked-loader.sc dist/web/models/tracked-loader.sc
 ```
 
-Deploy the model, its `.sc.play` file and the matching web build together. The
-publisher prepares the design once and writes the completed file atomically.
-Fresh browsers fetch it while opening the design. Play reuses entries whose
-solid geometry or mesh and fitting settings match. After updating the build or
-model, rerun the publisher. Missing entries use normal preparation.
+Rebake after updating the model or web build. Files without compatible data use
+normal Play preparation. Older hosted designs can still use their matching
+`.sc.play` file until their next save.
