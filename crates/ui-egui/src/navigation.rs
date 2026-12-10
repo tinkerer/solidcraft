@@ -1420,7 +1420,13 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
         Some(b) if dragging && app.viewport.axis_drag.is_none() => {
             let previous = app.viewport.button_nav.filter(|held| held.button == b);
             let kept = previous.filter(|held| held.focused && app.preferences.nav_drag_keeps_mode);
-            let mode = kept.map_or_else(|| crate::prefs::nav_mode(app, b, mods), |held| held.mode);
+            let mode = if app.session.play_view().game && b == crate::prefs::NavButton::Right {
+                Some(NavMode::Orbit)
+            } else if app.session.play_view().game && b == crate::prefs::NavButton::Middle {
+                Some(NavMode::Pan)
+            } else {
+                kept.map_or_else(|| crate::prefs::nav_mode(app, b, mods), |held| held.mode)
+            };
             // Only a drag that began unfocused re-resolves its mode; a focused drag (with the
             // preference off too) keeps its orbit state exactly as before.
             if previous.is_some_and(|held| !held.focused && held.mode != mode) {
@@ -2275,6 +2281,9 @@ pub(crate) fn selection_pivot(app: &SolveApp) -> Option<Vec3> {
 /// function for the drag orbit and continuous orbit (which starts at the middle of the view), so both turn about
 /// the same point.
 fn orbit_pivot(app: &SolveApp, rect: Rect, kept: KeptPivot, at: Pos2) -> (Option<Vec3>, KeptPivot) {
+    if app.session.play_view().game {
+        return (Some(app.cam.target), (Some(app.cam.target), None));
+    }
     // A CATIA middle click chose the point to turn about (#14589).
     if let Some(p) = centred_pivot(app) {
         return (Some(p), (Some(p), None));

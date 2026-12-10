@@ -120,6 +120,8 @@ pub struct Material {
     pub roughness: f32,
     pub ior: f32,
     pub pbr: bool,
+    /// Two planar UV equations in the rest scene and the packed tile index in the palette.
+    pub surface: Option<SurfaceTile>,
     /// Lit on both sides: where the eye sees the face's back, it is lit as its front (an open
     /// sheet's back would otherwise be black). Off for solids, which never show their back.
     pub two_sided: bool,
@@ -127,6 +129,13 @@ pub struct Material {
     /// direction, in the scene's frame. Brushed metal's grooves run around it (rings on a round
     /// face, circles on a flat face across it). `None`: the shader picks a world axis.
     pub turn: Option<[[f32; 3]; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceTile {
+    pub code: u32,
+    pub origin: [f32; 3],
+    pub axes: [[f32; 3]; 2],
 }
 
 /// Texel rows a palette row of materials takes in the material texture ([`Material::texels`]).
@@ -143,6 +152,7 @@ impl Material {
             ior: s.dielectric_ior() as f32,
             pbr: true,
             two_sided: false,
+            surface: None,
             turn: None,
         }
     }
@@ -151,11 +161,15 @@ impl Material {
     /// axis's point (w 1 when there is one) and direction.
     fn texels(&self) -> [[f32; 4]; MATERIAL_TEXEL_ROWS as usize] {
         let [at, along] = self.turn.unwrap_or_default();
+        let coords = self.surface.map_or(self.base, |s| s.origin);
+        let axes = self.surface.map_or([[at[0], at[1], at[2], f32::from(self.turn.is_some())], [along[0], along[1], along[2], 0.0]], |s| {
+            s.axes.map(|[x, y, z]| [x, y, z, 0.0])
+        });
         [
-            [self.base[0], self.base[1], self.base[2], if self.pbr { 1.0 } else { 0.0 }],
+            [coords[0], coords[1], coords[2], self.surface.map_or(f32::from(self.pbr), |s| -(s.code as f32))],
             [self.metallic, self.roughness, self.ior, if self.two_sided { 1.0 } else { 0.0 }],
-            [at[0], at[1], at[2], if self.turn.is_some() { 1.0 } else { 0.0 }],
-            [along[0], along[1], along[2], 0.0],
+            axes[0],
+            axes[1],
         ]
     }
 }
@@ -4203,7 +4217,7 @@ impl Renderer {
                 // The palette: a texture (not a storage buffer), so WebGL2 can draw it.
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: wgpu::ShaderStages::VERTEX,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Uint,
                         view_dimension: wgpu::TextureViewDimension::D2,
@@ -6178,61 +6192,64 @@ impl Renderer {
         // body is.
         tris(pass, &res.tri_hl_hover_built, &h.hover_faces);
         tinted_instanced(pass, &res.tri_hl_hover_instanced, &res.tri_hl_hover_instanced_flat, &h.hover_face_instanced);
-        // Hidden edges before the visible ones, so a visible edge is drawn over them. An edge
-        // within a pixel of a nearer face's outline (a face seen edge on beside it) is hidden
-        // under part of its own width; drawn after, its light hidden copy covered the visible
-        // edge beside it there with a light line.
-        pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
-        lines(pass, &res.line_hidden, &m.hidden);
-        in_moving(pass, &|pass, mv| lines(pass, &res.line_hidden, &mv.hidden));
-        // Instanced bodies' hidden edges, from their parts' shared edges.
-        let instanced_edges = |pass: &mut wgpu::RenderPass<'static>, b: &Batches, hidden: bool| {
-            if let (Some(e), Some(p)) = (&b.edges, &res.edge_pipes)
-                && (!hidden || b.hidden_edges)
-            {
-                e.draw(pass, if hidden { &p.hidden } else { &p.visible }, tally);
+        // CAD outlines and selection ink can cost more than the shaded meshes on a large moving assembly.
+        if cb.game_lod_px.is_none() {
+            // Hidden edges before the visible ones, so a visible edge is drawn over them. An edge
+            // within a pixel of a nearer face's outline (a face seen edge on beside it) is hidden
+            // under part of its own width; drawn after, its light hidden copy covered the visible
+            // edge beside it there with a light line.
+            pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+            lines(pass, &res.line_hidden, &m.hidden);
+            in_moving(pass, &|pass, mv| lines(pass, &res.line_hidden, &mv.hidden));
+            // Instanced bodies' hidden edges, from their parts' shared edges.
+            let instanced_edges = |pass: &mut wgpu::RenderPass<'static>, b: &Batches, hidden: bool| {
+                if let (Some(e), Some(p)) = (&b.edges, &res.edge_pipes)
+                    && (!hidden || b.hidden_edges)
+                {
+                    e.draw(pass, if hidden { &p.hidden } else { &p.visible }, tally);
+                }
+            };
+            instanced_edges(pass, m, true);
+            in_moving(pass, &|pass, mv| instanced_edges(pass, mv, true));
+            pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+            lit_lines(pass, &res.line_lit_hidden, &m.blocks, &h.lit_edges, |e| e.hidden, tally);
+            if let (Some(e), Some(p)) = (&h.lit_shared_hidden, &res.edge_pipes) {
+                e.draw(pass, &p.lit_hidden, tally);
             }
-        };
-        instanced_edges(pass, m, true);
-        in_moving(pass, &|pass, mv| instanced_edges(pass, mv, true));
-        pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
-        lit_lines(pass, &res.line_lit_hidden, &m.blocks, &h.lit_edges, |e| e.hidden, tally);
-        if let (Some(e), Some(p)) = (&h.lit_shared_hidden, &res.edge_pipes) {
-            e.draw(pass, &p.lit_hidden, tally);
-        }
-        lines(pass, &res.line_hidden, &h.hidden);
-        pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
-        lines(pass, &res.line, &m.lines);
-        in_moving(pass, &|pass, mv| lines(pass, &res.line, &mv.lines));
-        pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
-        instanced_edges(pass, m, false);
-        in_moving(pass, &|pass, mv| instanced_edges(pass, mv, false));
-        pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
-        lines(pass, &res.line, &sk.lines);
-        lines(pass, &res.ink, &sk.ink);
-        pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
-        // Whole bodies' edges first, so an edge or a face's outline lit over them keeps its own.
-        lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.halo, tally);
-        lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.core, tally);
-        if let (Some(e), Some(p)) = (&h.lit_shared_edges, &res.edge_pipes) {
-            e.draw(pass, &p.lit_a, tally);
-            e.draw(pass, &p.lit_b, tally);
-        }
-        lines(pass, &res.ink, &h.ink);
-        // Blend subpixel coverage after both opaque ink batches. A closer thin stroke then
-        // shows the depth-tested color beneath it, regardless of which stroke was submitted first.
-        if let Some(ink_fractional) = &res.ink_fractional {
-            if sk.ink.is_some() {
-                pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
-                lines(pass, ink_fractional, &sk.ink);
-                pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+            lines(pass, &res.line_hidden, &h.hidden);
+            pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+            lines(pass, &res.line, &m.lines);
+            in_moving(pass, &|pass, mv| lines(pass, &res.line, &mv.lines));
+            pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+            instanced_edges(pass, m, false);
+            in_moving(pass, &|pass, mv| instanced_edges(pass, mv, false));
+            pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
+            lines(pass, &res.line, &sk.lines);
+            lines(pass, &res.ink, &sk.ink);
+            pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+            // Whole bodies' edges first, so an edge or a face's outline lit over them keeps its own.
+            lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.halo, tally);
+            lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.core, tally);
+            if let (Some(e), Some(p)) = (&h.lit_shared_edges, &res.edge_pipes) {
+                e.draw(pass, &p.lit_a, tally);
+                e.draw(pass, &p.lit_b, tally);
             }
-            lines(pass, ink_fractional, &h.ink);
+            lines(pass, &res.ink, &h.ink);
+            // Blend subpixel coverage after both opaque ink batches. A closer thin stroke then
+            // shows the depth-tested color beneath it, regardless of which stroke was submitted first.
+            if let Some(ink_fractional) = &res.ink_fractional {
+                if sk.ink.is_some() {
+                    pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
+                    lines(pass, ink_fractional, &sk.ink);
+                    pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+                }
+                lines(pass, ink_fractional, &h.ink);
+            }
+            lines(pass, &res.line, &h.lines);
+            lines(pass, &res.guide_line, &h.guide_lines);
+            pass.set_bind_group(0, scene_bind(pv, &res.bind), &[]);
+            lines(pass, &res.line, &pv.lines);
         }
-        lines(pass, &res.line, &h.lines);
-        lines(pass, &res.guide_line, &h.guide_lines);
-        pass.set_bind_group(0, scene_bind(pv, &res.bind), &[]);
-        lines(pass, &res.line, &pv.lines);
         pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
         if !cb.product && cb.ao_radius > 0.0 {
             tris(pass, &res.ground_ao, &m.ground_ao);
@@ -6963,8 +6980,10 @@ mod tests {
         use super::*;
         let mut palette = Palette::with_stable(vec![[10, 20, 30, 255]]);
         // The finish entry 0 already has: the face's own finish is another one.
-        let held = Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, turn: None };
-        let finish = Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, turn: None };
+        let held =
+            Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, surface: None, turn: None };
+        let finish =
+            Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, surface: None, turn: None };
         palette.set_material(PaletteIndex(0), held);
         let before = palette.materials()[0];
         assert_ne!(before, finish, "the test writes another finish");
@@ -8491,6 +8510,39 @@ mod glass_tests {
         }
     }
 
+    #[test]
+    fn game_shader_samples_the_mapped_body_in_its_rest_frame() {
+        let Ok((_, device, queue)) = crate::open_headless(crate::test_env::policy()) else { return };
+        let depth = crate::depth_format(&device, true);
+        let target = GpuTarget { format: wgpu::TextureFormat::Rgba8Unorm, depth: Some(depth), samples: 1, tess: false, oit: false, edges: false };
+        let mut renderer = Renderer::new(&device, target, None);
+        let mut palette = Palette::with_stable(vec![[160, 160, 160, 255]]);
+        for i in 0..1024 {
+            palette.own_entry(if i % 32 < 16 { [230, 20, 20, 128] } else { [20, 20, 230, 128] });
+        }
+        for _ in 0..1024 {
+            palette.own_entry([128, 128, 255, 0]);
+        }
+        palette.set_material(
+            PaletteIndex(0),
+            Material {
+                roughness: 0.6,
+                surface: Some(super::SurfaceTile { code: 17, origin: [-10.0, -10.0, 0.0], axes: [[20.0, 0.0, 0.0], [0.0, 20.0, 0.0]] }),
+                ..Material::default()
+            },
+        );
+        let mut block = BlockBuilder::default();
+        block.triangle([[-20.0, -20.0, 0.0], [20.0, -20.0, 0.0], [0.0, 20.0, 0.0]], [[0.0, 0.0, 1.0]; 3], PaletteIndex(0), TriClass::Opaque);
+        let scene = GpuScene { palette: Arc::new(palette), blocks: vec![SceneBlock { key: 1, bytes: block.freeze() }], ..GpuScene::default() };
+        let mut frame = test_frame(scene, 1.0);
+        frame.sky = [0.0, 0.0, 1.0, 10.0];
+        frame.game_lod_px = Some(2.0);
+        let image = render_frame(&mut renderer, &device, &queue, &frame, true);
+        let at = |x| (32usize * 64 + x) * 4;
+        let (a, b) = (at(20usize), at(44usize));
+        assert!(image[a] > image[a + 2] && image[b + 2] > image[b], "mapped pixels {:?} and {:?}", &image[a..a + 4], &image[b..b + 4]);
+    }
+
     /// A PBR triangle seen from its back: black with a one-sided material (no light reaches the
     /// side its normal turns from), lit as its front with a two-sided one (an open sheet's back).
     #[test]
@@ -8499,7 +8551,8 @@ mod glass_tests {
             let mut b = BlockBuilder::default();
             // In z = 0, its normal away from the eye at +Z.
             b.triangle([[-20.0, -20.0, 0.0], [20.0, -20.0, 0.0], [0.0, 20.0, 0.0]], [[0.0, 0.0, -1.0]; 3], PaletteIndex(0), TriClass::Pbr);
-            let material = Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, turn: None };
+            let material =
+                Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, surface: None, turn: None };
             GpuScene {
                 palette: Arc::new(Palette::with_stable(vec![[150, 150, 150, 255]]).with_materials(vec![material])),
                 blocks: vec![SceneBlock { key: 3, bytes: b.freeze() }],
@@ -8547,8 +8600,16 @@ mod glass_tests {
         let mut b = BlockBuilder::default();
         b.triangle([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [[0.0, 0.0, 1.0]; 3], PaletteIndex(0), TriClass::Pbr);
         let bytes = b.freeze();
-        let material =
-            |roughness: f32| Material { base: [0.5, 0.3, 0.2], metallic: 1.0, roughness, ior: 1.5, pbr: true, two_sided: false, turn: None };
+        let material = |roughness: f32| Material {
+            base: [0.5, 0.3, 0.2],
+            metallic: 1.0,
+            roughness,
+            ior: 1.5,
+            pbr: true,
+            two_sided: false,
+            surface: None,
+            turn: None,
+        };
         let scene = |m: Material| GpuScene {
             palette: Arc::new(Palette::with_stable(vec![[180, 120, 70, 255]]).with_materials(vec![m])),
             blocks: vec![SceneBlock { key: 3, bytes: bytes.clone() }],

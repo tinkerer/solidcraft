@@ -160,7 +160,7 @@ fn material_at(i: u32) -> vec2<u32> {
 /// past the material texture has none (a load out of range is not defined).
 fn finish_h(i: u32, hatch: u32) -> u32 {
     let at = material_at(i);
-    if (at.y + 3u >= textureDimensions(pbr_materials).y || textureLoad(pbr_materials, at, 0).w < 0.5) { return hatch; }
+    if (at.y + 3u >= textureDimensions(pbr_materials).y || abs(textureLoad(pbr_materials, at, 0).w) < 0.5) { return hatch; }
     let p = clamp(textureLoad(pbr_materials, at + vec2<u32>(0u, 1u), 0).xy, vec2<f32>(0.0), vec2<f32>(1.0));
     let q = vec2<u32>(round(p * 255.0));
     return hatch | (q.x << 8u) | (q.y << 16u) | (1u << 24u);
@@ -176,7 +176,21 @@ struct Turn {
 fn turn_of(i: u32) -> Turn {
     let at = material_at(i);
     if (at.y + 3u >= textureDimensions(pbr_materials).y) { return Turn(vec4<f32>(0.0), vec3<f32>(0.0)); }
+    if (textureLoad(pbr_materials, at, 0).w < 0.0) { return Turn(vec4<f32>(0.0), vec3<f32>(0.0)); }
     return Turn(textureLoad(pbr_materials, at + vec2<u32>(0u, 2u), 0), textureLoad(pbr_materials, at + vec2<u32>(0u, 3u), 0).xyz);
+}
+
+// Project before applying the body's physics motion, so the maps stay on the part.
+fn surface_uv(slot: u32, rest: vec3<f32>) -> vec3<f32> {
+    if ((u32(u.sky.w) & 8u) == 0u) { return vec3<f32>(0.0); }
+    let at = material_at(slot);
+    if (at.y + 3u >= textureDimensions(pbr_materials).y) { return vec3<f32>(0.0); }
+    let tile = textureLoad(pbr_materials, at, 0);
+    if (tile.w >= 0.0) { return vec3<f32>(0.0); }
+    let p = rest - tile.xyz;
+    let u_axis = textureLoad(pbr_materials, at + vec2<u32>(0,2), 0).xyz;
+    let v_axis = textureLoad(pbr_materials, at + vec2<u32>(0,3), 0).xyz;
+    return vec3<f32>(dot(p,u_axis)/max(dot(u_axis,u_axis),1e-12), dot(p,v_axis)/max(dot(v_axis,v_axis),1e-12), -tile.w);
 }
 
 /// A palette entry's colour bytes as byte/255 (the old Unorm8x4 conversion, bit for bit).
@@ -214,6 +228,7 @@ struct TOut {
     // every vertex shader that gives none), and its direction.
     @location(6) @interpolate(flat) turn_at: vec4<f32>,
     @location(7) @interpolate(flat) turn_along: vec3<f32>,
+    @location(8) surface: vec3<f32>,
 };
 
 /// A built triangle's vertex: its value word is an f32's bits, or all ones for none
@@ -242,6 +257,7 @@ fn tri_vertex(local: vec3<f32>, n: vec3<f32>, c: u32) -> TOut {
     o.pos = face_pushed(u.vp * vec4<f32>(p, 1.0));
     o.n = turned_by(m, n);
     o.c = unpack_color(e.x);
+    o.surface = surface_uv(c, local);
     o.h = finish_h(c, e.y & 255u);
     o.wp = p;
     let t = turn_of(c);
@@ -286,6 +302,7 @@ fn vs_tri_inst(
     o.pos = face_pushed(u.vp * vec4<f32>(wp, 1.0));
     o.n = turned_by(m, pn);
     o.c = placement_color(word, e);
+    o.surface = surface_uv(c, vec3<f32>(dot(r0,q), dot(r1,q), dot(r2,q)));
     o.h = finish_h(c, e.y & 255u);
     o.wp = wp;
     // shortcut: no turn axis (a copy's brushing picks a world axis), since the palette's axis is
@@ -305,6 +322,7 @@ struct FOut {
     @location(0) rp: vec3<f32>,
     @location(1) c: vec4<f32>,
     @location(2) @interpolate(flat) h: u32,
+    @location(3) surface: vec3<f32>,
 };
 
 @vertex
@@ -324,6 +342,7 @@ fn vs_tri_inst_flat(
     o.pos = face_pushed(u.vp * vec4<f32>(wp, 1.0));
     o.rp = wp - u.eye.xyz;
     o.c = placement_color(word, e);
+    o.surface = surface_uv(c, vec3<f32>(dot(r0,q), dot(r1,q), dot(r2,q)));
     o.h = finish_h(c, e.y & 255u);
     return o;
 }
@@ -342,6 +361,7 @@ fn flat_fragment(i: FOut, front: bool) -> TOut {
     o.c = i.c;
     o.h = i.h;
     o.wp = i.rp + u.eye.xyz;
+    o.surface = i.surface;
     return o;
 }
 
@@ -1218,10 +1238,42 @@ fn brushing(p: vec3<f32>, n: vec3<f32>, metallic: f32, roughness: f32, turn_at: 
 /// eye is lit the same from any orbit angle. Ambient occlusion (`visibility`) shades the diffuse
 /// light and, by Lagarde's approximation, the specular (Filament). Khronos PBR Neutral, then
 /// encoded as `lit_color` does.
-fn finished(i: TOut, n: vec3<f32>, visibility: f32, base: vec4<f32>) -> vec4<f32> {
+fn finished(i: TOut, geometric: vec3<f32>, visibility: f32, base: vec4<f32>) -> vec4<f32> {
     let pbr = (i.h >> 24u) != 0u;
-    let metallic = select(0.0, f32((i.h >> 8u) & 255u) / 255.0, pbr);
-    let satin = select(0.5, f32((i.h >> 16u) & 255u) / 255.0, pbr);
+    var metallic = select(0.0, f32((i.h >> 8u) & 255u) / 255.0, pbr);
+    var satin = select(0.5, f32((i.h >> 16u) & 255u) / 255.0, pbr);
+    var color = base.rgb;
+    var n = geometric;
+    let dx = dpdx(i.wp); let dy = dpdy(i.wp);
+    let ux = dpdx(i.surface.xy); let uy = dpdy(i.surface.xy);
+    if (i.surface.z > 0.0) {
+        let code = u32(round(i.surface.z));
+        let first = code >> 4u;
+        let flags = code & 15u;
+        let at = fract(i.surface.xy) * 32.0 - 0.5;
+        let ij = vec2<u32>(vec2<i32>(floor(at)) + 32);
+        let f = fract(at);
+        var albedo = vec4<f32>(0.0); var data = vec4<f32>(0.0);
+        for (var y = 0u; y < 2u; y++) {
+            for (var x = 0u; x < 2u; x++) {
+                let pixel = ((ij.y+y)&31u)*32u + ((ij.x+x)&31u);
+                let w = select(1.0-f.x, f.x, x==1u) * select(1.0-f.y, f.y, y==1u);
+                albedo += w * palette(first + pixel);
+                data += w * palette(first + 1024u + pixel);
+            }
+        }
+        if ((flags & 1u) != 0u) { color = albedo.rgb; }
+        if ((flags & 2u) != 0u) { satin = albedo.a; }
+        if ((flags & 4u) != 0u) { metallic = data.a; }
+        let tangent = cross(dy,n) * ux.x + cross(n,dx) * uy.x;
+        let bitangent = cross(dy,n) * ux.y + cross(n,dx) * uy.y;
+        let len = max(dot(tangent,tangent), dot(bitangent,bitangent));
+        if ((flags & 8u) != 0u && len > 1e-16) {
+            let map = data.rgb * 2.0 - 1.0;
+            let perturbed = (tangent * map.x + bitangent * map.y) * inverseSqrt(len) + n * map.z;
+            if (dot(perturbed, n) > 0.0) { n = normalize(perturbed); }
+        }
+    }
     let brush = brushing(i.wp, n, metallic, satin, i.turn_at, i.turn_along);
     let roughness = clamp(satin + BRUSH_ROUGHNESS * brush.grain, 0.045, 1.0);
     let a = roughness * roughness;
@@ -1250,7 +1302,7 @@ fn finished(i: TOut, n: vec3<f32>, visibility: f32, base: vec4<f32>) -> vec4<f32
     // Filament SpecularAO_Lagarde, whose roughness is a.
     let specular_ao = clamp(pow(nv + visibility, exp2(-16.0 * a - 1.0)) - 1.0 + visibility, 0.0, 1.0);
     let specular = textureSampleLevel(studio_specular, studio_s, studio_uv(rl), lod).rgb * specular_ao;
-    let albedo = srgb_decode(base.rgb) * (1.0 + BRUSH_SHADE * brush.grain);
+    let albedo = srgb_decode(color) * (1.0 + BRUSH_SHADE * brush.grain);
     let diffuse = textureSampleLevel(studio_diffuse, studio_s, studio_uv(nl), 0.0).rgb * albedo * visibility;
     // Khronos pbr.frag: a dielectric (F0 0.04, glTF's IOR 1.5) and a metal, mixed by metallic.
     let dielectric = mix(diffuse, specular, ibl_ggx_fresnel(nv, roughness, vec3<f32>(0.04)));

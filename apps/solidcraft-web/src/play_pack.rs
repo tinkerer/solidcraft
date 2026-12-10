@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
 const MAX_BYTES: usize = 32 * 1024 * 1024;
-type Entries = HashMap<[u8; 32], Vec<u8>>;
+type Entries = HashMap<[u8; 32], std::rc::Rc<[u8]>>;
 
 fn parse(bytes: &[u8], build: &str) -> Option<Entries> {
     if bytes.len() > MAX_BYTES {
@@ -33,7 +33,7 @@ fn parse(bytes: &[u8], build: &str) -> Option<Entries> {
             return None;
         }
         let (value, tail) = tail.split_at_checked(size)?;
-        if entries.insert(key.try_into().ok()?, value.to_vec()).is_some() {
+        if entries.insert(key.try_into().ok()?, value.into()).is_some() {
             return None;
         }
         records = tail;
@@ -49,7 +49,7 @@ fn key(kind: u8, input: &[u8]) -> [u8; 32] {
 }
 
 fn lookup(entries: &Entries, kind: u8, input: &[u8]) -> Option<Vec<u8>> {
-    entries.get(&key(kind, input)).cloned()
+    entries.get(&key(kind, input)).map(|v| v.to_vec())
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -65,7 +65,8 @@ pub mod browser {
     const GROUND_BUDGET: usize = 20 * 1024 * 1024;
     #[derive(Default)]
     struct Warm {
-        pending: Vec<([u8; 32], Vec<u8>)>,
+        pending: Vec<([u8; 32], Rc<[u8]>)>,
+        opening: Option<(Blob, Entries)>,
         shapes: HashMap<[u8; 32], Cooked>,
     }
     thread_local! {static WARM:RefCell<Warm>=RefCell::default();}
@@ -74,10 +75,13 @@ pub mod browser {
             let entries = BUILD.with(|build| parse(&blob, build.as_deref()?)).unwrap_or_default();
             WARM.with_borrow_mut(|w| {
                 // Use a stable order on every open. Bound memory even for crafted tiny binary records.
-                let mut pending: Vec<_> =
-                    entries.into_iter().filter(|(_, v)| v.starts_with(shapes::GROUND_TAG) || v.first().is_some_and(|b| *b <= 64)).collect();
+                let mut pending: Vec<_> = entries
+                    .iter()
+                    .filter(|(_, v)| v.starts_with(shapes::GROUND_TAG) || v.first().is_some_and(|b| *b <= 64))
+                    .map(|(k, v)| (*k, v.clone()))
+                    .collect();
                 pending.sort_unstable_by_key(|(k, _)| *k);
-                *w = Warm { pending, shapes: HashMap::new() };
+                *w = Warm { pending, opening: Some((blob, entries)), shapes: HashMap::new() };
             });
         }
         WARM.with_borrow_mut(|w| {
@@ -133,9 +137,19 @@ pub mod browser {
             CACHE.with_borrow_mut(|cache| {
                 let source = s.doc.play_preparation.as_ref();
                 if cache.document != s.document_id || !same(cache.source.as_ref(), source) {
-                    let entries = source.and_then(|blob| parse(blob, build)).unwrap_or_default();
+                    let entries = source
+                        .and_then(|blob| {
+                            WARM.with_borrow_mut(|w| {
+                                if !w.opening.as_ref().is_some_and(|(opened, _)| same(Some(opened), Some(blob))) {
+                                    return None;
+                                }
+                                w.opening.take().map(|(_, entries)| entries)
+                            })
+                            .or_else(|| parse(blob, build))
+                        })
+                        .unwrap_or_default();
                     let bytes = entries.values().map(|v| 36 + v.len()).sum();
-                    let ground_bytes = entries.values().filter(|v| v.starts_with(shapes::GROUND_TAG)).map(Vec::len).sum();
+                    let ground_bytes = entries.values().filter(|v| v.starts_with(shapes::GROUND_TAG)).map(|v| v.len()).sum();
                     *cache = Cache { ground_bytes, document: s.document_id.clone(), source: source.cloned(), entries, bytes, changed: false };
                 }
                 if cache.changed && s.playing() && !s.read_only && !s.provisional {
@@ -148,7 +162,7 @@ pub mod browser {
                     for (key, value) in entries {
                         pack.extend(key);
                         pack.extend((value.len() as u32).to_le_bytes());
-                        pack.extend(value);
+                        pack.extend_from_slice(value);
                     }
                     pack.extend(Sha256::digest(&pack));
                     let blob = Blob::from(pack);
@@ -177,7 +191,7 @@ pub mod browser {
             }
             c.bytes += 36 + value.len();
             c.changed = true;
-            c.entries.insert(key, value.to_vec());
+            c.entries.insert(key, value.into());
         });
     }
 

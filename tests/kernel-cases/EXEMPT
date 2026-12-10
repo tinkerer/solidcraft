@@ -451,6 +451,17 @@ parameters.rename                 parameter bookkeeping; a value change that reb
 parameters.users                  parameter bookkeeping; a value change that rebuilds is parameters.change, which cases use
 parts.library                     a listing of the parts library
 parts.seats                       read-only bore seat frames from the current model
+play.drag                         simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.drive                        simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.grab                         simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.prepare                      simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.reach                        simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.release                      simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.start                        simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.state                        simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.step                         simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.stop                         simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
+play.view                         simulation session command; rigid bodies, joint drives and view tests in crates/engine/src/cmd/play_tests.rs
 plugin.check                      plugins: checks a package's manifest and component without running it, no geometry; crates/engine/src/plugin/tests.rs
 plugin.edit                       plugins: reads an existing plugin operation's stored values into its command form, no geometry; crates/engine/src/plugin/tests.rs
 plugin.grants                     plugins: lists the stored approvals, no geometry; apps/solidcraft-cli/tests/run_results.rs

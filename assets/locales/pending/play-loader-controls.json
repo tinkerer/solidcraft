@@ -1,0 +1,9 @@
+{
+  "en": {
+    "ui.play.camera_mouse": "Camera: right-drag to orbit, middle-drag to pan, scroll to zoom.",
+    "ui.play.loader_keys": "W/S travel · A/D slew · I/K boom · J/L stick · U/O tilt · R/F grapple",
+    "ui.play.toggle_joints": "Joint controls",
+    "ui.play.material_shading": "Use material shading",
+    "ui.play.plain_shading": "Use simple shading"
+  }
+}
