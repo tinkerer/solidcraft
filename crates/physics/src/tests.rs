@@ -196,6 +196,32 @@ fn a_stop_holds_a_hinge_at_its_limit() {
 }
 
 #[test]
+fn a_sprocket_with_many_followers_uses_smaller_steps_unless_overridden() {
+    let mut model = hinged_bar(100.0);
+    model.gravity = Vec3::ZERO;
+    for i in 1..=32 {
+        let origin = Vec3::new(0.0, 300.0 * i as f64, 0.0);
+        model.bodies.push(box_body(50.0, 50.0, 50.0, origin));
+        model.joints.push(Joint {
+            kind: JointKind::Slider,
+            a: Marker::ground(origin, Vec3::X, Vec3::Y),
+            b: Marker::new(Some(i), Vec3::ZERO, Vec3::X, Vec3::Y),
+        });
+        model.links.push(Link { driver: Coord::new(0, 0), follower: Coord::new(i, 0), ratio: 395.0, offset: None });
+    }
+    let mut scene = Scene { model, ..Scene::default() };
+    let mut world = World::new(&scene).unwrap();
+    assert_eq!(world.step(), 1.0 / 240.0);
+    world.set_motor(Coord::new(0, 0), Motor::Rate { rate: 0.25 }, None).unwrap();
+    run(&mut world, 0.5);
+    for i in 1..=32 {
+        assert!((world.joint_values(i)[0] - 395.0 * world.joint_values(0)[0]).abs() < 1.0);
+    }
+    scene.options.step = Some(1.0 / 120.0);
+    assert_eq!(World::new(&scene).unwrap().step(), 1.0 / 120.0);
+}
+
+#[test]
 fn a_link_makes_a_slider_follow_a_hinge() {
     // A rack 5 mm per radian of the pinion, weightless here (no gravity).
     let mut model = hinged_bar(100.0);

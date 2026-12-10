@@ -53,6 +53,9 @@ struct Row {
 #[derive(Default)]
 pub(crate) struct State {
     paused: bool,
+    joint_list: bool,
+    pub(crate) plain_shading: bool,
+    keyboard: [i8; 6],
     held: Option<Held>,
     rows: Vec<Row>,
     loads: Vec<(cad_values::Vec3, f64, String)>,
@@ -170,6 +173,10 @@ pub(crate) fn preparation_status(app: &SolveApp) -> Option<Value> {
     })
 }
 
+pub(crate) fn paused(app: &SolveApp) -> bool {
+    app.viewport.play.paused
+}
+
 /// Whether the design is being played.
 pub(crate) fn playing(app: &SolveApp) -> bool {
     app.session.playing()
@@ -194,6 +201,72 @@ fn note(app: &mut SolveApp, result: Result<Value, solidcraft_engine::EngineError
     }
 }
 
+// The loader's travel slide constrains it to its authored rail. Its other controls
+// drive the powered heads of the saved motion links, including the paired cylinders.
+const LOADER_AXES: [(&str, egui::Key, egui::Key, f64); 6] = [
+    ("J_Travel", egui::Key::W, egui::Key::S, 600.0),
+    ("J_Slew", egui::Key::A, egui::Key::D, 25.0),
+    ("J_BoomCylL", egui::Key::I, egui::Key::K, 100.0),
+    ("J_StickCyl", egui::Key::J, egui::Key::L, 100.0),
+    ("J_TiltCyl", egui::Key::U, egui::Key::O, 75.0),
+    ("J_JawCylA", egui::Key::R, egui::Key::F, 60.0),
+];
+
+fn loader_controls(app: &SolveApp) -> bool {
+    LOADER_AXES.iter().all(|(name, ..)| app.session.doc.assembly.joints.iter().any(|j| j.name == *name))
+}
+
+fn drive_keyboard(app: &mut SolveApp, ctx: &egui::Context) {
+    let enabled = app.session.play_view().game
+        && !app.viewport.play.paused
+        && app.dialog.is_none()
+        && !ctx.egui_wants_keyboard_input()
+        && ctx.input(|i| i.focused && i.modifiers.is_none())
+        && loader_controls(app);
+    for ((joint, positive, negative, rate), held) in LOADER_AXES.into_iter().zip(&mut app.viewport.play.keyboard) {
+        let direction = if enabled {
+            ctx.input_mut(|i| {
+                let direction = i8::from(i.key_down(positive)) - i8::from(i.key_down(negative));
+                i.consume_key(egui::Modifiers::NONE, positive);
+                i.consume_key(egui::Modifiers::NONE, negative);
+                direction
+            })
+        } else {
+            0
+        };
+        if *held != direction {
+            let params =
+                if direction == 0 { json!({"joint":joint, "hold":true}) } else { json!({"joint":joint, "rate":rate * f64::from(direction)}) };
+            if let Err(e) = app.session.execute("play.drive", &params) {
+                log::warn!("Play keyboard drive failed: {e}");
+            }
+            *held = direction;
+        }
+    }
+}
+
+/// Use the loader's saved Travel study as the tread phase curve. Its two sprockets
+/// repeat one pitch at a time while the travel slider continues along the rail.
+fn travel_tracks(app: &mut SolveApp) {
+    let doc = &app.session.doc;
+    let Some(study) = doc.assembly.studies.iter().find(|s| s.name == "Travel") else { return };
+    let key = |name: &str| {
+        let joint = doc.assembly.joints.iter().find(|j| j.name == name)?;
+        study.keys.iter().find(|k| k.joint == joint.id && k.index == 0)
+    };
+    let Some(rail) = key("J_Travel") else { return };
+    let Some((a, b)) = rail.points.first().zip(rail.points.last()) else { return };
+    if (b.1 - a.1).abs() < f64::EPSILON {
+        return;
+    }
+    let Some(travel) = app.session.play_joint_coordinate(rail.joint) else { return };
+    let phase = a.0 + ((travel - a.1) / (b.1 - a.1)).rem_euclid(1.0) * (b.0 - a.0);
+    let targets = ["J_Sprocket_L", "J_Sprocket_R"].map(|name| key(name).and_then(|k| Some((k.joint, k.value_at(phase)?.to_degrees()))));
+    for (joint, value) in targets.into_iter().flatten() {
+        let _ = app.session.execute("play.drive", &json!({"joint":joint,"value":value}));
+    }
+}
+
 /// Each frame: move play on by the frame's time.
 pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context, fresh_input: bool) {
     if app.viewport.play.preparing.is_some() {
@@ -207,6 +280,12 @@ pub(crate) fn tick(app: &mut SolveApp, ctx: &egui::Context, fresh_input: bool) {
         return;
     }
     ctx.request_repaint();
+    if fresh_input {
+        drive_keyboard(app, ctx);
+        if app.viewport.play.keyboard[0] != 0 {
+            travel_tracks(app);
+        }
+    }
     if !fresh_input || app.viewport.play.paused {
         return;
     }
@@ -353,7 +432,10 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::Rect) {
     if !playing(app) {
         return;
     }
-    if app.now - app.viewport.play.read_at >= READ_EVERY || app.viewport.play.read_at == 0.0 {
+    let view = app.session.play_view();
+    if (!view.game || app.viewport.play.joint_list || view.contact_map)
+        && (app.now - app.viewport.play.read_at >= READ_EVERY || app.viewport.play.read_at == 0.0)
+    {
         read_rows(app);
     }
     let t = solidcraft_theme::Tokens::get();
@@ -418,6 +500,25 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::Rect) {
                     ui_kit::text(ui, &format!("0 – {max:.3} MPa"), ui_kit::Text::Note("play_pressure"));
                 }
                 ui_kit::text(ui, hint, ui_kit::Text::Note("play_hint"));
+                if view.game {
+                    ui_kit::text(ui, tr!(app, "ui.play.camera_mouse"), ui_kit::Text::Note("play_camera"));
+                    if loader_controls(app) {
+                        ui_kit::text(ui, tr!(app, "ui.play.loader_keys"), ui_kit::Text::Note("play_keys"));
+                    }
+                    ui.horizontal(|ui| {
+                        if ui_kit::text_button(ui, tr!(app, "ui.play.toggle_joints"), true).clicked() {
+                            app.viewport.play.joint_list = !app.viewport.play.joint_list;
+                        }
+                        let mode =
+                            if app.viewport.play.plain_shading { tr!(app, "ui.play.material_shading") } else { tr!(app, "ui.play.plain_shading") };
+                        if ui_kit::text_button(ui, mode, true).clicked() {
+                            app.viewport.play.plain_shading = !app.viewport.play.plain_shading;
+                        }
+                    });
+                    if !app.viewport.play.joint_list {
+                        return;
+                    }
+                }
                 let rows = &app.viewport.play.rows;
                 if rows.is_empty() {
                     return;

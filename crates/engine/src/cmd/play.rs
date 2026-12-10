@@ -218,6 +218,13 @@ pub struct Running {
 }
 
 impl Session {
+    /// First coordinate in design units (millimetres or radians), without building a report of every joint.
+    pub fn play_joint_coordinate(&self, id: u64) -> Option<f64> {
+        let play = self.play.as_ref()?;
+        let (at, coord) = play.coord(STATE, id, 0).ok()?;
+        play.world.joint_values(at).get(coord.dof).copied()
+    }
+
     /// Whether the design shown is being played.
     pub fn playing(&self) -> bool {
         self.play.as_ref().is_some_and(|p| p.revision == self.model_revision())

@@ -65,7 +65,7 @@ struct Value {
     effort: Option<f64>,
     stop: Option<(f64, f64)>,
     /// A motion link sets this value's motor.
-    follows: bool,
+    follows: Option<Follow>,
     /// The rate a held value's motor adds to stand against a steady load (rad/s or mm/s).
     lean: f64,
 }
@@ -79,9 +79,9 @@ struct Held {
     values: Vec<Value>,
 }
 
+#[derive(Clone, Copy, Debug)]
 struct Follow {
     driver: Coord,
-    follower: Coord,
     ratio: f64,
     offset: f64,
 }
@@ -107,7 +107,6 @@ pub struct World {
     bodies: Vec<RigidBodyHandle>,
     /// In [`solidcraft_dynamics::Model::joints`] order; `None` for a joint between two fixed frames.
     joints: Vec<Option<Held>>,
-    links: Vec<Follow>,
     grab: Option<Grab>,
     ignored: Vec<(Option<usize>, Option<usize>)>,
     notes: Vec<String>,
@@ -184,8 +183,16 @@ impl WorldBuilder {
         let model = &scene.model;
         let unit = prepared.unit;
         let pull = model.gravity.len();
-        let step =
-            scene.options.step.unwrap_or_else(|| if pull > 0.0 { (SINK * unit / pull).sqrt().clamp(1.0 / 960.0, 1.0 / 120.0) } else { 1.0 / 120.0 });
+        // A single sprocket may drive dozens of mixed angular and linear constraints.
+        // Smaller steps keep these large coupled rigs within their joint limits.
+        let mut fanout = std::collections::BTreeMap::new();
+        let dense_drive = model.links.iter().any(|link| {
+            let count = fanout.entry((link.driver.joint, link.driver.dof)).or_insert(0);
+            *count += 1;
+            *count >= 32
+        });
+        let max_step = if dense_drive { 1.0 / 240.0 } else { 1.0 / 120.0 };
+        let step = scene.options.step.unwrap_or_else(|| if pull > 0.0 { (SINK * unit / pull).sqrt().clamp(1.0 / 960.0, max_step) } else { max_step });
 
         let mut world = PhysicsWorld::new();
         world.gravity = point(model.gravity, unit);
@@ -252,7 +259,7 @@ impl WorldBuilder {
             let mut joint = GenericJointBuilder::new(locked(j.kind)).local_frame1(frame_a).local_frame2(frame_b).contacts_enabled(false);
             let mut values: Vec<Value> = axes(j.kind)
                 .iter()
-                .map(|axis| Value { axis: *axis, value: 0.0, rate: 0.0, motor: Motor::Free, effort: None, stop: None, follows: false, lean: 0.0 })
+                .map(|axis| Value { axis: *axis, value: 0.0, rate: 0.0, motor: Motor::Free, effort: None, stop: None, follows: None, lean: 0.0 })
                 .collect();
             for stop in model.stops.iter().filter(|s| s.at.joint == index) {
                 let Some(v) = values.get_mut(stop.at.dof) else { continue };
@@ -280,7 +287,6 @@ impl WorldBuilder {
             diverged: false,
             bodies,
             joints,
-            links: Vec::new(),
             grab: None,
             ignored: Vec::new(),
             notes,
@@ -289,9 +295,8 @@ impl WorldBuilder {
         for link in &model.links {
             let (Some(driver), Some(follower)) = (made.value(link.driver), made.value(link.follower)) else { continue };
             let offset = link.offset.unwrap_or(follower.value - link.ratio * driver.value);
-            made.links.push(Follow { driver: link.driver, follower: link.follower, ratio: link.ratio, offset });
             if let Some(v) = made.value_mut(link.follower) {
-                v.follows = true;
+                v.follows = Some(Follow { driver: link.driver, ratio: link.ratio, offset });
             }
         }
         let placements = (0..scene.ground.len())
@@ -442,14 +447,6 @@ impl World {
     /// Sets every motor's rate for the coming step: links follow their drivers, held values
     /// close on their targets.
     fn drive(&mut self) {
-        let follows: Vec<(Coord, f64, f64)> = self
-            .links
-            .iter()
-            .filter_map(|l| {
-                let driver = self.value(l.driver)?;
-                Some((l.follower, l.ratio * driver.value + l.offset, l.ratio * driver.rate))
-            })
-            .collect();
         let mut asked: Vec<(usize, usize, Option<f64>, f64)> = Vec::new();
         for (j, held) in self.joints.iter().enumerate() {
             let Some(held) = held else { continue };
@@ -461,13 +458,12 @@ impl World {
                     let lean = (v.lean + LEAN * left * self.step).clamp(-most, most);
                     ((with + GAIN * left + lean).clamp(-most, most), lean)
                 };
-                let (rate, lean) = if v.follows {
-                    match follows.iter().find(|(at, ..)| *at == Coord::new(j, dof)) {
-                        Some((_, target, with)) => {
-                            let (rate, lean) = closing(*target, *with, f64::MAX);
-                            (Some(rate), lean)
-                        }
-                        None => (None, 0.0),
+                let (rate, lean) = if let Some(link) = v.follows {
+                    if let Some(driver) = self.value(link.driver) {
+                        let (rate, lean) = closing(link.ratio * driver.value + link.offset, link.ratio * driver.rate, f64::MAX);
+                        (Some(rate), lean)
+                    } else {
+                        (None, 0.0)
                     }
                 } else {
                     match v.motor {

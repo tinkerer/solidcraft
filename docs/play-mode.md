@@ -80,6 +80,30 @@ designed until you drive it (`powered`).
 
 ## Game View
 
+In Game View, right-drag to orbit the camera about its target, middle-drag to
+pan, and scroll to zoom. Left-drag still grabs a part. **Joint controls** opens
+the full joint list. On the tracked loader, hold a key to drive the corresponding
+joint and release it to hold its position.
+
+| Keys | Loader control |
+|---|---|
+| W / S | Travel forward / backward along the design's rail, with the two sprockets following the saved Travel study |
+| A / D | Slew the upper carriage |
+| I / K | Extend / retract the boom cylinders |
+| J / L | Extend / retract the stick cylinder |
+| U / O | Extend / retract the tilt cylinder |
+| R / F | Extend / retract the grapple cylinder |
+
+Game View lights the saved body colours, metallic finishes and roughness with
+the studio environment. **Use simple shading** selects the lighter shader.
+For mapped parts, bind surfaces in a render setup named **Game**. Play uses
+32 × 32 previews of the saved base colour, roughness, metallic and normal maps
+with each occurrence's planar projection. The projection moves with its part.
+Embed images in the design with `render.surface.import` for the standard web build.
+Built-in surface maps require a build with the bundled render library.
+Safe graphics uses simple shading. While the simulation runs, Game View draws
+at canvas resolution and uses the moving camera's ambient occlusion sample count.
+
 Choose **Game View** while Play prepares, or press **Game View** in the Play panel. Scripts can open the full viewport directly with `play.start {"game":true}`. Press and drag a
 visible moving part to pull it from the point under the pointer. Shift-drag
 to articulate its powered joints. A grounded surface can occlude a moving part.

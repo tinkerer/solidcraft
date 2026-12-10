@@ -210,6 +210,17 @@ pub(super) fn unbind(s: &mut Session, params: &Value) -> Result<Value> {
     publish(s, input.name, setup, command)
 }
 
+impl Session {
+    /// Portable surface maps for the realtime viewport. Resolve the same versioned
+    /// resources and occurrence identities that the render workspace exports.
+    pub fn game_surface_plans(&self) -> Vec<solidcraft_io::SurfacePlan> {
+        if self.doc.render.setups.get("Game").is_none_or(|setup| setup.surfaces.is_empty()) {
+            return Vec::new();
+        }
+        export_plans(self, "Game", "play.view", &mut Vec::new()).unwrap_or_default()
+    }
+}
+
 /// The image textures render setup `name` gives the design's bodies, for an export: one plan per
 /// binding, with its maps' bytes. A binding that cannot be read (its target gone, a built-in
 /// surface this build lacks or that changed, an image missing) is left out with a warning.

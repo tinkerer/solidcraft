@@ -73,6 +73,8 @@ mod navigator_controls;
 #[path = "viewport_drag_layer.rs"]
 mod drag_layer;
 
+#[path = "viewport_game_surfaces.rs"]
+mod game_surfaces;
 #[path = "viewport_joint_motions.rs"]
 pub(crate) mod joint_motions;
 
@@ -2568,6 +2570,8 @@ struct ResolvedAppearance {
 /// appearance state they were resolved from.
 #[derive(Default)]
 struct AppearanceCache {
+    game_surfaces: std::collections::HashMap<String, game_surfaces::Surface>,
+    surfaces_revision: Option<u64>,
     /// The document the face index below was built from, and how bodies were coloured over their
     /// looks.
     doc: Option<(usize, Colouring)>,
@@ -4322,6 +4326,10 @@ fn body_scene(
     let scene_doc = preview_doc.as_deref().unwrap_or(&s.doc);
     let doc = std::sync::Arc::as_ptr(preview_doc.as_ref().unwrap_or(&s.doc)) as usize;
     let colored = Colouring::of(s);
+    if (appearance.doc != Some((doc, colored)) || appearance.surfaces_revision != Some(s.model_revision())) && !s.model.is_stale() {
+        appearance.game_surfaces = game_surfaces::prepare(s);
+        appearance.surfaces_revision = Some(s.model_revision());
+    }
     if appearance.doc != Some((doc, colored)) {
         appearance.doc = Some((doc, colored));
         appearance.faces = face_appearance_hashes(scene_doc);
@@ -4355,7 +4363,7 @@ fn body_scene(
                 .placed_definition()
                 // A copy drawn finer than the others (zoomed in on) is drawn from its own plan, in
                 // its face slots: shared, they would name no motion, and a joint drag would leave it.
-                .filter(|_| repeated_copy(app, b) && refined(app, b).is_none())
+                .filter(|_| repeated_copy(app, b) && refined(app, b).is_none() && !appearance.game_surfaces.contains_key(&b.name))
                 .map(|definition| (definition, at_display_key(look_key(scene_doc, b, &appearance.faces, colored), display)));
             let slots = match copy {
                 Some((definition, look)) => {
@@ -4670,6 +4678,16 @@ fn body_scene(
         let palette = std::sync::Arc::make_mut(&mut sc.palette);
         *palette = std::mem::take(palette).with_materials(materials);
     }
+    if !appearance.game_surfaces.is_empty() {
+        let palette = std::sync::Arc::make_mut(&mut sc.palette);
+        for body in &st.bodies {
+            if let Some(surface) = appearance.game_surfaces.get(&body.name)
+                && let Some(slots) = arena.slots(&body.name)
+            {
+                surface.attach(palette, &slots, body);
+            }
+        }
+    }
     (sc, made, published)
 }
 
@@ -4683,6 +4701,7 @@ fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::Pb
         ior: p.dielectric_ior() as f32,
         pbr: true,
         two_sided: false,
+        surface: None,
         turn: None,
         sphere: false,
     })
@@ -12386,8 +12405,10 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             }
         }
         crate::frame_watch::step(app, "highlight scene");
-        let ssaa = supersampling(app, ui.ctx(), paint_vp.to_f32(), size_px);
-        let ao_samples = ao_samples(app, ui.ctx(), paint_vp.to_f32(), size_px);
+        let animating_game = game && !crate::play_mode::paused(app);
+        let ssaa = if animating_game { 1.0 } else { supersampling(app, ui.ctx(), paint_vp.to_f32(), size_px) };
+        let ao_samples =
+            if animating_game { solidcraft_viewport_gpu::view::AO_SAMPLES_MOVING } else { ao_samples(app, ui.ctx(), paint_vp.to_f32(), size_px) };
         let edge_px = edge_px(app, ui.ctx(), paint_vp.to_f32(), size_px);
         let (clip, clip_hatch) = section_clip(app);
         let mut images = crate::ref_images::gpu_images(app);
@@ -12399,6 +12420,9 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             ssaa,
             ao_samples,
             occlusion,
+            game_lod_px: game.then(|| app.session.play_view().lod_px),
+            game_lod_px: game.then(|| app.session.play_view().lod_px),
+            game_lod_px: game.then(|| app.session.play_view().lod_px),
             coarse_lod_px: if game {
                 Some(app.session.play_view().lod_px)
             } else if crate::file_load::browser_preview(app) {
@@ -12434,7 +12458,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             analysis: analysis_uniform(app),
             analysis_colors: crate::gpu::analysis_colors(&t.analysis),
             access: crate::access::map(app),
-            outline: matches!(app.ui.visual_style, 0 | 3),
+            outline: !game && matches!(app.ui.visual_style, 0 | 3),
             ao_radius: ao_radius(app),
             eye: {
                 let e = proj.cam.eye().to_f32();
@@ -12453,7 +12477,14 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
                 let [r, g, b, _] = c.to_normalized_gamma_f32();
                 [r, g, b]
             }),
-            sky: sky_uniform(crate::safe_graphics::dark_parts_shading(app), crate::safe_graphics::material_finish(app), proj.cam.up),
+            sky: {
+                let finish = if game { !app.viewport.play.plain_shading && !app.safe_graphics } else { crate::safe_graphics::material_finish(app) };
+                let mut sky = sky_uniform(crate::safe_graphics::dark_parts_shading(app), finish, proj.cam.up);
+                if game && finish {
+                    sky[3] += 8.0;
+                }
+                sky
+            },
             moving,
             motions: joint_motions::motions(app),
             ground: joint_motions::ground(app),
@@ -21098,6 +21129,9 @@ mod tests {
                     ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
                     occlusion: false,
                     coarse_lod_px: None,
+                    game_lod_px: None,
+                    game_lod_px: None,
+                    game_lod_px: None,
                     edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
                     sky: [0.0; 4],
                     ssaa: 1.0,
