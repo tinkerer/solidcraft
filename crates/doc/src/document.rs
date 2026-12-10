@@ -6823,6 +6823,10 @@ pub struct Document {
     /// copies the design does not copy a plugin's large files.
     #[serde(default, skip_serializing, deserialize_with = "crate::plugin_data::deserialize")]
     pub plugin_data: std::collections::BTreeMap<String, crate::blob::Blob>,
+    /// Disposable collision geometry and mass properties in the binary design container.
+    /// Plain JSON and design signatures only describe the authoritative design.
+    #[serde(skip)]
+    pub play_preparation: Option<crate::blob::Blob>,
     /// Review markup pictures, by entry name (`<guid>.png` or `.jpg`), as bytes
     /// ([`crate::markup_image`]). A container keeps each under `markups/`, as a canvas keeps its
     /// image; a plain JSON design can't hold them ([`Document::binary_data`]). Shared, so an edit
@@ -7217,6 +7221,7 @@ impl Document {
             visibility: Visibility::default(),
             drawings: Vec::new(),
             plugin_data: Default::default(),
+            play_preparation: None,
             markup_images: Default::default(),
         }
     }

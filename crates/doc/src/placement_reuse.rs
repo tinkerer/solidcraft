@@ -1079,6 +1079,7 @@ fn same_geometry_inputs(a: &Document, b: &Document) -> bool {
         annotations: _,
         // Plugin data is kept beside the design; no feature reads it.
         plugin_data: _,
+        play_preparation: _,
         // Review pictures: no feature reads them.
         markup_images: _,
         // Display only: where a plugin's canvas is drawn shapes nothing.

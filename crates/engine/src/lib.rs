@@ -7334,6 +7334,7 @@ fn same_but_features(a: &Document, b: &Document) -> bool {
         plane_extents,
         view_frame,
         plugin_data,
+        play_preparation: _,
         markup_images,
         linked_bodies_left_out,
         container_generator,

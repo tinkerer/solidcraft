@@ -14,9 +14,9 @@
 //! ([`crate::DragPreview`] over [`crate::PlayPreview`]), so the view moves the parts on the GPU and
 //! evaluates nothing; `play.stop`, or any change to the design, shows it as it was.
 
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use cad_values::Vec3;
@@ -522,7 +522,8 @@ struct Built {
     fetch: Vec<usize>,
     fetched: usize,
     mesh_of: BTreeMap<usize, usize>,
-    mesh_by_hash: BTreeMap<u64, Vec<usize>>,
+    mesh_by_hash: BTreeMap<[u8; 32], Vec<usize>>,
+    mesh_keys: Vec<[u8; 32]>,
     shapes: Option<Prepared>,
     placing: Option<WorldBuilder>,
     world: Option<World>,
@@ -686,6 +687,7 @@ impl Built {
             fetched: 0,
             mesh_of: BTreeMap::new(),
             mesh_by_hash: BTreeMap::new(),
+            mesh_keys: Vec::new(),
             shapes: None,
             placing: None,
             world: None,
@@ -702,7 +704,27 @@ impl Built {
             while *work > 0 && (synchronous || began.elapsed().as_millis() < 8) {
                 if !placing.place_next(&self.scene) {
                     if let Some(done) = self.placing.take() {
-                        self.world = Some(done.finish(&self.scene));
+                        #[cfg(target_arch = "wasm32")]
+                        {
+                            let scene = &self.scene;
+                            let mut hash = Sha256::new();
+                            let inputs = (&self.mesh_keys, &scene.model, &scene.colliders, &scene.ground, scene.floor, &scene.options);
+                            self.world = Some(if serde_json::to_writer(&mut hash, &inputs).is_ok() {
+                                let key: [u8; 32] = hash.finalize().into();
+                                let cached = solidcraft_physics::shape_worker::browser::initial_contacts(&key);
+                                let world = done.finish_with_overlaps(scene, cached.as_deref());
+                                if cached.is_none() {
+                                    solidcraft_physics::shape_worker::browser::remember_contacts(&key, world.ignored());
+                                }
+                                world
+                            } else {
+                                done.finish(scene)
+                            });
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
+                        {
+                            self.world = Some(done.finish(&self.scene));
+                        }
                     }
                     break;
                 }
@@ -721,16 +743,25 @@ impl Built {
                 *work = work.saturating_sub(faces.len().max(1));
                 // Imported duplicate definitions can share a collider fit while retaining
                 // separate occurrences, contact materials and surface IDs.
-                let mut hash = DefaultHasher::new();
-                faces.hash(&mut hash);
-                for p in positions {
-                    [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()].hash(&mut hash);
+                let mut hash = Sha256::new();
+                hash.update((faces.len() as u64).to_le_bytes());
+                for face in faces {
+                    for i in face {
+                        hash.update(i.to_le_bytes());
+                    }
                 }
-                let bucket = self.mesh_by_hash.entry(hash.finish()).or_default();
+                for p in positions {
+                    for v in [p.x, p.y, p.z] {
+                        hash.update(v.to_le_bytes());
+                    }
+                }
+                let key: [u8; 32] = hash.finalize().into();
+                let bucket = self.mesh_by_hash.entry(key).or_default();
                 let meshes = &mut self.scene.meshes;
                 let shared = bucket.iter().copied().find(|&i| meshes.get(i).is_some_and(|m| m.points == *positions && m.faces == *faces));
                 let index = shared.unwrap_or_else(|| {
                     let i = meshes.len();
+                    self.mesh_keys.push(key);
                     meshes.push(Mesh { points: positions.clone(), faces: faces.clone() });
                     bucket.push(i);
                     i
@@ -786,7 +817,7 @@ impl Built {
                     #[cfg(target_arch = "wasm32")]
                     {
                         let before = shapes.progress();
-                        if shapes.make_in_browser(&self.scene).map_err(|e| bad(PREPARE, e.to_string()))? {
+                        if shapes.make_in_browser(&self.scene, &self.mesh_keys).map_err(|e| bad(PREPARE, e.to_string()))? {
                             if shapes.progress() == before {
                                 break;
                             }

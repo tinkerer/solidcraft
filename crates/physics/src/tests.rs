@@ -5,7 +5,7 @@ use solidcraft_dynamics::{Body, Coord, Joint, JointKind, Link, Marker, Model, ST
 use solidcraft_math::Vec3;
 use solidcraft_math::prelude::*;
 
-use crate::{Collider, Fit, Mesh, Motor, PhysicsError, Scene, World};
+use crate::{Collider, Fit, Mesh, Motor, PhysicsError, Prepared, Scene, World, WorldBuilder};
 
 /// A box mesh centred on the origin, 12 triangles facing out.
 fn box_mesh(x: f64, y: f64, z: f64) -> Mesh {
@@ -359,10 +359,28 @@ fn parts_modelled_overlapping_are_left_out_of_contact_and_named() {
         ground: vec![on_floor],
         ..Scene::default()
     };
+    let ground = crate::shapes::Shapes::default().of(0, &scene.meshes[0], Fit::Exact, 100.0, &scene.options).unwrap();
+    let bytes = crate::shape_worker::cooked::encode_ground(&ground).unwrap();
+    let restored_ground = crate::shape_worker::cooked::restore_shape(&bytes).unwrap();
+    let original = ground.as_trimesh().unwrap();
+    let restored = restored_ground.as_trimesh().unwrap();
+    assert_eq!(restored.vertices(), original.vertices());
+    assert_eq!(restored.indices(), original.indices());
+    assert_eq!(restored.flags(), original.flags());
+    assert!(crate::shape_worker::cooked::restore_shape(&bytes[..bytes.len() / 2]).is_none());
     let mut world = World::new(&scene).unwrap();
     assert_eq!(world.ignored(), &[(Some(0), Some(1))]);
+    let rebuild = |pairs: &[(Option<usize>, Option<usize>)]| {
+        let prepared = Prepared::new(&scene);
+        WorldBuilder::new(&scene, prepared).unwrap().finish_with_overlaps(&scene, Some(pairs))
+    };
+    let mut restored = rebuild(world.ignored());
+    assert_eq!(restored.ignored(), world.ignored());
+    assert_eq!(rebuild(&[(Some(0), Some(999))]).ignored(), world.ignored());
+    run(&mut restored, 1.0);
     run(&mut world, 1.0);
     for body in [0, 2] {
+        assert!((restored.pose(body).unwrap().position.z - world.pose(body).unwrap().position.z).abs() < 0.5);
         let at = world.pose(body).unwrap().position;
         assert!((at.z - 50.0).abs() < 0.5, "block {body} stays on the floor, not thrown: {at:?}");
     }

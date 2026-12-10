@@ -104,7 +104,7 @@ struct Job {
 }
 
 enum Finished {
-    Physics(Kind, std::sync::Weak<()>, Sender<Result<Vec<u8>, String>>),
+    Physics(Kind, std::sync::Weak<()>, crate::play_pack::browser::RequestKeys, Sender<Result<Vec<u8>, String>>),
     Check(Sender<BrowserCheckOutcome>),
     Preview(Sender<BrowserPreviewOutcome>),
     Transform(Sender<BrowserTransformOutcome>),
@@ -128,7 +128,15 @@ impl Finished {
             Self::Preview(done) => {
                 let _ = done.send(result.and_then(BrowserPreview::decode_reply));
             }
-            Self::Transform(done) | Self::Physics(_, _, done) => {
+            Self::Physics(_, live, keys, done) => {
+                if live.strong_count() > 0
+                    && let Ok(bytes) = result.as_ref()
+                {
+                    keys.record(bytes);
+                }
+                let _ = done.send(result.map(<[u8]>::to_vec));
+            }
+            Self::Transform(done) => {
                 let _ = done.send(result.map(<[u8]>::to_vec));
             }
         }
@@ -193,6 +201,7 @@ impl BrowserTransformHost for FormCheckWorker {
 impl FormCheckWorker {
     pub(super) fn colliders(self: &Rc<Self>, ctx: &egui::Context, persist: bool) {
         self.0.borrow_mut().persist_play = persist;
+        crate::play_pack::browser::install_contacts();
         let mass = self.clone();
         let repaint = ctx.clone();
         solidcraft_engine::cmd::mass_properties::play_worker::browser::install(Rc::new(move |bytes, live, done| {
@@ -200,7 +209,8 @@ impl FormCheckWorker {
                 let _ = done.send(Ok(saved));
                 return Ok(());
             }
-            mass.submit_job(Kind::Mass, bytes, Rc::default(), Finished::Physics(Kind::MassReady, live, done), &repaint)
+            let keys = crate::play_pack::browser::RequestKeys::mass(&bytes);
+            mass.submit_job(Kind::Mass, bytes, Rc::default(), Finished::Physics(Kind::MassReady, live, keys, done), &repaint)
         }));
         let worker = self.clone();
         let ctx = ctx.clone();
@@ -209,7 +219,8 @@ impl FormCheckWorker {
                 let _ = done.send(Ok(saved));
                 return Ok(());
             }
-            worker.submit_job(Kind::Collider, bytes, Rc::default(), Finished::Physics(Kind::ColliderReady, live, done), &ctx)
+            let keys = crate::play_pack::browser::RequestKeys::collider(&bytes);
+            worker.submit_job(Kind::Collider, bytes, Rc::default(), Finished::Physics(Kind::ColliderReady, live, keys, done), &ctx)
         }));
     }
 
@@ -259,7 +270,7 @@ impl FormCheckWorker {
 
 impl State {
     fn cancel_abandoned(&mut self) {
-        if self.job.as_ref().is_some_and(|job| matches!(&job.done, Finished::Physics(_, live, _) if live.strong_count() == 0)) {
+        if self.job.as_ref().is_some_and(|job| matches!(&job.done, Finished::Physics(_, live, _, _) if live.strong_count() == 0)) {
             self.job = None;
             self.port = None;
             self.ready = false;

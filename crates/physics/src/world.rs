@@ -337,7 +337,12 @@ impl WorldBuilder {
     }
 
     /// Finish a world once its colliders have been installed.
-    pub fn finish(mut self, scene: &Scene) -> World {
+    pub fn finish(self, scene: &Scene) -> World {
+        self.finish_with_overlaps(scene, None)
+    }
+
+    /// Restore initial body-pair exclusions from a cache matched to this exact scene.
+    pub fn finish_with_overlaps(mut self, scene: &Scene, cached: Option<&[(Option<usize>, Option<usize>)]>) -> World {
         while self.place_next(scene) {}
         let ground = self.ground;
         let world = &mut self.world.world;
@@ -363,7 +368,17 @@ impl WorldBuilder {
         }
 
         self.world.notes.append(&mut self.shapes.notes);
-        self.world.leave_out_overlaps();
+        if let Some(pairs) =
+            cached.filter(|pairs| pairs.iter().all(|(a, b)| a != b && a.iter().chain(b.iter()).all(|i| *i < self.world.bodies.len())))
+        {
+            for &(a, b) in pairs {
+                let mark = |i: Option<usize>| i.map_or(GROUND, |v| v as u128);
+                self.world.filter.ignored.insert(pair(mark(a), mark(b)));
+            }
+            self.world.ignored = pairs.to_vec();
+        } else {
+            self.world.leave_out_overlaps();
+        }
         self.world
     }
 }
@@ -777,16 +792,52 @@ impl Prepared {
 
     /// Submit one moving collider to the browser worker, or poll its outstanding result.
     #[cfg(target_arch = "wasm32")]
-    pub fn make_in_browser(&mut self, scene: &Scene) -> Result<bool> {
+    pub fn make_in_browser(&mut self, scene: &Scene, mesh_keys: &[[u8; 32]]) -> Result<bool> {
         use crate::shape_worker::{browser::HOST, decode, encode};
         let Some((index, fit)) = self.wanted.get(self.next).copied() else { return Ok(true) };
         let Some(mesh) = scene.meshes.get(index) else { return Err(PhysicsError::InvalidScene("missing mesh".into())) };
         if self.waiting.is_none() {
+            if fit == Fit::Exact
+                && let Some(digest) = mesh_keys.get(index)
+            {
+                let mut input = [0u8; 40];
+                input[..32].copy_from_slice(digest);
+                input[32..].copy_from_slice(&self.unit.to_le_bytes());
+                if let Some(shape) = crate::shape_worker::browser::cooked(13, &input) {
+                    self.shapes.made.insert((index, fit), Some(shape));
+                } else if let Some(shape) = self.shapes.of(index, mesh, fit, self.unit, &scene.options) {
+                    crate::shape_worker::browser::save_ground(&input, &shape);
+                }
+                self.next += 1;
+                return Ok(true);
+            }
             if crate::shapes::quick_fit(mesh, fit, self.unit) {
                 return Ok(false);
             }
             let Some(submit) = HOST.with(|h| h.borrow().clone()) else { return Ok(false) };
+            // The saved index addresses the cooked fit without encoding the whole triangle mesh again.
+            let recipe = mesh_keys.get(index).map(|digest| {
+                let mut bytes = [0u8; 45];
+                bytes[..32].copy_from_slice(digest);
+                bytes[32..40].copy_from_slice(&self.unit.to_le_bytes());
+                bytes[40..44].copy_from_slice(&scene.options.pieces.to_le_bytes());
+                bytes[44] = u8::from(fit == Fit::Pieces);
+                bytes
+            });
+            if let Some(shape) = recipe.as_ref().and_then(|id| crate::shape_worker::browser::cooked(14, id)) {
+                self.shapes.made.insert((index, fit), Some(shape));
+                self.next += 1;
+                return Ok(true);
+            }
             let request = encode(mesh, self.unit, scene.options.pieces, fit).map_err(PhysicsError::InvalidScene)?;
+            if let Some(id) = recipe {
+                crate::shape_worker::browser::index_fit(&id, &request);
+            }
+            if let Some(shape) = crate::shape_worker::browser::cooked(8, &request) {
+                self.shapes.made.insert((index, fit), Some(shape));
+                self.next += 1;
+                return Ok(true);
+            }
             let (tx, rx) = std::sync::mpsc::channel();
             let live = std::sync::Arc::new(());
             submit(request, std::sync::Arc::downgrade(&live), tx).map_err(PhysicsError::InvalidScene)?;

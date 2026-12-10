@@ -1546,6 +1546,8 @@ mod web {
             self.load_other_tabs_prefs();
             self.tick_font(ctx);
             self.fetch_drawing_fonts(ctx);
+            crate::play_pack::browser::warm();
+            crate::play_pack::browser::sync(&mut self.app.session);
             self.app.logic(ctx);
             self.form_check_worker.poll(ctx);
             self.collider_worker.poll(ctx);

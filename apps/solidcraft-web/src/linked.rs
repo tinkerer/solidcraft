@@ -13,6 +13,7 @@ type Reply = Result<(String, Vec<u8>), String>;
 
 #[derive(Default)]
 pub struct Download {
+    link: Option<String>,
     reply: Rc<RefCell<Option<Reply>>>,
     pending: Option<(String, Vec<u8>)>,
     /// The downloaded design being opened (a few features a frame, #10198): the answer to come,
@@ -22,9 +23,8 @@ pub struct Download {
 
 impl Download {
     pub fn start(url: Option<&str>, ctx: &egui::Context) -> Self {
-        let download = Self::default();
+        let download = Self { link: url.map(str::to_owned), ..Self::default() };
         if let Some(url) = url {
-            crate::play_pack::browser::for_link(url);
             let url = url.to_owned();
             let slot = download.reply.clone();
             let ctx = ctx.clone();
@@ -97,6 +97,11 @@ impl Download {
         let Some((_, name, path)) = self.opening.take() else { return };
         if ok && app.session.path.as_deref() == Some(path.as_str()) {
             crate::adopt_linked_design(&mut app.session, name);
+            if app.session.doc.play_preparation.is_none()
+                && let Some(link) = self.link.take()
+            {
+                crate::play_pack::browser::for_legacy_link(&link, app.session.document_id.clone());
+            }
         } else if !ok && !cancelled {
             app.set_status("Could not open design link: the downloaded file is not a valid SolidCraft design", true);
         }

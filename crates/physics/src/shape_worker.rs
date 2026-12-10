@@ -97,9 +97,91 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Option<SharedShape>, String> {
     })
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod cooked {
+    use super::{Faces, decode};
+    pub type Cooked = rapier3d::prelude::SharedShape;
+    /// Small, portable cooked triangle meshes store welded vertices and final face indices.
+    /// Rapier constructs its private acceleration structures from checked arrays.
+    pub const GROUND_TAG: &[u8] = b"SCG1";
+    pub fn encode_ground(shape: &Cooked) -> Option<Vec<u8>> {
+        let mesh = shape.as_trimesh()?;
+        if mesh.vertices().len().saturating_mul(12) + mesh.indices().len().saturating_mul(15) > 1024 * 1024 {
+            return None;
+        }
+        let vertices: Vec<_> = mesh.vertices().iter().map(|p| p.to_array()).collect();
+        let mut bytes = GROUND_TAG.to_vec();
+        bytes.extend(postcard::to_allocvec(&(vertices, mesh.indices())).ok()?);
+        Some(bytes)
+    }
+    pub fn restore_shape(bytes: &[u8]) -> Option<Cooked> {
+        if bytes.len() > 1024 * 1024 {
+            return None;
+        }
+        if let Some(bytes) = bytes.strip_prefix(GROUND_TAG) {
+            let (vertices, indices): Faces = postcard::from_bytes(bytes).ok()?;
+            if vertices.is_empty()
+                || indices.is_empty()
+                || !vertices.iter().flatten().all(|v| v.is_finite())
+                || indices.iter().flatten().any(|&i| i as usize >= vertices.len())
+            {
+                return None;
+            }
+            let points = vertices.into_iter().map(rapier3d::prelude::Vector::from_array).collect();
+            return Cooked::trimesh_with_flags(points, indices, rapier3d::prelude::TriMeshFlags::FIX_INTERNAL_EDGES).ok();
+        }
+        decode(bytes).ok().flatten()
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 pub mod browser {
+    pub use super::cooked::{Cooked, GROUND_TAG, encode_ground, restore_shape};
     use std::{cell::RefCell, rc::Rc, sync::mpsc::Sender};
+    pub type ShapeRead = dyn Fn(u8, &[u8]) -> Option<Cooked>;
+    pub type ShapeWrite = dyn Fn(&[u8], &Cooked);
+    pub type FitIndexWrite = dyn Fn(&[u8], &[u8]);
+    type ShapeCache = (Rc<ShapeRead>, Rc<ShapeWrite>, Rc<FitIndexWrite>);
+    thread_local! {static SHAPES:RefCell<Option<ShapeCache>>=const {RefCell::new(None)};}
+    pub fn install_shapes(read: Rc<ShapeRead>, write: Rc<ShapeWrite>, index: Rc<FitIndexWrite>) {
+        SHAPES.with_borrow_mut(|s| *s = Some((read, write, index)))
+    }
+    pub(crate) fn cooked(kind: u8, input: &[u8]) -> Option<Cooked> {
+        SHAPES.with_borrow(|s| (s.as_ref()?.0)(kind, input))
+    }
+    pub(crate) fn save_ground(input: &[u8], shape: &Cooked) {
+        SHAPES.with_borrow(|s| {
+            if let Some((_, write, _)) = s {
+                write(input, shape)
+            }
+        })
+    }
+    pub(crate) fn index_fit(recipe: &[u8], input: &[u8]) {
+        SHAPES.with_borrow(|s| {
+            if let Some((_, _, index)) = s {
+                index(recipe, input)
+            }
+        });
+    }
+    pub type Pairs = Vec<(Option<usize>, Option<usize>)>;
+    pub type ContactRead = dyn Fn(&[u8; 32]) -> Option<Pairs>;
+    pub type ContactWrite = dyn Fn(&[u8; 32], &[(Option<usize>, Option<usize>)]);
+    thread_local! {
+        static CONTACTS: RefCell<Option<(Rc<ContactRead>,Rc<ContactWrite>)>> = const { RefCell::new(None) };
+    }
+    pub fn install_contacts(read: Rc<ContactRead>, write: Rc<ContactWrite>) {
+        CONTACTS.with_borrow_mut(|c| *c = Some((read, write)));
+    }
+    pub fn initial_contacts(key: &[u8; 32]) -> Option<Pairs> {
+        CONTACTS.with_borrow(|c| (c.as_ref()?.0)(key))
+    }
+    pub fn remember_contacts(key: &[u8; 32], pairs: &[(Option<usize>, Option<usize>)]) {
+        CONTACTS.with_borrow(|c| {
+            if let Some((_, write)) = c {
+                write(key, pairs)
+            }
+        });
+    }
     pub type Submit = dyn Fn(Vec<u8>, std::sync::Weak<()>, Sender<Result<Vec<u8>, String>>) -> Result<(), String>;
     thread_local! {pub(crate) static HOST: RefCell<Option<Rc<Submit>>> = RefCell::new(None);}
     pub fn install(host: Rc<Submit>) {

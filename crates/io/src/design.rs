@@ -581,6 +581,12 @@ fn write_container(
     if let Some(png) = thumbnail {
         thumbnail::write(&mut writer, png, &metadata)?;
     }
+    if let Some(cache) = &doc.play_preparation
+        && cache.len() <= MAX_PLAY_PREPARATION
+        && writer.room(1, cache.len(), budget)
+    {
+        writer.part(PLAY_PREPARATION, cache, true)?;
+    }
     let bytes = writer.finish()?;
     Ok(bytes)
 }
@@ -1743,6 +1749,15 @@ fn hydrate_newer<R: Read + Seek>(
     Ok(())
 }
 
+const PLAY_PREPARATION: &str = "cache/play.bin";
+const MAX_PLAY_PREPARATION: usize = 32 << 20;
+
+fn hydrate_play_preparation<R: Read + Seek>(doc: &mut Document, reader: &mut PackageReader<R>) {
+    if reader.has_part(PLAY_PREPARATION) {
+        doc.play_preparation = reader.limited_part(PLAY_PREPARATION, MAX_PLAY_PREPARATION.min(part_limit(PLAY_PREPARATION))).ok().map(Into::into);
+    }
+}
+
 /// The plugin data key of a container part under `plugins/`, when it is one this build keeps.
 fn plugin_part(name: &str) -> Option<&str> {
     name.strip_prefix(solidcraft_doc::plugin_data::PREFIX).filter(|key| solidcraft_doc::plugin_data::valid_key(key))
@@ -1889,6 +1904,7 @@ fn read_known_document<R: Read + Seek>(
         return Err(invalid("ambiguous drawings in document.json and in their own entries"));
     }
     let mut records_parts = RecordsParts::new(false, record_bodies);
+    hydrate_play_preparation(&mut doc, reader);
     hydrate_plugin_data(&mut doc, reader);
     hydrate_markup_images(&mut doc, reader);
     for (index, feature) in doc.features.iter_mut().enumerate() {
@@ -2000,6 +2016,7 @@ fn read_newer_document<R: Read + Seek>(
     if doc.newer_file.is_some() {
         hydrate_newer(&mut doc, &metadata, container, reader, &mut records_parts)?;
     }
+    hydrate_play_preparation(&mut doc, reader);
     hydrate_plugin_data(&mut doc, reader);
     hydrate_markup_images(&mut doc, reader);
     for (index, feature) in doc.features.iter_mut().enumerate() {
@@ -5512,6 +5529,19 @@ mod tests {
         let refused = crate::write_design(&opened).unwrap_err().to_string();
         assert!(refused.contains("review pictures"), "{refused}");
         assert!(!opened.to_json().contains("markup_images"), "never written as text");
+    }
+
+    #[test]
+    fn play_preparation_round_trips_outside_authoritative_design_content() {
+        let mut doc = Document::default();
+        let plain = write_design_container(&doc).unwrap();
+        doc.play_preparation = Some(b"derived physics data".as_slice().into());
+        let saved = write_design_container(&doc).unwrap();
+        assert_eq!(parts(&plain)["document.json"], parts(&saved)["document.json"]);
+        assert_eq!(design_content_sha256(&plain).unwrap(), design_content_sha256(&saved).unwrap());
+        let opened = crate::read_design(&saved).unwrap();
+        assert_eq!(opened.play_preparation.unwrap().as_bytes(), b"derived physics data");
+        assert!(crate::read_design(&plain).unwrap().play_preparation.is_none());
     }
 
     /// Plugin data under `plugins/<plugin-id>/` opens and saves back byte for byte with no plugin
