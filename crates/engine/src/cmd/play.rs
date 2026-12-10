@@ -507,6 +507,7 @@ pub struct Setup {
     measure: Vec<usize>,
     mass_shapes: BTreeMap<usize, super::mass_properties::Shape>,
     measured: usize,
+    mass_key: Option<[u8; 32]>,
     #[cfg(target_arch = "wasm32")]
     measuring: Option<super::mass_properties::play_worker::browser::Job>,
     built: Option<Box<Built>>,
@@ -536,6 +537,18 @@ struct Built {
     world: Option<World>,
 }
 
+fn read_mass_table(bytes: &[u8], key: &[u8; 32], indices: &[usize]) -> Option<BTreeMap<usize, super::mass_properties::Shape>> {
+    if bytes.len() > 1 << 20 {
+        return None;
+    }
+    let (checksum, payload) = bytes.strip_prefix(key.as_slice())?.split_at_checked(32)?;
+    if checksum != &Sha256::digest(payload)[..] {
+        return None;
+    }
+    let table: BTreeMap<usize, super::mass_properties::Shape> = serde_json::from_slice(payload).ok()?;
+    table.keys().eq(indices).then_some(table)
+}
+
 impl Setup {
     fn new(s: &Session, p: &Value) -> Result<Setup> {
         let state = s.model.state();
@@ -544,14 +557,37 @@ impl Setup {
         let layout = super::mass_properties::assembly_with_shapes(&s.doc.active_assembly(), &state, false, Some(BTreeMap::new()))?;
         let placed: BTreeSet<u64> =
             layout.occurrences.iter().filter(|o| layout.groups.get(o.group).is_some_and(|g| !g.fixed)).map(|o| o.component).collect();
-        let measure = (0..state.bodies.len()).filter(|k| owners.get(*k).is_some_and(|c| placed.contains(c))).collect();
+        let measure: Vec<_> = (0..state.bodies.len()).filter(|k| owners.get(*k).is_some_and(|c| placed.contains(c))).collect();
+        // A table is worthwhile for an assembly. Its key includes the exact moving-body
+        // membership: grounding a component can change this list without rebuilding solids.
+        let mass_key = (measure.len() >= 16 && !s.model.is_stale()).then(|| s.model.evaluation_digest(&s.doc)).flatten().map(|digest| {
+            let mut hash = Sha256::new();
+            hash.update(b"SC-play-mass-1");
+            for (family, version) in solidcraft_kernel::result_versions::RESULT_VERSIONS {
+                hash.update(family.name().as_bytes());
+                hash.update(version.to_le_bytes());
+            }
+            hash.update(digest.to_le_bytes());
+            for &index in &measure {
+                let body = &state.bodies[index];
+                hash.update((index as u64).to_le_bytes());
+                hash.update(body.feature.to_le_bytes());
+                hash.update((body.name.len() as u64).to_le_bytes());
+                hash.update(body.name.as_bytes());
+            }
+            hash.finalize().into()
+        });
+        let cached = mass_key.as_ref().and_then(|key| read_mass_table(s.doc.play_mass_table.as_deref()?, key, &measure));
+        let measured = if cached.is_some() { measure.len() } else { 0 };
+        let mass_key = mass_key.filter(|_| cached.is_none());
         Ok(Setup {
             revision: s.model_revision(),
             params: p.clone(),
             state,
             measure,
-            mass_shapes: BTreeMap::new(),
-            measured: 0,
+            mass_shapes: cached.unwrap_or_default(),
+            measured,
+            mass_key,
             #[cfg(target_arch = "wasm32")]
             measuring: None,
             built: None,
@@ -609,6 +645,17 @@ impl Setup {
             }
         }
         if self.measured >= self.measure.len() && self.built.is_none() && work > 0 {
+            if let Some(key) = self.mass_key.take()
+                && !s.read_only
+                && !s.provisional
+                && let Ok(payload) = serde_json::to_vec(&self.mass_shapes)
+                && payload.len() <= (1 << 20) - 64
+            {
+                let mut table = key.to_vec();
+                table.extend(Sha256::digest(&payload));
+                table.extend(payload);
+                s.doc_mut().play_mass_table = Some(table.into());
+            }
             self.built = Some(Box::new(Built::new(s, &self.state, params, std::mem::take(&mut self.mass_shapes))?));
         }
         if let Some(built) = self.built.as_mut() {
@@ -828,7 +875,9 @@ impl Built {
                             if shapes.progress() == before {
                                 break;
                             }
-                            *work = work.saturating_sub(cost);
+                            // This shape is already available. The elapsed-time budget
+                            // still bounds deserialization and cache-miss ground fits.
+                            *work = work.saturating_sub(1);
                             continue;
                         }
                     }

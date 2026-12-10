@@ -193,6 +193,14 @@ fn surface_uv(slot: u32, rest: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(dot(p,u_axis)/max(dot(u_axis,u_axis),1e-12), dot(p,v_axis)/max(dot(v_axis,v_axis),1e-12), -tile.w);
 }
 
+// The authored projection axes follow the body's rigid motion. Mapped materials
+// have no turned-metal axis, so its varyings can carry the two map directions.
+fn surface_frame(slot: u32, motion: u32) -> Turn {
+    let at = material_at(slot);
+    return Turn(vec4<f32>(turned_by(motion, textureLoad(pbr_materials, at + vec2<u32>(0,2), 0).xyz), 0.0),
+                turned_by(motion, textureLoad(pbr_materials, at + vec2<u32>(0,3), 0).xyz));
+}
+
 /// A palette entry's colour bytes as byte/255 (the old Unorm8x4 conversion, bit for bit).
 fn unpack_color(v: u32) -> vec4<f32> {
     return vec4<f32>(f32(v & 255u), f32((v >> 8u) & 255u), f32((v >> 16u) & 255u), f32((v >> 24u) & 255u)) / 255.0;
@@ -263,6 +271,11 @@ fn tri_vertex(local: vec3<f32>, n: vec3<f32>, c: u32) -> TOut {
     let t = turn_of(c);
     o.turn_at = vec4<f32>(placed_by(m, t.at.xyz), t.at.w);
     o.turn_along = turned_by(m, t.along);
+    if (o.surface.z > 0.0) {
+        let frame = surface_frame(c, m);
+        o.turn_at = frame.at;
+        o.turn_along = frame.along;
+    }
     return o;
 }
 
@@ -308,6 +321,11 @@ fn vs_tri_inst(
     // shortcut: no turn axis (a copy's brushing picks a world axis), since the palette's axis is
     // in the first copy's frame; move it from the definition's frame if copies of turned metal
     // parts need rings.
+    if (o.surface.z > 0.0) {
+        let frame = surface_frame(c, m);
+        o.turn_at = frame.at;
+        o.turn_along = frame.along;
+    }
     return o;
 }
 
@@ -323,6 +341,8 @@ struct FOut {
     @location(1) c: vec4<f32>,
     @location(2) @interpolate(flat) h: u32,
     @location(3) surface: vec3<f32>,
+    @location(4) @interpolate(flat) turn_at: vec4<f32>,
+    @location(5) @interpolate(flat) turn_along: vec3<f32>,
 };
 
 @vertex
@@ -344,6 +364,11 @@ fn vs_tri_inst_flat(
     o.c = placement_color(word, e);
     o.surface = surface_uv(c, vec3<f32>(dot(r0,q), dot(r1,q), dot(r2,q)));
     o.h = finish_h(c, e.y & 255u);
+    if (o.surface.z > 0.0) {
+        let frame = surface_frame(c, placement_motion(s, e));
+        o.turn_at = frame.at;
+        o.turn_along = frame.along;
+    }
     return o;
 }
 
@@ -362,6 +387,8 @@ fn flat_fragment(i: FOut, front: bool) -> TOut {
     o.h = i.h;
     o.wp = i.rp + u.eye.xyz;
     o.surface = i.surface;
+    o.turn_at = i.turn_at;
+    o.turn_along = i.turn_along;
     return o;
 }
 
@@ -1244,8 +1271,6 @@ fn finished(i: TOut, geometric: vec3<f32>, visibility: f32, base: vec4<f32>) -> 
     var satin = select(0.5, f32((i.h >> 16u) & 255u) / 255.0, pbr);
     var color = base.rgb;
     var n = geometric;
-    let dx = dpdx(i.wp); let dy = dpdy(i.wp);
-    let ux = dpdx(i.surface.xy); let uy = dpdy(i.surface.xy);
     if (i.surface.z > 0.0) {
         let code = u32(round(i.surface.z));
         let first = code >> 4u;
@@ -1265,12 +1290,11 @@ fn finished(i: TOut, geometric: vec3<f32>, visibility: f32, base: vec4<f32>) -> 
         if ((flags & 1u) != 0u) { color = albedo.rgb; }
         if ((flags & 2u) != 0u) { satin = albedo.a; }
         if ((flags & 4u) != 0u) { metallic = data.a; }
-        let tangent = cross(dy,n) * ux.x + cross(n,dx) * uy.x;
-        let bitangent = cross(dy,n) * ux.y + cross(n,dx) * uy.y;
-        let len = max(dot(tangent,tangent), dot(bitangent,bitangent));
-        if ((flags & 8u) != 0u && len > 1e-16) {
+        let tangent = i.turn_at.xyz - n * dot(n, i.turn_at.xyz);
+        let bitangent = i.turn_along - n * dot(n, i.turn_along);
+        if ((flags & 8u) != 0u && dot(tangent,tangent) > 1e-16 && dot(bitangent,bitangent) > 1e-16) {
             let map = data.rgb * 2.0 - 1.0;
-            let perturbed = (tangent * map.x + bitangent * map.y) * inverseSqrt(len) + n * map.z;
+            let perturbed = normalize(tangent) * map.x + normalize(bitangent) * map.y + n * map.z;
             if (dot(perturbed, n) > 0.0) { n = normalize(perturbed); }
         }
     }

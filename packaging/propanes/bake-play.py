@@ -25,6 +25,14 @@ def publish(source, saved, output):
         if info.file_size > 32 * 1024 * 1024:
             raise ValueError("Play preparation exceeds its size limit")
         payload = baked.read(info)
+        mass_part = "cache/play-mass.bin"
+        mass = None
+        if mass_part in baked.namelist():
+            if baked.getinfo(mass_part).file_size > 1 << 20:
+                raise ValueError("Oversized Play mass table")
+            mass = baked.read(mass_part)
+            if len(mass) < 64 or hashlib.sha256(mass[64:]).digest() != mass[32:64]:
+                raise ValueError("Invalid Play mass table")
     if (
         payload[:8] != b"SCPLAY01"
         or hashlib.sha256(payload[:-32]).digest() != payload[-32:]
@@ -37,12 +45,14 @@ def publish(source, saved, output):
         with ZipFile(io.BytesIO(source)) as original, ZipFile(staged, "w") as result:
             result.comment = original.comment
             for item in original.infolist():
-                if item.filename != PART:
+                if item.filename not in (PART, mass_part):
                     with original.open(item) as reader, result.open(
                         item, "w"
                     ) as writer:
                         shutil.copyfileobj(reader, writer)
             result.writestr(PART, payload, compress_type=ZIP_DEFLATED)
+            if mass is not None:
+                result.writestr(mass_part, mass, compress_type=ZIP_DEFLATED)
         staged.chmod(0o644)
         os.replace(staged, output)
     finally:
@@ -70,6 +80,7 @@ def bake(site, model, output, chromium):
         context = p.chromium.launch_persistent_context(
             tmp,
             executable_path=chromium,
+            service_workers="block",
             viewport={"width": 800, "height": 560},
             args=[
                 "--use-gl=angle",

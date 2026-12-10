@@ -120,3 +120,32 @@ fn game_drags_move_a_body_and_leave_empty_space_unselected() {
     let empty = rect.left_bottom() + egui::vec2(35.0, -35.0);
     drag(&mut h, empty, center, false);
 }
+
+#[test]
+fn loader_w_owns_the_key_even_with_an_editor_stop_shortcut() {
+    let mut h = crate::scenario::Harness::new();
+    h.app.home.open = false;
+    let session = &mut h.app.session;
+    session.execute("component.create", &json!({"name":"Frame","grounded":true})).unwrap();
+    session.execute("solid.box", &json!({"length":160,"width":30,"height":5})).unwrap();
+    for (i, (name, ..)) in LOADER_AXES.iter().enumerate() {
+        let part = format!("Moving{i}");
+        let x = (i * 20) as f64;
+        session.execute("component.activate", &json!({"component":"root"})).unwrap();
+        session.execute("component.create", &json!({"name":part,"grounded":false})).unwrap();
+        session.execute("solid.box", &json!({"length":8,"width":8,"height":8,"corner":[x,0,10]})).unwrap();
+        session
+            .execute(
+                "joint.as_built",
+                &json!({"type":"slider","a":"Frame","b":part,"name":name,
+            "at":{"point":[x,0,10],"z":[1,0,0],"occurrence":part}}),
+            )
+            .unwrap();
+    }
+    session.execute("play.start", &json!({"game":true})).unwrap();
+    crate::keymap::bind_at(&mut h.app, "play.stop", None, "W", true).unwrap();
+    h.frames(2);
+    h.call("ui.key", json!({"key":"W"}));
+    h.frames(2);
+    assert!(h.app.session.playing() && h.app.session.play_view().game);
+}

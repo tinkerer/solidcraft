@@ -6827,6 +6827,9 @@ pub struct Document {
     /// Plain JSON and design signatures only describe the authoritative design.
     #[serde(skip)]
     pub play_preparation: Option<crate::blob::Blob>,
+    /// Derived whole-assembly measurements for Play, indexed by evaluated geometry.
+    #[serde(skip)]
+    pub play_mass_table: Option<crate::blob::Blob>,
     /// Review markup pictures, by entry name (`<guid>.png` or `.jpg`), as bytes
     /// ([`crate::markup_image`]). A container keeps each under `markups/`, as a canvas keeps its
     /// image; a plain JSON design can't hold them ([`Document::binary_data`]). Shared, so an edit
@@ -7222,6 +7225,7 @@ impl Document {
             drawings: Vec::new(),
             plugin_data: Default::default(),
             play_preparation: None,
+            play_mass_table: None,
             markup_images: Default::default(),
         }
     }

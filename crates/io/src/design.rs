@@ -587,6 +587,12 @@ fn write_container(
     {
         writer.part(PLAY_PREPARATION, cache, true)?;
     }
+    if let Some(table) = &doc.play_mass_table
+        && table.len() <= MAX_PLAY_MASS_TABLE
+        && writer.room(1, table.len(), budget)
+    {
+        writer.part(PLAY_MASS_TABLE, table, true)?;
+    }
     let bytes = writer.finish()?;
     Ok(bytes)
 }
@@ -1751,8 +1757,13 @@ fn hydrate_newer<R: Read + Seek>(
 
 const PLAY_PREPARATION: &str = "cache/play.bin";
 const MAX_PLAY_PREPARATION: usize = 32 << 20;
+const PLAY_MASS_TABLE: &str = "cache/play-mass.bin";
+const MAX_PLAY_MASS_TABLE: usize = 1 << 20;
 
 fn hydrate_play_preparation<R: Read + Seek>(doc: &mut Document, reader: &mut PackageReader<R>) {
+    if reader.has_part(PLAY_MASS_TABLE) {
+        doc.play_mass_table = reader.limited_part(PLAY_MASS_TABLE, MAX_PLAY_MASS_TABLE).ok().map(Into::into);
+    }
     if reader.has_part(PLAY_PREPARATION) {
         doc.play_preparation = reader.limited_part(PLAY_PREPARATION, MAX_PLAY_PREPARATION.min(part_limit(PLAY_PREPARATION))).ok().map(Into::into);
     }

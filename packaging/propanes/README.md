@@ -28,13 +28,20 @@ Open the model in the staged web release, press Play, stop, then Save As a
 from disk or published on another host using the same build.
 
 To publish a model on the Workbench, the Python 3 Playwright publisher runs
-those steps in Chromium and transfers the resulting cache entry to the original
+those steps in Chromium and transfers the resulting cache entries to the original
 design archive. It writes the result atomically and preserves the source model's
 other entries. The output may be the served model itself.
 
 ```sh
 python packaging/propanes/bake-play.py http://localhost:3088/ /models/tracked-loader.sc dist/web/models/tracked-loader.sc
 ```
+
+Assemblies with at least 16 moving bodies also save a table of the measured
+volumes, centroids and inertia tensors in `cache/play-mass.bin`. On reopening,
+Play validates the evaluated geometry and moving-body membership before it
+restores the table. A matching table skips the measurement stage, including
+encoding individual solids for lookup. An absent, stale or damaged table is
+rebuilt during normal Play preparation.
 
 Rebake after updating the model or web build. Files without compatible data use
 normal Play preparation. Older hosted designs can still use their matching

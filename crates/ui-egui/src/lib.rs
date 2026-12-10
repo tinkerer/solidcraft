@@ -5634,6 +5634,9 @@ impl SolveApp {
         let _language = solidcraft_ui_text::scope(&self.preferences.language);
         panel_runtime::tick_app(self, ctx);
         // A plugin screen with the keys takes them before any shortcut sees them.
+        if fresh_input {
+            play_mode::reserve_loader_keys(self, ctx);
+        }
         plugin_screens::tick(self, ctx, fresh_input);
         if fresh_input {
             render_ui::focus_shortcut(self, ctx);
