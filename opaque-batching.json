@@ -1,0 +1,122 @@
+{
+  "model": "tracked loader",
+  "display_quality": "Coarse",
+  "viewport": [
+    960,
+    680
+  ],
+  "backend": "Chromium WebGL2 SwiftShader",
+  "method": "Representative redraw at the most frequent total call count among full-scene frames in a small camera orbit. Total calls include editor UI. Baseline and batched build use identical camera coordinates and identical model files.",
+  "before_revision": "e1999d6bb3",
+  "after_revision": "b5533551d4",
+  "measurements": [
+    {
+      "camera": "overview",
+      "before": {
+        "draws": 573,
+        "triangles": 2389607,
+        "face_calls": 185,
+        "face_triangles": 2040918,
+        "face_draw_methods": {
+          "43/drawArraysInstanced/4": 185
+        },
+        "frames": 8,
+        "camera_distance_mm": 1158762.410514448,
+        "target": [
+          -174033.51335685505,
+          -86743.91187227302,
+          43067.19533458202
+        ]
+      },
+      "after": {
+        "draws": 522,
+        "triangles": 2389607,
+        "face_calls": 118,
+        "face_triangles": 2040918,
+        "face_draw_methods": {
+          "43/drawElementsInstanced/4": 31,
+          "43/drawArraysInstanced/4": 87
+        },
+        "frames": 9,
+        "camera_distance_mm": 1158762.410514448,
+        "target": [
+          -174033.51335685505,
+          -86743.91187227302,
+          43067.19533458202
+        ]
+      }
+    },
+    {
+      "camera": "machine",
+      "before": {
+        "draws": 591,
+        "triangles": 1045475,
+        "face_calls": 103,
+        "face_triangles": 446538,
+        "face_draw_methods": {
+          "43/drawArraysInstanced/4": 103
+        },
+        "frames": 8,
+        "camera_distance_mm": 26000,
+        "target": [
+          0,
+          0,
+          2200
+        ]
+      },
+      "after": {
+        "draws": 572,
+        "triangles": 1045475,
+        "face_calls": 66,
+        "face_triangles": 446538,
+        "face_draw_methods": {
+          "43/drawArraysInstanced/4": 59,
+          "43/drawElementsInstanced/4": 7
+        },
+        "frames": 9,
+        "camera_distance_mm": 26000,
+        "target": [
+          0,
+          0,
+          2200
+        ]
+      }
+    },
+    {
+      "camera": "distant",
+      "before": {
+        "draws": 537,
+        "triangles": 1756895,
+        "face_calls": 200,
+        "face_triangles": 1421486,
+        "face_draw_methods": {
+          "43/drawArraysInstanced/4": 200
+        },
+        "frames": 8,
+        "camera_distance_mm": 4635049.642057792,
+        "target": [
+          -174033.51335685505,
+          -86743.91187227302,
+          43067.19533458202
+        ]
+      },
+      "after": {
+        "draws": 526,
+        "triangles": 1756895,
+        "face_calls": 189,
+        "face_triangles": 1421486,
+        "face_draw_methods": {
+          "43/drawArraysInstanced/4": 184,
+          "43/drawElementsInstanced/4": 5
+        },
+        "frames": 7,
+        "camera_distance_mm": 4635049.642057792,
+        "target": [
+          -174033.51335685505,
+          -86743.91187227302,
+          43067.19533458202
+        ]
+      }
+    }
+  ]
+}
