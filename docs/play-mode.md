@@ -228,4 +228,9 @@ During startup the viewport shows the current preparation stage and item count. 
 For an assembly with at least 16 moving bodies, start Play once, stop, and save
 the design as a binary `.sc` file. Reopening it restores the assembly’s mass
 and inertia table when the evaluated geometry and moving bodies still match.
-Collider installation and physics-world creation still run on each start.
+The binary design also stores an initial physics world in `cache/play-world.bin`.
+A matching world restores cooked collision shapes, collider placements, body and
+joint definitions, and the contact exclusions for the starting pose. The editor
+reconnects these to the current design and allocates session-local physics handles.
+A missing or incompatible world takes the normal preparation path. Stop and Save
+As writes the bake without saving the vehicle’s driven position.

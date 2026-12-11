@@ -25,6 +25,14 @@ def publish(source, saved, output):
         if info.file_size > 32 * 1024 * 1024:
             raise ValueError("Play preparation exceeds its size limit")
         payload = baked.read(info)
+        world_part = "cache/play-world.bin"
+        world = None
+        if world_part in baked.namelist():
+            if baked.getinfo(world_part).file_size > 64 << 20:
+                raise ValueError("Oversized Play world")
+            world = baked.read(world_part)
+            if len(world) < 64 or hashlib.sha256(world[64:]).digest() != world[32:64]:
+                raise ValueError("Invalid Play world recipe")
         mass_part = "cache/play-mass.bin"
         mass = None
         if mass_part in baked.namelist():
@@ -45,12 +53,14 @@ def publish(source, saved, output):
         with ZipFile(io.BytesIO(source)) as original, ZipFile(staged, "w") as result:
             result.comment = original.comment
             for item in original.infolist():
-                if item.filename not in (PART, mass_part):
+                if item.filename not in (PART, mass_part, world_part):
                     with original.open(item) as reader, result.open(
                         item, "w"
                     ) as writer:
                         shutil.copyfileobj(reader, writer)
             result.writestr(PART, payload, compress_type=ZIP_DEFLATED)
+            if world is not None:
+                result.writestr(world_part, world, compress_type=ZIP_DEFLATED)
             if mass is not None:
                 result.writestr(mass_part, mass, compress_type=ZIP_DEFLATED)
         staged.chmod(0o644)

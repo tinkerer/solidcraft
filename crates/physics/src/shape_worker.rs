@@ -1,7 +1,6 @@
 //! Browser worker protocol for moving colliders. The worker computes the expensive convex hull
 //! or decomposition. The page receives indexed convex faces, ready for insertion into Rapier.
 use rapier3d::prelude::SharedShape;
-#[cfg(any(target_arch = "wasm32", test))]
 use rapier3d::prelude::{Pose, Vector};
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +37,14 @@ pub fn run(input: &[u8]) -> Result<Vec<u8>, String> {
     }
     let mut shapes = Shapes::default();
     let shape = shapes.of(0, &mesh, if decompose { Fit::Pieces } else { Fit::Hull }, unit, &Options { pieces, ..Options::default() });
+    let bytes = encode_convex(shape.as_ref())?;
+    if bytes.len() > MAX_BYTES {
+        return Err("collider result exceeds worker transfer limit".into());
+    }
+    Ok(bytes)
+}
+
+pub(crate) fn encode_convex(shape: Option<&SharedShape>) -> Result<Vec<u8>, String> {
     let mut parts = Vec::<Faces>::new();
     let mut append = |s: &SharedShape| -> Result<(), String> {
         let (vertices, indices) = s.as_convex_polyhedron().ok_or("expected convex collider")?.to_trimesh();
@@ -46,11 +53,14 @@ pub fn run(input: &[u8]) -> Result<Vec<u8>, String> {
     };
     if let Some(shape) = shape {
         if let Some(c) = shape.as_compound() {
-            for (_, part) in c.shapes() {
+            for (pose, part) in c.shapes() {
+                if *pose != Pose::IDENTITY {
+                    return Err("unexpected convex piece transform".into());
+                }
                 append(part)?;
             }
         } else {
-            append(&shape)?;
+            append(shape)?;
         }
     }
     let bytes = postcard::to_allocvec(&parts).map_err(fail)?;
@@ -68,7 +78,6 @@ pub(crate) fn encode(mesh: &Mesh, unit: f64, pieces: u32, fit: Fit) -> Result<Ve
     postcard::to_allocvec(&Input { mesh, unit, pieces, decompose: fit == Fit::Pieces }).map_err(fail)
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
 pub(crate) fn decode(bytes: &[u8]) -> Result<Option<SharedShape>, String> {
     if bytes.len() > MAX_BYTES {
         return Err("oversized collider result".into());
@@ -97,16 +106,19 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Option<SharedShape>, String> {
     })
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod cooked {
     use super::{Faces, decode};
     pub type Cooked = rapier3d::prelude::SharedShape;
     /// Small, portable cooked triangle meshes store welded vertices and final face indices.
     /// Rapier constructs its private acceleration structures from checked arrays.
     pub const GROUND_TAG: &[u8] = b"SCG1";
+    #[cfg(any(target_arch = "wasm32", test))]
     pub fn encode_ground(shape: &Cooked) -> Option<Vec<u8>> {
+        encode_ground_limited(shape, 1024 * 1024)
+    }
+    pub(crate) fn encode_ground_limited(shape: &Cooked, limit: usize) -> Option<Vec<u8>> {
         let mesh = shape.as_trimesh()?;
-        if mesh.vertices().len().saturating_mul(12) + mesh.indices().len().saturating_mul(15) > 1024 * 1024 {
+        if mesh.vertices().len().saturating_mul(12) + mesh.indices().len().saturating_mul(15) > limit {
             return None;
         }
         let vertices: Vec<_> = mesh.vertices().iter().map(|p| p.to_array()).collect();
@@ -114,8 +126,12 @@ pub(crate) mod cooked {
         bytes.extend(postcard::to_allocvec(&(vertices, mesh.indices())).ok()?);
         Some(bytes)
     }
+    #[cfg(any(target_arch = "wasm32", test))]
     pub fn restore_shape(bytes: &[u8]) -> Option<Cooked> {
-        if bytes.len() > 1024 * 1024 {
+        restore_shape_limited(bytes, 1024 * 1024)
+    }
+    pub(crate) fn restore_shape_limited(bytes: &[u8], limit: usize) -> Option<Cooked> {
+        if bytes.len() > limit {
             return None;
         }
         if let Some(bytes) = bytes.strip_prefix(GROUND_TAG) {

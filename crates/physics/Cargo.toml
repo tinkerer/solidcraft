@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 serde = { workspace = true }
+serde_json = { workspace = true }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 solidcraft-dynamics = { workspace = true }
 solidcraft-math = { workspace = true }

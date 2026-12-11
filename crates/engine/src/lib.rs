@@ -7336,6 +7336,7 @@ fn same_but_features(a: &Document, b: &Document) -> bool {
         plugin_data,
         play_preparation: _,
         play_mass_table: _,
+        play_world: _,
         markup_images,
         linked_bodies_left_out,
         container_generator,

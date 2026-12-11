@@ -1,5 +1,6 @@
 //! The running world: the scene's bodies, shapes and joints in Rapier, stepped at a fixed step.
 
+pub(crate) mod archive;
 use std::collections::BTreeSet;
 use std::f64::consts::{PI, TAU};
 
