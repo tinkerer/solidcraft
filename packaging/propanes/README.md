@@ -43,6 +43,11 @@ restores the table. A matching table skips the measurement stage, including
 encoding individual solids for lookup. An absent, stale or damaged table is
 rebuilt during normal Play preparation.
 
+The publisher also copies the checked initial world recipe from
+`cache/play-world.bin`. Fresh sessions restore the saved mesh fits and collider
+placements in batches. A change to model geometry, placement, gravity, contact
+materials, or collision settings makes Play prepare a matching world again.
+
 Rebake after updating the model or web build. Files without compatible data use
 normal Play preparation. Older hosted designs can still use their matching
 `.sc.play` file until their next save.

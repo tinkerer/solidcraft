@@ -559,3 +559,37 @@ fn worker_shape_round_trip_preserves_hull_volume() {
     let decoded = crate::shape_worker::decode(&crate::shape_worker::run(&request).unwrap()).unwrap().unwrap();
     assert!(decoded.as_compound().unwrap().shapes().len() > 1);
 }
+
+#[test]
+fn baked_world_reopens_with_shared_shapes_contacts_and_the_same_motion() {
+    let (slab, on_floor) = floor();
+    let scene = Scene {
+        model: Model { bodies: vec![box_body(100.0, 100.0, 100.0, Vec3::new(0.0, 0.0, 250.0))], gravity: gravity(), ..Model::default() },
+        meshes: vec![slab, box_mesh(100.0, 100.0, 100.0)],
+        colliders: vec![vec![Collider::in_place(1, Fit::Hull)]],
+        ground: vec![on_floor],
+        ..Scene::default()
+    };
+    let mut shapes = Prepared::new(&scene);
+    shapes.make(&scene, usize::MAX);
+    let recipe = crate::WorldRecipe::capture(&scene, &shapes, &[[1; 32], [2; 32]]).unwrap();
+    let mut cold = World::with(&scene, shapes).unwrap();
+    let blob = recipe.encode(&cold).unwrap();
+    let mut template = scene.clone();
+    template.meshes.clear();
+    template.colliders.clear();
+    template.ground.clear();
+    let mut restore = crate::WorldRecipe::open(&blob, &template, 4).unwrap();
+    let mut warm = loop {
+        if let Some(world) = restore.advance().unwrap() {
+            break world;
+        }
+    };
+    assert_eq!(cold.ignored(), warm.ignored());
+    cold.run(180).unwrap();
+    warm.run(180).unwrap();
+    let a = cold.pose(0).unwrap().position;
+    let b = warm.pose(0).unwrap().position;
+    assert!((a - b).len() < 0.1, "{a:?} {b:?}");
+    assert!(crate::WorldRecipe::open(&blob[..blob.len() / 2], &template, 4).is_none());
+}

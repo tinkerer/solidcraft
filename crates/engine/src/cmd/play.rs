@@ -441,6 +441,7 @@ fn powered(s: &Session, asked: Option<&PoweredParam>) -> Result<BTreeSet<u64>> {
 }
 
 /// One collision shape to make: a body of the model, where an occurrence places it.
+#[derive(serde::Serialize)]
 struct Use {
     occurrence: u64,
     /// The body, by its place in the model's list.
@@ -532,6 +533,9 @@ struct Built {
     mesh_of: BTreeMap<usize, usize>,
     mesh_by_hash: BTreeMap<[u8; 32], Vec<usize>>,
     mesh_keys: Vec<[u8; 32]>,
+    restoring: Option<solidcraft_physics::WorldRestore>,
+    recipe_key: Option<[u8; 32]>,
+    recipe: Option<solidcraft_physics::WorldRecipe>,
     shapes: Option<Prepared>,
     placing: Option<WorldBuilder>,
     world: Option<World>,
@@ -577,7 +581,7 @@ impl Setup {
             }
             hash.finalize().into()
         });
-        let cached = mass_key.as_ref().and_then(|key| read_mass_table(s.doc.play_mass_table.as_deref()?, key, &measure));
+        let cached = mass_key.as_ref().and_then(|key| read_mass_table(&s.doc.play_mass_table.get()?, key, &measure));
         let measured = if cached.is_some() { measure.len() } else { 0 };
         let mass_key = mass_key.filter(|_| cached.is_none());
         Ok(Setup {
@@ -654,12 +658,24 @@ impl Setup {
                 let mut table = key.to_vec();
                 table.extend(Sha256::digest(&payload));
                 table.extend(payload);
-                s.doc_mut().play_mass_table = Some(table.into());
+                s.doc.play_mass_table.set(Some(table.into()));
             }
             self.built = Some(Box::new(Built::new(s, &self.state, params, std::mem::take(&mut self.mass_shapes))?));
         }
         if let Some(built) = self.built.as_mut() {
             built.advance(&self.state, &mut work)?;
+            if let Some(world) = &built.world
+                && let (Some(key), Some(recipe)) = (built.recipe_key.take(), built.recipe.take())
+                && !s.read_only
+                && !s.provisional
+                && let Some(payload) = recipe.encode(world)
+            {
+                let mut blob = Vec::with_capacity(64 + payload.len());
+                blob.extend(key);
+                blob.extend(Sha256::digest(&payload));
+                blob.extend(payload);
+                s.doc.play_world.set(Some(blob.into()));
+            }
         }
         // In thousandths, each stage its share of the time it takes on a large design (measuring
         // about as long as meshing and shaping together), so it only ever goes up.
@@ -719,9 +735,22 @@ impl Built {
             PlayShapes::Hull => Fit::Hull,
         };
         let uses = uses(state, &doc, &map, &mut warnings);
+        let recipe_key = (!s.model.is_stale()).then(|| s.model.evaluation_digest(&s.doc)).flatten().and_then(|digest| {
+            let mut hash = Sha256::new();
+            hash.update(b"SC-world-recipe-1");
+            for (family, version) in solidcraft_kernel::result_versions::RESULT_VERSIONS {
+                hash.update(family.name().as_bytes());
+                hash.update(version.to_le_bytes());
+            }
+            let materials: Vec<_> =
+                if params.contact_materials.is_empty() { Vec::new() } else { state.bodies.iter().map(|b| doc.body_material(&b.name)).collect() };
+            serde_json::to_writer(&mut hash, &(digest, &scene.model, &scene.options, fit, params.floor, &uses, &params.contact_materials, materials))
+                .ok()?;
+            Some(<[u8; 32]>::from(hash.finalize()))
+        });
         let mut seen = BTreeSet::new();
         let fetch = uses.iter().map(|u| u.body).filter(|k| seen.insert(*k)).collect();
-        Ok(Built {
+        let mut built = Built {
             doc,
             map,
             joints,
@@ -742,10 +771,23 @@ impl Built {
             mesh_of: BTreeMap::new(),
             mesh_by_hash: BTreeMap::new(),
             mesh_keys: Vec::new(),
+            restoring: None,
+            recipe_key,
+            recipe: None,
             shapes: None,
             placing: None,
             world: None,
-        })
+        };
+        built.restoring = recipe_key.and_then(|key| {
+            let blob = s.doc.play_world.get()?;
+            let bytes = blob.strip_prefix(key.as_slice())?;
+            let (checksum, payload) = bytes.split_at_checked(32)?;
+            if checksum != &Sha256::digest(payload)[..] {
+                return None;
+            }
+            solidcraft_physics::WorldRecipe::open(payload, &built.scene, built.uses.len())
+        });
+        Ok(built)
     }
 
     fn advance(&mut self, state: &solidcraft_doc::ModelState, work: &mut usize) -> Result<()> {
@@ -753,6 +795,25 @@ impl Built {
         let began = web_time::Instant::now();
         if self.world.is_some() {
             return Ok(());
+        }
+        if let Some(restoring) = self.restoring.as_mut() {
+            loop {
+                match restoring.advance() {
+                    Ok(Some(world)) => {
+                        self.scene.floor = restoring.floor();
+                        self.world = Some(world);
+                        self.fetched = self.fetch.len();
+                        self.restoring = None;
+                        return Ok(());
+                    }
+                    Ok(None) if synchronous || began.elapsed().as_millis() < 8 => {}
+                    Ok(None) => return Ok(()),
+                    Err(_) => {
+                        self.restoring = None;
+                        break;
+                    }
+                }
+            }
         }
         if let Some(placing) = self.placing.as_mut() {
             while *work > 0 && (synchronous || began.elapsed().as_millis() < 8) {
@@ -889,6 +950,9 @@ impl Built {
         if self.shapes.as_ref().is_some_and(|shapes| shapes.next_work(&self.scene).is_none())
             && let Some(shapes) = self.shapes.take()
         {
+            if self.recipe_key.is_some() {
+                self.recipe = solidcraft_physics::WorldRecipe::capture(&self.scene, &shapes, &self.mesh_keys);
+            }
             self.placing = Some(WorldBuilder::new(&self.scene, shapes).map_err(|e| bad(PREPARE, e.to_string()))?);
         }
         Ok(())
@@ -897,6 +961,10 @@ impl Built {
     /// How far along it is: the share of the bodies meshed and of the shapes made.
     fn progress(&self) -> (f64, f64) {
         let part = |done: usize, of: usize| if of == 0 { 1.0 } else { done.min(of) as f64 / of as f64 };
+        if let Some(r) = &self.restoring {
+            let (done, total) = r.progress();
+            return (part(done, total), part(done, total));
+        }
         let shaped = if self.world.is_some() {
             1.0
         } else if let Some(builder) = &self.placing {
@@ -961,6 +1029,10 @@ fn prepare(s: &mut Session, p: &Value) -> Result<Value> {
     let (phase, completed, count) = match setup.built.as_deref() {
         None if setup.measured < setup.measure.len() => ("mass", setup.measured, setup.measure.len()),
         None => ("joints", 0, 1),
+        Some(b) if let Some(r) = &b.restoring => {
+            let (done, total) = r.progress();
+            ("restore", done, total)
+        }
         Some(b) if b.ready() => ("ready", 1, 1),
         Some(b) if let Some(builder) = &b.placing => {
             let (n, total) = builder.progress();

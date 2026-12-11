@@ -7681,6 +7681,7 @@ dependencies = [
  "postcard",
  "rapier3d",
  "serde",
+ "serde_json",
  "solidcraft-dynamics",
  "solidcraft-math",
  "thiserror 2.0.21",

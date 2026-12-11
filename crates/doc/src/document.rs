@@ -7616,7 +7616,10 @@ pub struct Document {
     pub play_preparation: Option<crate::blob::Blob>,
     /// Derived whole-assembly measurements for Play, indexed by evaluated geometry.
     #[serde(skip)]
-    pub play_mass_table: Option<crate::blob::Blob>,
+    pub play_mass_table: crate::blob::DerivedBlob,
+    /// Validated initial physics world recipe for this evaluated design.
+    #[serde(skip)]
+    pub play_world: crate::blob::DerivedBlob,
     /// Review markup pictures, by entry name (`<guid>.png` or `.jpg`), as bytes
     /// ([`crate::markup_image`]). A container keeps each under `markups/`, as a canvas keeps its
     /// image; a plain JSON design can't hold them ([`Document::binary_data`]). Shared, so an edit
@@ -8165,7 +8168,8 @@ impl Document {
             plugin_data: Default::default(),
             plugin_data_omissions: serde_json::Value::Null,
             play_preparation: None,
-            play_mass_table: None,
+            play_mass_table: Default::default(),
+            play_world: Default::default(),
             markup_images: Default::default(),
         }
     }

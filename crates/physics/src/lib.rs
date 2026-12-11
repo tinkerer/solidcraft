@@ -30,6 +30,7 @@ use solidcraft_dynamics::{Model, Quat};
 use solidcraft_math::Vec3;
 
 pub use contact_map::{ContactLoad, PATCH_AREA_MM2};
+pub use world::archive::{WorldRecipe, WorldRestore};
 pub use world::{Prepared, World, WorldBuilder};
 
 /// Most triangles a scene's meshes may hold together.
@@ -63,7 +64,7 @@ pub struct Mesh {
 }
 
 /// How a mesh becomes a collision shape.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Fit {
     /// Its convex hull: fast and stable, and fills every hollow.
     Hull,
@@ -77,7 +78,7 @@ pub enum Fit {
 /// A mesh placed on a body (or on the ground): `origin` and the axes are the mesh's frame in the
 /// body's own coordinates (origin at its centre of mass), in world coordinates for the ground.
 /// The axes must be unit and square to each other.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Collider {
     /// Surface coefficients, or the scene defaults.
     pub contact: Option<ContactMaterial>,
@@ -100,7 +101,7 @@ impl Collider {
 }
 
 /// Dimensionless coefficients for sliding friction and normal impact response.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ContactMaterial {
     pub friction: f64,
     pub restitution: f64,
@@ -116,7 +117,7 @@ impl ContactMaterial {
 }
 
 /// What a scene is run with.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Options {
     /// Friction coefficient of every surface (0 to 10).
     pub friction: f64,

@@ -17,7 +17,7 @@ pub enum PlayShapes {
 }
 
 /// Contact coefficients of a named physical material for one Play run.
-#[derive(Clone, Copy, Debug, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PlayContactMaterial {
     #[schemars(range(min = 0.0, max = 10.0))]

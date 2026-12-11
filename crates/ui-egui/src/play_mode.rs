@@ -402,6 +402,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::Rect) {
         let game_label = tr!(app, "ui.play.game");
         let mut game = app.viewport.play.params.as_ref().and_then(|p| p.get("game")).and_then(Value::as_bool).unwrap_or(false);
         let phase = match preparing.phase.as_str() {
+            "restore" => tr!(app, "ui.play.restore_world"),
             "mass" => tr!(app, "ui.play.mass"),
             "joints" => tr!(app, "ui.play.joints"),
             "mesh" => tr!(app, "ui.play.mesh"),
