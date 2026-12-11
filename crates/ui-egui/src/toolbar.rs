@@ -3893,6 +3893,17 @@ fn shortcuts_focused(app: &mut SolveApp, ctx: &egui::Context) {
                     }
                     continue;
                 }
+                // And play, as Assemble mode: Esc stops it and shows the design as it was.
+                if !repeat && app.tool.is_none() && app.dialog.is_none() && crate::play_mode::stop_preparing(app) {
+                    continue;
+                }
+                if !repeat && app.tool.is_none() && app.dialog.is_none() && crate::play_mode::playing(app) {
+                    app.last_escape = None;
+                    if let Err(why) = app.run("play.stop", json!({})) {
+                        app.set_status(why, true);
+                    }
+                    continue;
+                }
                 // A dialog that has accumulated places (Move/Copy's point to point "To"): the
                 // first Esc empties those lists and keeps the dialog open (#24375), so the
                 // places are cancellable instead of the press cancelling something older.

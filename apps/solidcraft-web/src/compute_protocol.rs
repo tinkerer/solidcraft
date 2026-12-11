@@ -18,6 +18,10 @@ pub enum Kind {
     Previewed,
     Transform,
     Transformed,
+    Collider,
+    ColliderReady,
+    Mass,
+    MassReady,
 }
 impl Kind {
     fn byte(self) -> u8 {
@@ -30,12 +34,18 @@ impl Kind {
             Self::Previewed => 5,
             Self::Transform => 6,
             Self::Transformed => 7,
+            Self::Collider => 8,
+            Self::ColliderReady => 9,
+            Self::Mass => 10,
+            Self::MassReady => 11,
         }
     }
 
     fn max_payload(self) -> usize {
         match self {
             Self::Ready | Self::Failed => 0,
+            Self::Mass | Self::MassReady => 32 * 1024 * 1024,
+            Self::Collider | Self::ColliderReady => solidcraft_engine::shape_worker::MAX_BYTES,
             Self::Check | Self::Checked => BrowserCheck::MAX_PAYLOAD,
             Self::Transform => BrowserTransform::MAX_REQUEST,
             Self::Transformed => BrowserTransform::MAX_REPLY,
@@ -74,6 +84,10 @@ pub fn read(bytes: &[u8]) -> Result<(Kind, u64, &[u8]), &'static str> {
         (Some(5), 1.., false) => Kind::Previewed,
         (Some(6), 1.., false) => Kind::Transform,
         (Some(7), 1.., false) => Kind::Transformed,
+        (Some(8), 1.., false) => Kind::Collider,
+        (Some(9), 1.., false) => Kind::ColliderReady,
+        (Some(10), 1.., false) => Kind::Mass,
+        (Some(11), 1.., false) => Kind::MassReady,
         _ => return Err("invalid Form CAD worker frame"),
     };
     if payload.len() > kind.max_payload() {
@@ -86,7 +100,11 @@ pub fn read(bytes: &[u8]) -> Result<(Kind, u64, &[u8]), &'static str> {
 pub fn frame_bytes(value: wasm_bindgen::JsValue) -> Result<Vec<u8>, &'static str> {
     use wasm_bindgen::JsCast;
     let bytes: js_sys::Uint8Array = value.dyn_into().map_err(|_| "Form CAD worker frame must be bytes")?;
-    let maximum = BrowserPreview::MAX_REPLY.max(BrowserTransform::MAX_REQUEST).max(BrowserTransform::MAX_REPLY).max(BrowserCheck::MAX_PAYLOAD);
+    let maximum = solidcraft_engine::shape_worker::MAX_BYTES
+        .max(BrowserPreview::MAX_REPLY)
+        .max(BrowserTransform::MAX_REQUEST)
+        .max(BrowserTransform::MAX_REPLY)
+        .max(BrowserCheck::MAX_PAYLOAD);
     if bytes.length() as usize > HEADER + maximum {
         return Err("Form CAD worker frame exceeds its transfer limit");
     }

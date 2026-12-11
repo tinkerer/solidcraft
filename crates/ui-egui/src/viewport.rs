@@ -68,6 +68,8 @@ mod navigator_controls;
 #[path = "viewport_drag_layer.rs"]
 mod drag_layer;
 
+#[path = "viewport_game_surfaces.rs"]
+mod game_surfaces;
 #[path = "viewport_joint_motions.rs"]
 pub(crate) mod joint_motions;
 
@@ -620,6 +622,8 @@ pub struct ViewportState {
     pub(crate) text_drag: Option<(u64, String)>,
     /// A part that joints place, being dragged.
     pub(crate) joint_drag: Option<crate::joint_drag::Drag>,
+    /// Play mode's state in the window (`play_mode`).
+    pub(crate) play: crate::play_mode::State,
     pub(crate) joint_handles: Option<crate::joint_handles::Mode>,
     /// A joint drag drawn by moving its bodies on the GPU (`viewport_joint_motions.rs`).
     pub(crate) joint_motions: Option<joint_motions::DragMotions>,
@@ -2133,7 +2137,7 @@ fn member_ends(
 /// window's thread.
 fn repeated_copy(app: &SolveApp, b: &solidcraft_engine::doc::ModelBody) -> bool {
     let Some(definition) = b.placed_definition() else { return false };
-    let world = crate::open_meshing::session_world(&app.session);
+    let world = crate::open_meshing::still_world(app);
     let Ok(mut cached) = app.viewport.repeated.lock() else { return false };
     let repeated = match cached.as_ref().filter(|(st, _)| std::sync::Arc::ptr_eq(st, &world)) {
         Some((_, set)) => set.clone(),
@@ -2410,6 +2414,8 @@ struct ResolvedAppearance {
 /// appearance state they were resolved from.
 #[derive(Default)]
 struct AppearanceCache {
+    game_surfaces: std::collections::HashMap<String, game_surfaces::Surface>,
+    surfaces_revision: Option<u64>,
     /// The document the face index below was built from, and whether components coloured bodies.
     doc: Option<(usize, bool)>,
     /// A hash of each body's face appearances, so a body's look is keyed without scanning them.
@@ -4102,6 +4108,10 @@ fn body_scene(
     let scene_doc = preview_doc.as_deref().unwrap_or(&s.doc);
     let doc = std::sync::Arc::as_ptr(preview_doc.as_ref().unwrap_or(&s.doc)) as usize;
     let colored = s.colored_components.is_some();
+    if (appearance.doc != Some((doc, colored)) || appearance.surfaces_revision != Some(s.model_revision())) && !s.model.is_stale() {
+        appearance.game_surfaces = game_surfaces::prepare(s);
+        appearance.surfaces_revision = Some(s.model_revision());
+    }
     if appearance.doc != Some((doc, colored)) {
         appearance.doc = Some((doc, colored));
         appearance.faces = face_appearance_hashes(scene_doc);
@@ -4135,7 +4145,7 @@ fn body_scene(
                 .placed_definition()
                 // A copy drawn finer than the others (zoomed in on) is drawn from its own plan, in
                 // its face slots: shared, they would name no motion, and a joint drag would leave it.
-                .filter(|_| repeated_copy(app, b) && refined(app, b).is_none())
+                .filter(|_| repeated_copy(app, b) && refined(app, b).is_none() && !appearance.game_surfaces.contains_key(&b.name))
                 .map(|definition| (definition, at_display_key(look_key(scene_doc, b, &appearance.faces, colored), display)));
             let slots = match copy {
                 Some((definition, look)) => {
@@ -4442,6 +4452,16 @@ fn body_scene(
         let palette = std::sync::Arc::make_mut(&mut sc.palette);
         *palette = std::mem::take(palette).with_materials(materials);
     }
+    if !appearance.game_surfaces.is_empty() {
+        let palette = std::sync::Arc::make_mut(&mut sc.palette);
+        for body in &st.bodies {
+            if let Some(surface) = appearance.game_surfaces.get(&body.name)
+                && let Some(slots) = arena.slots(&body.name)
+            {
+                surface.attach(palette, &slots, body);
+            }
+        }
+    }
     (sc, made, published)
 }
 
@@ -4455,6 +4475,7 @@ fn finish(color: Color32, pbr: Option<solidcraft_engine::doc::pbr_appearance::Pb
         ior: p.dielectric_ior() as f32,
         pbr: true,
         two_sided: false,
+        surface: None,
         turn: None,
     })
 }
@@ -10967,6 +10988,17 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
 fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     #[cfg(test)]
     crate::dialogs::another_window_sets_quality();
+    // Progress updates share the browser event loop with WebGL. During setup only the
+    // status surface needs drawing, even when the editor camera sees millions of triangles.
+    if crate::play_mode::is_preparing(app) {
+        let rect = ui.max_rect();
+        app.viewport.rect = Some(rect);
+        if !app.viewport.card {
+            let notice = app.viewport.window.unwrap_or(rect);
+            crate::play_mode::show(app, ui, crate::shell::bottom_readout_rect(app, notice));
+        }
+        return;
+    }
     let scene_slot = app.viewport.scene_slot();
     if app.viewport.scene_target != scene_slot {
         app.viewport.invalidate_view_uploads();
@@ -10991,11 +11023,13 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     refresh_layout(app, ui.ctx());
     let resp = ui.interact(rect, ui.scope_id().with("viewport"), Sense::click_and_drag());
     let design_dragged = egui::DragAndDrop::has_payload_of_type::<crate::parts_library::Dragged>(ui.ctx());
-    let flat = crate::dialogs_sheet::flat_active(app);
+    let playing = app.session.playing();
+    let game = app.session.play_view().game;
+    let flat = !playing && crate::dialogs_sheet::flat_active(app);
     if !flat {
         app.flat_view.fitted = false;
     }
-    if !flat {
+    if !flat && !playing {
         crate::browser_canvas::tolerance_wheel(app, ui, rect, &resp);
         // In Assemble mode a right-button press on a free part spins it, before the camera can
         // take the drag.
@@ -11074,8 +11108,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.preview.rolled_back = preview_should_roll_back(app, preview_held, platform, busy_dragging);
     }
     let proj = projection(app, rect);
-    let skip_picking = crate::pattern_skip::active(app);
-    let skip_markers = crate::pattern_skip::project(app, &proj);
+    let skip_picking = !playing && crate::pattern_skip::active(app);
+    let skip_markers = if playing { Vec::new() } else { crate::pattern_skip::project(app, &proj) };
     if let Ok(mut cache) = app.viewport.display.lock() {
         cache.prepare(crate::open_meshing::shown_world(app), &proj, app.viewport.pixels_per_point());
     }
@@ -11104,7 +11138,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         || app.viewport.axis_drag.is_some()
         || app.viewport.spin
         || app.cam_anim.is_some();
-    let joint_handle_pointer = hover.is_some_and(|p| inside && crate::joint_handles::owns_pointer(app, &proj, p));
+    let joint_handle_pointer = !playing && hover.is_some_and(|p| inside && crate::joint_handles::owns_pointer(app, &proj, p));
     // Nor while a component's triad drags it as a layer, unless the preference asks for the
     // highlight (`drag_layer::holds_pointer`). A part dragged along its joint owns the pointer
     // too: nothing under it lights up (#5137).
@@ -11123,7 +11157,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Where the pick under the pointer runs: nowhere while something else owns the pointer. An
     // empty `hits` means empty space only where it ran (`picked`).
     let picked = hover.filter(|_| {
-        !brush_pointer
+        !playing
+            && !brush_pointer
             && inside
             && app.viewport.boxsel.is_none()
             && !sketch_dragging(app)
@@ -11200,8 +11235,16 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     // it. A preset's modifier binding (Maya Alt, Alias Shift+Alt) or Ctrl+left orbit is a
     // gesture to navigate from the press on, so it still cancels the hold at once.
     let navigating_from_press = brush_pointer || mode.is_some() || app.viewport.primary_nav.is_some() || joint_handle_pointer;
-    let (held, hold_box) =
-        crate::select_other::track_hold(app, ui.ctx(), &proj, inside && !skip_picking, primary_pressed, primary_down, hover, navigating_from_press);
+    let (held, hold_box) = crate::select_other::track_hold(
+        app,
+        ui.ctx(),
+        &proj,
+        inside && !game && !skip_picking,
+        primary_pressed,
+        primary_down,
+        hover,
+        navigating_from_press,
+    );
     if crate::select_other::is_open(app) {
         app.viewport.hover_profile_behind = false;
     }
@@ -11209,21 +11252,22 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     list_hover(app);
     let rotating = app.preferences.prefer_option_drag_rotation && option_only(mods);
     // Sample the current pointer before publishing the frame's sketch and highlight layers.
-    let ink_drag = crate::brush_3d::move_input(
-        app,
-        ui,
-        &proj,
-        &resp,
-        rotating,
-        app.tool.is_none()
-            && app.dialog.is_none()
-            && !joint_handle_pointer
-            && ui.is_enabled()
-            && !held
-            && primary_nav.is_none()
-            && mode.is_none()
-            && (mods.is_none() || rotating),
-    );
+    let ink_drag = !game
+        && crate::brush_3d::move_input(
+            app,
+            ui,
+            &proj,
+            &resp,
+            rotating,
+            app.tool.is_none()
+                && app.dialog.is_none()
+                && !joint_handle_pointer
+                && ui.is_enabled()
+                && !held
+                && primary_nav.is_none()
+                && mode.is_none()
+                && (mods.is_none() || rotating),
+        );
     if ink_drag {
         app.viewport.hover = None;
     }
@@ -11239,9 +11283,9 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         && !corner_hovered
         && !manipulator_dragging
         && !design_dragged;
-    app.viewport.quiet_motion = still.then(|| QuietMotion::record(app, ui, &resp, rect, axes, proj)).flatten();
+    app.viewport.quiet_motion = (still && !playing).then(|| QuietMotion::record(app, ui, &resp, rect, axes, proj)).flatten();
     // A part dragged in from the parts library: where it lands, and the insert on release.
-    let drop_at = crate::parts_library::view_drop(app, ui, rect, &proj);
+    let drop_at = if playing { None } else { crate::parts_library::view_drop(app, ui, rect, &proj) };
     // The picture may run past the view's own rectangle (the focused view of a tiled window).
     let paint = app.viewport.bleed.take().unwrap_or(rect);
     let layer = ui.layer_id();
@@ -11290,26 +11334,30 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         } else if !layered {
             publish_levels(app);
         }
-        refresh_sketch_scene_with_key(app, &proj, key, Some(ui.ctx()));
-        if app.viewport.wireframe.busy() {
-            ui.ctx().request_repaint();
-        }
-        let routes = shown_route_lines(app);
-        let hk = highlight_key_with_projection_and_scene(app, key, &routes, || proj);
-        if hk != app.viewport.hl_key {
-            let hl = build_highlight_with_projection(app, &routes, || proj);
-            app.viewport.hover_body = hl.hover_body.clone();
-            if let Ok(mut slot) = app.viewport.hl_slot.lock() {
-                *slot = Some(hl);
+        if !playing {
+            refresh_sketch_scene_with_key(app, &proj, key, Some(ui.ctx()));
+            if app.viewport.wireframe.busy() {
+                ui.ctx().request_repaint();
             }
-            app.viewport.hl_key = hk;
+            let routes = shown_route_lines(app);
+            let hk = highlight_key_with_projection_and_scene(app, key, &routes, || proj);
+            if hk != app.viewport.hl_key {
+                let hl = build_highlight_with_projection(app, &routes, || proj);
+                app.viewport.hover_body = hl.hover_body.clone();
+                if let Ok(mut slot) = app.viewport.hl_slot.lock() {
+                    *slot = Some(hl);
+                }
+                app.viewport.hl_key = hk;
+            }
         }
         crate::frame_watch::step(app, "highlight scene");
         let ppp = ui.ctx().pixels_per_point();
         let size_px = [paint.width() * ppp, paint.height() * ppp];
         let paint_vp = framed_in_paint(&proj.vp, rect, paint);
-        let ssaa = supersampling(app, ui.ctx(), paint_vp.to_f32(), size_px);
-        let ao_samples = ao_samples(app, ui.ctx(), paint_vp.to_f32(), size_px);
+        let animating_game = game && !crate::play_mode::paused(app);
+        let ssaa = if animating_game { 1.0 } else { supersampling(app, ui.ctx(), paint_vp.to_f32(), size_px) };
+        let ao_samples =
+            if animating_game { solidcraft_viewport_gpu::view::AO_SAMPLES_MOVING } else { ao_samples(app, ui.ctx(), paint_vp.to_f32(), size_px) };
         // While the view moves, placements the last frame hid are left out; a still view draws them.
         let occlusion = !view_settled(app, ui.ctx(), paint_vp.to_f32(), size_px);
         let edge_px = edge_px(app, ui.ctx(), paint_vp.to_f32(), size_px);
@@ -11317,12 +11365,13 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         let mut images = crate::ref_images::gpu_images(app);
         images.extend(crate::plugin_screens::gpu_images(app));
         let frame = Frame {
-            selection_all: app.session.all_bodies_selected(),
-            hover_body: app.viewport.hover_body.clone(),
+            selection_all: !playing && app.session.all_bodies_selected(),
+            hover_body: if playing { None } else { app.viewport.hover_body.clone() },
             product_lights: None,
             ssaa,
             ao_samples,
             occlusion,
+            game_lod_px: app.session.play_view().game.then(|| app.session.play_view().lod_px),
             edge_px,
             product: false,
             upload_error: None,
@@ -11351,7 +11400,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             analysis: analysis_uniform(app),
             analysis_colors: crate::gpu::analysis_colors(&t.analysis),
             access: crate::access::map(app),
-            outline: matches!(app.ui.visual_style, 0 | 3),
+            outline: !game && matches!(app.ui.visual_style, 0 | 3),
             ao_radius: ao_radius(app),
             eye: {
                 let e = proj.cam.eye().to_f32();
@@ -11370,7 +11419,14 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
                 let [r, g, b, _] = c.to_normalized_gamma_f32();
                 [r, g, b]
             }),
-            sky: sky_uniform(crate::safe_graphics::dark_parts_shading(app), crate::safe_graphics::material_finish(app), proj.cam.up),
+            sky: {
+                let finish = if game { !app.viewport.play.plain_shading && !app.safe_graphics } else { crate::safe_graphics::material_finish(app) };
+                let mut sky = sky_uniform(crate::safe_graphics::dark_parts_shading(app), finish, proj.cam.up);
+                if game && finish {
+                    sky[3] += 8.0;
+                }
+                sky
+            },
             moving,
             motions: joint_motions::motions(app),
             ground: joint_motions::ground(app),
@@ -11404,10 +11460,26 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     let mut legends = Vec::new();
     if !card {
         legends.extend(crate::viewport_details::legacy_legends(app, ui, overlay_rect));
+        crate::play_mode::paint_loads(app, ui, &proj, rect);
+        crate::play_mode::show(app, ui, overlay_rect);
         placement_note(app, &painter, overlay_rect);
         crate::frame_rate::paint(app, ui, &painter, overlay_rect);
     }
 
+    // A physics pose is drawn from reusable display geometry. CAD editing tools can
+    // request the exact placed world, so run them again once the simulation stops.
+    if playing {
+        if !game {
+            crate::dialogs_assembly::origins(app, &painter, &proj);
+            crate::dialogs_assembly::joint_glyphs(app, &painter, &proj);
+        }
+        app.viewport.boxsel = None;
+        app.viewport.boxsel_origin = None;
+        if primary_nav.is_none() && mode.is_none() && !crate::ui_kit::input_blocked() {
+            crate::play_mode::pointer(app, ui, &resp, &proj, rect);
+        }
+        return;
+    }
     // ---- interaction ----
     if brush_pointer {
         crate::brush_3d::input(app, ui, &proj, inside, navigating || held || primary_nav.is_some());
@@ -12453,7 +12525,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         crate::plane_resize::drag_end(app);
     }
     // Box selection also follows a pen or finger moved on after a hold, including in a tool.
-    if app.viewport.pen_sketch_stroke.is_none()
+    if !crate::play_mode::playing(app)
+        && app.viewport.pen_sketch_stroke.is_none()
         && (hold_box || app.tool.is_none() && !ink_drag && !held)
         && primary_nav.is_none()
         && mode.is_none()
@@ -19727,6 +19800,7 @@ mod tests {
                     ao_radius: 0.0,
                     ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
                     occlusion: false,
+                    game_lod_px: None,
                     edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
                     sky: [0.0; 4],
                     ssaa: 1.0,

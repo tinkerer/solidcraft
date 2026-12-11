@@ -2,8 +2,8 @@
 //! and the solver's settings. Everything is checked by [`Model::validate`] before a run.
 
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::Vec3;
+use solidcraft_math::Vec3;
+use solidcraft_math::prelude::*;
 
 use crate::math::{Mat3, Quat};
 use crate::{DynamicsError, Result};
@@ -462,7 +462,7 @@ fn bad(what: String) -> DynamicsError {
 }
 
 /// A marker's axes in its body's coordinates (columns x, y, z), from its `z` and `x`.
-pub(crate) fn marker_axes(m: &Marker) -> Option<Mat3> {
+pub fn marker_axes(m: &Marker) -> Option<Mat3> {
     let z = m.z.normalized()?;
     let x = (m.x - z * m.x.dot(z)).normalized()?;
     let y = z.cross(x).normalized()?;

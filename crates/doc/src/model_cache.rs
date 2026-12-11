@@ -813,6 +813,16 @@ impl FeatureResult {
 }
 
 impl Model {
+    /// Identity of the evaluated geometry, using the same inputs as saved-model admission.
+    pub fn evaluation_digest(&self, doc: &Document) -> Option<u64> {
+        if doc.has_driven_params() || doc.has_capture_position_timeline() {
+            return None;
+        }
+        let (vals, _) = evaluation_values(doc);
+        let ctx = context_digest(doc, &vals) ^ validation_digest(self.validation()) ^ heal_digest(self.heals()) ^ self.certify_at;
+        Some(doc_evaluation_digest(doc, &vals, &self.import_digests, ctx, self.results.iter().map(|r| r.fingerprint)))
+    }
+
     /// The model as a design file keeps it: `None` unless it is `doc`'s evaluation with at least
     /// one valid non-skipped feature (when any feature has an error) and `doc` keeps no names
     /// saved before format 14. A failing feature keeps its error and the state it left, so
@@ -1003,13 +1013,9 @@ impl Model {
             if doc.features.iter().any(|f| matches!(f.kind, FeatureKind::FrameMember { .. } | FeatureKind::FrameCope { .. })) {
                 records["round_member_records"] = json!(1);
             }
-            if !doc.has_driven_params()
-                && !doc.has_capture_position_timeline()
-                && let Some(out) = records.as_object_mut()
+            if let Some(out) = records.as_object_mut()
+                && let Some(digest) = self.evaluation_digest(doc)
             {
-                let (vals, _) = evaluation_values(doc);
-                let ctx = context_digest(doc, &vals) ^ validation_digest(self.validation()) ^ heal_digest(self.heals()) ^ self.certify_at;
-                let digest = doc_evaluation_digest(doc, &vals, &self.import_digests, ctx, self.results.iter().map(|r| r.fingerprint));
                 out.insert("doc_fingerprint".into(), json!(hex(digest)));
             }
             Ok((SavedModel { records, bodies: w.bodies }, PendingChecks(pending)))

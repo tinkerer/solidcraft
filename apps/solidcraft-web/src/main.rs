@@ -22,6 +22,8 @@ mod files;
 #[cfg(target_arch = "wasm32")]
 mod form_check_worker;
 #[cfg(target_arch = "wasm32")]
+mod hosted_samples;
+#[cfg(target_arch = "wasm32")]
 mod install;
 #[cfg(any(target_arch = "wasm32", test))]
 mod keep;
@@ -31,6 +33,10 @@ mod linked;
 mod mouse_buttons;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pen_detection;
+#[cfg(any(target_arch = "wasm32", test))]
+mod play_cache;
+#[cfg(any(target_arch = "wasm32", test))]
+mod play_pack;
 #[cfg(any(target_arch = "wasm32", test))]
 mod pointer_stream;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -506,9 +512,12 @@ mod web {
         app: SolveApp,
         launch: crate::Launch,
         linked: crate::linked::Download,
+        /// Samples served beside the page (`samples.json`).
+        hosted: crate::hosted_samples::Hosted,
         full_url: Option<String>,
         api: Api,
         form_check_worker: Rc<crate::form_check_worker::FormCheckWorker>,
+        collider_worker: Rc<crate::form_check_worker::FormCheckWorker>,
         files: Rc<Files>,
         /// When the last autosave attempt was made (seconds).
         autosaved_at: f64,
@@ -1537,8 +1546,11 @@ mod web {
             self.load_other_tabs_prefs();
             self.tick_font(ctx);
             self.fetch_drawing_fonts(ctx);
+            crate::play_pack::browser::warm();
+            crate::play_pack::browser::sync(&mut self.app.session);
             self.app.logic(ctx);
             self.form_check_worker.poll(ctx);
+            self.collider_worker.poll(ctx);
             self.api.poll();
             self.space_mouse.logic(&mut self.app, ctx);
             self.files_tick(ctx);
@@ -1572,6 +1584,10 @@ mod web {
             self.app.raw_input_hook_with_input(ctx, raw, input);
         }
         fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+            self.hosted.tick(&mut self.app, ui.ctx());
+            if let Some(link) = solidcraft_ui_egui::home::take_hosted_open(&mut self.app) {
+                self.linked = crate::linked::Download::start(Some(&link), ui.ctx());
+            }
             self.linked.tick(&mut self.app, ui.ctx());
             self.restored();
             UNSAVED.with(|u| u.set(self.asks_before_unload()));
@@ -1780,6 +1796,8 @@ mod web {
                         solidcraft_ui_egui::gpu::install_cpu_picture_renderer();
                         let (sender, receiver) = std::sync::mpsc::channel();
                         let form_check_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
+                        let collider_worker = Rc::new(crate::form_check_worker::FormCheckWorker::default());
+                        collider_worker.colliders(&cc.egui_ctx, launch.persists());
                         let mut app = SolveApp::new(Session::default(), services)
                             .with_control(receiver)
                             .with_browser_form_check(form_check_worker.clone());
@@ -1839,9 +1857,11 @@ mod web {
                             app,
                             launch,
                             linked,
+                            hosted: crate::hosted_samples::Hosted::start(&cc.egui_ctx),
                             full_url,
                             api,
                             form_check_worker,
+                            collider_worker,
                             files,
                             autosaved_at: f64::NEG_INFINITY,
                             autosaved: None,

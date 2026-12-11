@@ -781,8 +781,8 @@ mod tests {
         let size = [800.0, 600.0];
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let motions = MotionTable::new(&device);
-        gpu.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None);
-        cpu.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None);
+        gpu.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None, None);
+        cpu.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None, None);
         queue.submit([encoder.finish()]);
         assert!(cpu.gpu_cull.is_none());
         let levels_drawn = drawn_as_on_the_cpu(&gpu, &cpu, &device, &queue);
@@ -804,7 +804,7 @@ mod tests {
         for b in [&mut gpu, &mut cpu] {
             b.instance_rows = rows.clone();
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            b.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, Some("Hovered"));
+            b.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None, Some("Hovered"));
             queue.submit([encoder.finish()]);
         }
         // Placement `row` of the first part is in palette entry `row` (see `scene`).
@@ -824,7 +824,7 @@ mod tests {
         assert!(cpu_flagged(&gpu).is_empty(), "the GPU's flag is in its output only");
         for b in [&mut gpu, &mut cpu] {
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            b.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None);
+            b.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None, None);
             queue.submit([encoder.finish()]);
         }
         assert!(flagged(&gpu).is_empty() && cpu_flagged(&cpu).is_empty(), "no flag once nothing is hovered");
@@ -834,9 +834,9 @@ mod tests {
         let mut moving = MotionTable::new(&device);
         moving.set(&queue, &Motions::new([(1, shift)]));
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        gpu.cull(&device, &queue, &mut encoder, &vp, size, &moving, crate::view::EDGE_PX, None, None);
+        gpu.cull(&device, &queue, &mut encoder, &vp, size, &moving, crate::view::EDGE_PX, None, None, None);
         assert!(gpu.gpu_cull.is_some(), "a frame with motions is culled on the GPU");
-        gpu.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None);
+        gpu.cull(&device, &queue, &mut encoder, &vp, size, &motions, crate::view::EDGE_PX, None, None, None);
         assert!(gpu.gpu_cull.is_some(), "and so is the next frame without motions");
         queue.submit([encoder.finish()]);
     }
@@ -912,7 +912,7 @@ mod tests {
     ) -> (u32, Vec<u8>) {
         use super::super::INSTANCE_SIZE;
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        batches.cull(device, queue, &mut encoder, vp, size, &super::super::MotionTable::new(device), crate::view::EDGE_PX, hidden, None);
+        batches.cull(device, queue, &mut encoder, vp, size, &super::super::MotionTable::new(device), crate::view::EDGE_PX, None, hidden, None);
         queue.submit([encoder.finish()]);
         let Some(g) = batches.gpu_cull.as_ref() else { panic!("the GPU culls the scene") };
         let out = batches.indirect.as_ref().and_then(|i| i.instances()).expect("placements");
@@ -1285,8 +1285,8 @@ fn fs() -> @builtin(frag_depth) f32 {
         let rounds = [(&moving, true, crate::view::EDGE_PX), (&still, false, crate::view::EDGE_PX), (&moving, true, crate::view::EDGE_PX_MOVING)];
         for (table, moved, edge_px) in rounds {
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            gpu.cull(&device, &queue, &mut encoder, &vp, size, table, edge_px, None, None);
-            cpu.cull(&device, &queue, &mut encoder, &vp, size, table, edge_px, None, None);
+            gpu.cull(&device, &queue, &mut encoder, &vp, size, table, edge_px, None, None, None);
+            cpu.cull(&device, &queue, &mut encoder, &vp, size, table, edge_px, None, None, None);
             queue.submit([encoder.finish()]);
             assert!(cpu.gpu_cull.is_none());
             let levels_drawn = drawn_as_on_the_cpu(&gpu, &cpu, &device, &queue);
@@ -1362,7 +1362,7 @@ fn fs() -> @builtin(frag_depth) f32 {
         moving.set(&queue, &Motions::new([(1, [[1.0, 0.0, 0.0, 5.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]])]));
         let cull = |b: &mut Batches| {
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            b.cull(&device, &queue, &mut encoder, &vp, [800.0, 600.0], &moving, crate::view::EDGE_PX, None, None);
+            b.cull(&device, &queue, &mut encoder, &vp, [800.0, 600.0], &moving, crate::view::EDGE_PX, None, None, None);
             queue.submit([encoder.finish()]);
         };
         cull(&mut cpu);

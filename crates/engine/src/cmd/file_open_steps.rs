@@ -52,7 +52,16 @@ pub struct OpenSteps {
     kept_stale: bool,
 }
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {static OPENING_PLAY_DATA:std::cell::RefCell<Option<solidcraft_doc::blob::Blob>>=const {std::cell::RefCell::new(None)};}
+
 impl OpenSteps {
+    /// Cached physics geometry can be restored in short slices while the design evaluates.
+    #[cfg(target_arch = "wasm32")]
+    pub fn take_opening_play_data() -> Option<solidcraft_doc::blob::Blob> {
+        OPENING_PLAY_DATA.with_borrow_mut(Option::take)
+    }
+
     /// Read the design file `doc.open` would open with parameters `p`, without evaluating it.
     /// `None` when `p` names a file `doc.open` reads in another way (a CAD, mesh or drawing file,
     /// or a point cloud), or asks for something only those take: run `doc.open` for it.
@@ -113,6 +122,8 @@ impl OpenSteps {
         solidcraft_io::vfs::install_checks();
         let visibility = std::mem::take(&mut doc.visibility);
         let doc = Arc::new(doc);
+        #[cfg(target_arch = "wasm32")]
+        OPENING_PLAY_DATA.with_borrow_mut(|slot| *slot = doc.play_preparation.clone());
         let marker = doc.marker;
         let stop = marker.unwrap_or(usize::MAX).min(doc.features.len());
         // A model saved under another check mode holds that mode's results: evaluated again.

@@ -6823,6 +6823,16 @@ pub struct Document {
     /// copies the design does not copy a plugin's large files.
     #[serde(default, skip_serializing, deserialize_with = "crate::plugin_data::deserialize")]
     pub plugin_data: std::collections::BTreeMap<String, crate::blob::Blob>,
+    /// Disposable collision geometry and mass properties in the binary design container.
+    /// Plain JSON and design signatures only describe the authoritative design.
+    #[serde(skip)]
+    pub play_preparation: Option<crate::blob::Blob>,
+    /// Derived whole-assembly measurements for Play, indexed by evaluated geometry.
+    #[serde(skip)]
+    pub play_mass_table: crate::blob::DerivedBlob,
+    /// Validated initial physics world recipe for this evaluated design.
+    #[serde(skip)]
+    pub play_world: crate::blob::DerivedBlob,
     /// Review markup pictures, by entry name (`<guid>.png` or `.jpg`), as bytes
     /// ([`crate::markup_image`]). A container keeps each under `markups/`, as a canvas keeps its
     /// image; a plain JSON design can't hold them ([`Document::binary_data`]). Shared, so an edit
@@ -7217,6 +7227,9 @@ impl Document {
             visibility: Visibility::default(),
             drawings: Vec::new(),
             plugin_data: Default::default(),
+            play_preparation: None,
+            play_mass_table: Default::default(),
+            play_world: Default::default(),
             markup_images: Default::default(),
         }
     }
@@ -7787,17 +7800,7 @@ impl Document {
     /// placement, each time searching the features.
     pub fn model_body_components(&self, state: &crate::ModelState) -> Vec<u64> {
         let features: std::collections::HashMap<u64, u64> = self.features.iter().rev().map(|f| (f.id, f.component)).collect();
-        state
-            .bodies
-            .iter()
-            .map(|b| {
-                if b.transferred || b.source_name.is_some() {
-                    b.component
-                } else {
-                    self.body_components.get(&b.name).copied().unwrap_or_else(|| features.get(&b.feature).copied().unwrap_or(0))
-                }
-            })
-            .collect()
+        state.bodies.iter().map(|body| self.model_body_component_with(body, |id| features.get(&id).copied())).collect()
     }
 
     /// The components that own a body in `state` ([`Document::model_body_component`] of each),

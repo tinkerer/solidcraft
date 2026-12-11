@@ -8,7 +8,7 @@
 //! in mN·mm), the bolt split in whatever its numbers are in.
 
 use crate::Vec3;
-use solidcraft_geom::prelude::*;
+use solidcraft_math::prelude::*;
 
 use crate::math::Mat3;
 

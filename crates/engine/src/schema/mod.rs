@@ -153,6 +153,7 @@ pub mod parameter_sweep;
 pub mod parameters;
 pub mod parts;
 pub mod plastic;
+pub mod play;
 pub mod plugin;
 pub mod plugin_storage;
 pub mod point_cloud;

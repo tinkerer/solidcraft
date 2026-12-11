@@ -534,12 +534,17 @@ fn model_zoom_anchor(app: &mut SolveApp, rect: Rect, point: Option<Pos2>, surfac
 fn zoom_point(app: &mut SolveApp, rect: Rect, point: Option<Pos2>, surface: bool) -> Option<Vec3> {
     point.map(|p| {
         let proj = projection(app, rect);
-        // Toward the model's surface under the cursor, else the target's depth.
-        if surface && let Some(q) = pick_cached(app, &proj, p).iter().find_map(|h| if let Hit::Face { point, .. } = h { Some(*point) } else { None })
-        {
-            return q;
-        }
         let (o, d) = proj.ray(p);
+        if surface {
+            let hit = if app.session.play_view().game {
+                app.session.play_hit(o, d).map(|(_, at)| at)
+            } else {
+                pick_cached(app, &proj, p).iter().find_map(|h| if let Hit::Face { point, .. } = h { Some(*point) } else { None })
+            };
+            if let Some(at) = hit {
+                return at;
+            }
+        }
         let n = app.cam.back();
         let den = d.dot(n);
         // The point on the cursor's ray at the target's depth, never behind the eye or far off: a ray
@@ -1238,8 +1243,19 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
 
     // A left press with the preset's keys (Alias: Shift+Alt) navigates until the button is let
     // go (kept through the release frame, so the end of the drag doesn't select either).
-    if primary_pressed && inside && !zoom_drag && !app.viewport.form_shift_press {
+    if primary_pressed
+        && inside
+        && !zoom_drag
+        && !app.viewport.form_shift_press
+        && !(app.session.play_view().game && !middle && !mods.ctrl && !mods.command && !mods.alt)
+    {
         let empty_space = |app: &SolveApp| {
+            if app.session.play_view().game {
+                return hover.is_some_and(|p| {
+                    let (eye, dir) = projection(app, rect).ray(p);
+                    app.session.play_hit(eye, dir).is_none()
+                });
+            }
             if hover.is_some_and(|p| crate::forms_prototype::owns_pointer(app, &projection(app, rect), p)) {
                 return false;
             }
@@ -1404,7 +1420,13 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
         Some(b) if dragging && app.viewport.axis_drag.is_none() => {
             let previous = app.viewport.button_nav.filter(|held| held.button == b);
             let kept = previous.filter(|held| held.focused && app.preferences.nav_drag_keeps_mode);
-            let mode = kept.map_or_else(|| crate::prefs::nav_mode(app, b, mods), |held| held.mode);
+            let mode = if app.session.play_view().game && b == crate::prefs::NavButton::Right {
+                Some(NavMode::Orbit)
+            } else if app.session.play_view().game && b == crate::prefs::NavButton::Middle {
+                Some(NavMode::Pan)
+            } else {
+                kept.map_or_else(|| crate::prefs::nav_mode(app, b, mods), |held| held.mode)
+            };
             // Only a drag that began unfocused re-resolves its mode; a focused drag (with the
             // preference off too) keeps its orbit state exactly as before.
             if previous.is_some_and(|held| !held.focused && held.mode != mode) {
@@ -2247,7 +2269,7 @@ fn remember_selection_pivot(app: &mut SolveApp) {
 /// selection while Keep the orbit center is on. None when the option is off, nothing is selected
 /// (and nothing is kept), or the selection has no place in the view (a parameter, a hidden body).
 pub(crate) fn selection_pivot(app: &SolveApp) -> Option<Vec3> {
-    if !app.preferences.orbit_around_selection {
+    if app.session.play_view().game || !app.preferences.orbit_around_selection {
         return None;
     }
     if app.session.selection.is_empty() { kept_selection_pivot(app) } else { live_selection_pivot(app) }
@@ -2259,6 +2281,9 @@ pub(crate) fn selection_pivot(app: &SolveApp) -> Option<Vec3> {
 /// function for the drag orbit and continuous orbit (which starts at the middle of the view), so both turn about
 /// the same point.
 fn orbit_pivot(app: &SolveApp, rect: Rect, kept: KeptPivot, at: Pos2) -> (Option<Vec3>, KeptPivot) {
+    if app.session.play_view().game {
+        return (Some(app.cam.target), (Some(app.cam.target), None));
+    }
     // A CATIA middle click chose the point to turn about (#14589).
     if let Some(p) = centred_pivot(app) {
         return (Some(p), (Some(p), None));

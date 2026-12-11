@@ -238,6 +238,16 @@ Paths must start with one `/`; protocol-relative paths (`//`), backslashes, cont
 characters, and decoded `..` segments are refused. Redirects must end at HTTPS or
 the page's own origin. Embed mode and **Open in SolidCraft** preserve the path.
 
+A self-hosted copy can add its own designs to the Start page's Samples: put a
+`samples.json` next to the app's page listing them, each with a `name`, an
+optional `about` line, the design's link in `open` (as `?open=` takes it) and an
+optional `picture` (a PNG link). They follow the built-in samples, at most 24,
+and open as `?open=` would. Without the file nothing changes.
+
+```json
+[{"name": "Loader", "about": "A tracked loader to play", "open": "/models/loader.sc", "picture": "/models/loader.png"}]
+```
+
 Add `embed` to show the viewport, timeline, browser tree, and joint controls without
 the ribbon, file menus, or start page:
 

@@ -120,6 +120,8 @@ pub struct Material {
     pub roughness: f32,
     pub ior: f32,
     pub pbr: bool,
+    /// Two planar UV equations in the rest scene and the packed tile index in the palette.
+    pub surface: Option<SurfaceTile>,
     /// Lit on both sides: where the eye sees the face's back, it is lit as its front (an open
     /// sheet's back would otherwise be black). Off for solids, which never show their back.
     pub two_sided: bool,
@@ -127,6 +129,13 @@ pub struct Material {
     /// direction, in the scene's frame. Brushed metal's grooves run around it (rings on a round
     /// face, circles on a flat face across it). `None`: the shader picks a world axis.
     pub turn: Option<[[f32; 3]; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceTile {
+    pub code: u32,
+    pub origin: [f32; 3],
+    pub axes: [[f32; 3]; 2],
 }
 
 /// Texel rows a palette row of materials takes in the material texture ([`Material::texels`]).
@@ -143,6 +152,7 @@ impl Material {
             ior: s.dielectric_ior() as f32,
             pbr: true,
             two_sided: false,
+            surface: None,
             turn: None,
         }
     }
@@ -151,11 +161,15 @@ impl Material {
     /// axis's point (w 1 when there is one) and direction.
     fn texels(&self) -> [[f32; 4]; MATERIAL_TEXEL_ROWS as usize] {
         let [at, along] = self.turn.unwrap_or_default();
+        let coords = self.surface.map_or(self.base, |s| s.origin);
+        let axes = self.surface.map_or([[at[0], at[1], at[2], f32::from(self.turn.is_some())], [along[0], along[1], along[2], 0.0]], |s| {
+            s.axes.map(|[x, y, z]| [x, y, z, 0.0])
+        });
         [
-            [self.base[0], self.base[1], self.base[2], if self.pbr { 1.0 } else { 0.0 }],
+            [coords[0], coords[1], coords[2], self.surface.map_or(f32::from(self.pbr), |s| -(s.code as f32))],
             [self.metallic, self.roughness, self.ior, if self.two_sided { 1.0 } else { 0.0 }],
-            [at[0], at[1], at[2], if self.turn.is_some() { 1.0 } else { 0.0 }],
-            [along[0], along[1], along[2], 0.0],
+            axes[0],
+            axes[1],
         ]
     }
 }
@@ -1721,6 +1735,8 @@ pub struct Frame {
     /// How far (pixels) an instanced part's edges may stray where drawn: [`EDGE_PX`] for a still
     /// picture, [`EDGE_PX_MOVING`] while the view moves.
     pub edge_px: f32,
+    /// Screen-space triangle error in Game View; CAD uses LOD_PX.
+    pub game_lod_px: Option<f32>,
     /// The view is moving: the GPU cull leaves out the placements the last frame's depth hides
     /// ([`hiz`]). A part that comes into view may be missing for a frame; a still view (false)
     /// draws every placement in view.
@@ -2026,6 +2042,23 @@ impl<'a> PlacedBox<'a> {
         !out.iter().any(|o| *o)
     }
 
+    fn subpixel(&self, size: [f32; 2]) -> bool {
+        let Some(corners) = self.corners.as_ref() else { return false };
+        let mut lo = [f32::INFINITY; 2];
+        let mut hi = [f32::NEG_INFINITY; 2];
+        for p in corners {
+            if !p.iter().all(|v| v.is_finite()) || p[3] <= 1e-6 || p[2] < 0.0 {
+                return false;
+            }
+            for axis in 0..2 {
+                let x = p[axis] / p[3] * size[axis] * 0.5;
+                lo[axis] = lo[axis].min(x);
+                hi[axis] = hi[axis].max(x);
+            }
+        }
+        (0..2).all(|i| hi[i] - lo[i] < 1.0)
+    }
+
     /// Pixels a millimetre along each axis of the box covers where it is nearest the eye, in a
     /// view of `size` pixels (see [`placement_scale`]); `None` when it is drawn in full.
     pub(crate) fn axes(&self, size: [f32; 2]) -> Option<[[f32; 2]; 3]> {
@@ -2208,10 +2241,54 @@ enum ClassGpu {
     Unindexed(Batch),
 }
 
+/// A leaf of the display-only spatial partition. Members share a motion transform.
+#[derive(Clone)]
+struct SpatialCell {
+    bounds: [[f32; 3]; 2],
+    motion: u32,
+    members: Vec<usize>,
+}
+
+fn spatial_cells(bodies: &[BodySpan]) -> Vec<SpatialCell> {
+    let mut groups = std::collections::BTreeMap::<u32, Vec<usize>>::new();
+    for (i, body) in bodies.iter().enumerate() {
+        groups.entry(body.motion).or_default().push(i);
+    }
+    let mut cells = Vec::new();
+    for (motion, members) in groups {
+        let mut pending = vec![members];
+        while let Some(mut members) = pending.pop() {
+            let mut bounds = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];
+            for b in members.iter().filter_map(|&i| bodies.get(i)) {
+                let [lower, upper] = &mut bounds;
+                for (edge, value) in lower.iter_mut().zip(b.bounds[0]) {
+                    *edge = edge.min(value);
+                }
+                for (edge, value) in upper.iter_mut().zip(b.bounds[1]) {
+                    *edge = edge.max(value);
+                }
+            }
+            if members.len() <= 16 {
+                cells.push(SpatialCell { bounds, motion, members });
+            } else {
+                let extent = |i: usize| bounds[1][i] - bounds[0][i];
+                let axis = (0..3).max_by(|&a, &b| extent(a).total_cmp(&extent(b))).unwrap_or(0);
+                let center = |i: usize| bodies.get(i).map_or(0.0, |b| b.bounds[0][axis] + b.bounds[1][axis]);
+                let mid = members.len() / 2;
+                members.select_nth_unstable_by(mid, |a, b| center(*a).total_cmp(&center(*b)));
+                pending.push(members.split_off(mid));
+                pending.push(members);
+            }
+        }
+    }
+    cells
+}
+
 /// A scene block on the GPU, with the bytes it was uploaded from. Each artifact is kept while
 /// its `Arc` comes back, so an opacity class change uploads nothing for a class drawn by runs.
 #[derive(Clone)]
 struct BlockGpu {
+    cells: std::sync::OnceLock<Vec<SpatialCell>>,
     bytes: Arc<BlockBytes>,
     vertices: Option<wgpu::Buffer>,
     opaque: Option<ClassGpu>,
@@ -2299,7 +2376,7 @@ impl BlockGpu {
         };
         let lines = keep(old.as_ref(), |b| &b.lines, |b| b.lines.as_ref()).or_else(|| fresh(&bytes.lines, "sc_block_lines"));
         let hidden = keep(old.as_ref(), |b| &b.hidden, |b| b.hidden.as_ref()).or_else(|| fresh(&bytes.hidden, "sc_block_hidden"));
-        BlockGpu { bytes, vertices, opaque, closed, glass, faded, pbr, lines, hidden, culled: None }
+        BlockGpu { cells: Default::default(), bytes, vertices, opaque, closed, glass, faded, pbr, lines, hidden, culled: None }
     }
 
     fn class(&self, class: TriClass) -> Option<&ClassGpu> {
@@ -2323,6 +2400,10 @@ impl BlockGpu {
     }
 
     fn draw_runs(&self, pass: &mut wgpu::RenderPass<'_>, runs: Option<&ClassGpu>, culled: Option<&Vec<std::ops::Range<u32>>>, tally: &Tally) {
+        // Even an indexed or split buffer needs no draw when its entire class was culled.
+        if culled.is_some_and(Vec::is_empty) {
+            return;
+        }
         match runs {
             Some(ClassGpu::Runs(runs)) => {
                 let Some(vertices) = &self.vertices else { return };
@@ -2653,7 +2734,7 @@ struct Batches {
     glass_cpu: Vec<u8>,
     glass_sorted_for: Option<[f32; 3]>,
     /// The view the blocks' bodies were last culled for ([`Batches::cull`]).
-    blocks_culled_for: Option<([[f32; 4]; 4], u64)>,
+    blocks_culled_for: Option<([[f32; 4]; 4], u64, Option<[f32; 2]>)>,
     lines: Option<Batch>,
     hidden: Option<Batch>,
     overlays: Option<Batch>,
@@ -3119,16 +3200,34 @@ impl Batches {
     /// Leave the blocks' bodies that are out of the view `vp` out of their draws: each class's
     /// runs without those bodies' vertices. Worked out again only when the view changes; a block
     /// with every body in view draws its runs as they are.
-    fn cull_blocks(&mut self, vp: &[[f32; 4]; 4], motions: &Motions) {
-        let culled_for = (*vp, motions.key());
+    fn cull_blocks(&mut self, vp: &[[f32; 4]; 4], motions: &Motions, game_size: Option<[f32; 2]>) {
+        let culled_for = (*vp, motions.key(), game_size);
         if self.blocks_culled_for == Some(culled_for) {
             return;
         }
         self.blocks_culled_for = Some(culled_for);
         for block in self.blocks.values_mut() {
             // Each body where its motion draws it.
-            let hidden: Vec<std::ops::Range<u32>> =
-                block.bytes.bodies.iter().filter(|b| !placed_box_in_view(&motions.of(b.motion), &b.bounds, vp)).map(|b| b.vertices.clone()).collect();
+            let hidden = if let Some(size) = game_size {
+                let cells = block.cells.get_or_init(|| spatial_cells(&block.bytes.bodies));
+                let mut hidden = Vec::new();
+                for cell in cells {
+                    let rows = motions.of(cell.motion);
+                    let bounds = PlacedBox::new(rows, &cell.bounds, vp);
+                    let skip = !bounds.in_view() || bounds.subpixel(size);
+                    for &index in &cell.members {
+                        if let Some(body) = block.bytes.bodies.get(index)
+                            && (skip || !placed_box_in_view(&rows, &body.bounds, vp))
+                        {
+                            hidden.push(body.vertices.clone());
+                        }
+                    }
+                }
+                hidden.sort_unstable_by_key(|r| r.start);
+                hidden
+            } else {
+                block.bytes.bodies.iter().filter(|b| !placed_box_in_view(&motions.of(b.motion), &b.bounds, vp)).map(|b| b.vertices.clone()).collect()
+            };
             block.culled = (!hidden.is_empty()).then(|| {
                 [TriClass::Opaque, TriClass::Glass, TriClass::Faded, TriClass::Pbr].map(|class| runs_without(block.bytes.runs(class), &hidden))
             });
@@ -3156,6 +3255,7 @@ impl Batches {
         size: [f32; 2],
         table: &MotionTable,
         edge_px: f32,
+        game_lod_px: Option<f32>,
         hidden: Option<(&hiz::Hiz, bool)>,
         hover: Option<&str>,
     ) {
@@ -3167,7 +3267,10 @@ impl Batches {
         if let Some((d, row)) = flagged {
             set_hover_flag(&mut self.instanced, d, row, false);
         }
-        self.cull_blocks(vp, motions);
+        // LOD uses the same projected-error calculation in WebGL and on a compute-capable GPU.
+        // Scaling its pixel metric leaves the actual render target and projection intact.
+        let size = game_lod_px.map_or(size, |px| size.map(|s| s * LOD_PX / px.clamp(LOD_PX, 8.0)));
+        self.cull_blocks(vp, motions, game_lod_px.map(|_| size));
         if std::mem::take(&mut self.gpu_cull_stale) {
             self.gpu_cull = None;
             if self.cull_kernel.is_none() && !self.cull_kernel_failed && !self.instanced.is_empty() {
@@ -4114,7 +4217,7 @@ impl Renderer {
                 // The palette: a texture (not a storage buffer), so WebGL2 can draw it.
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: wgpu::ShaderStages::VERTEX,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Uint,
                         view_dimension: wgpu::TextureViewDimension::D2,
@@ -5316,6 +5419,7 @@ pub fn frame_key(cb: &Frame) -> u64 {
     if let Some(ground) = &cb.ground {
         format!("{ground:?}").hash(&mut h);
     }
+    cb.game_lod_px.map(f32::to_bits).hash(&mut h);
     cb.edge_px.to_bits().hash(&mut h);
     cb.occlusion.hash(&mut h);
     // A drag's layer: the scene it holds and where it is drawn.
@@ -5591,7 +5695,18 @@ impl Renderer {
             .as_ref()
             .filter(|h| cb.occlusion && own.is_some() && h.vp.is_some() && h.built_in == res.frames && res.hiz_slot == res.pic_slot)
             .map(|h| (h, reversed));
-        res.pic.model.cull(device, queue, encoder, &cb.view_proj, cb.size_px, &res.motions, cb.edge_px, hidden, cb.hover_body.as_deref());
+        res.pic.model.cull(
+            device,
+            queue,
+            encoder,
+            &cb.view_proj,
+            cb.size_px,
+            &res.motions,
+            cb.edge_px,
+            cb.game_lod_px,
+            hidden,
+            cb.hover_body.as_deref(),
+        );
         // The frame's own ground (under bodies drawn moved) before the model scene's.
         let ground = cb.ground.or(res.pic.model.ground_input);
         let ground_visible = ground.is_some_and(|ground| ground.visible_from(cb.back));
@@ -5827,6 +5942,8 @@ impl Renderer {
         };
         let (m, sk, h, pv) = if cb.product {
             (&res.product, &res.empty, &res.pic.highlight, &res.empty)
+        } else if cb.game_lod_px.is_some() {
+            (&res.pic.model, &res.empty, &res.empty, &res.empty)
         } else if cb.pv_hide {
             (&res.pic.model, &res.pic.sketch, &res.pic.highlight, &res.empty)
         } else {
@@ -6075,61 +6192,64 @@ impl Renderer {
         // body is.
         tris(pass, &res.tri_hl_hover_built, &h.hover_faces);
         tinted_instanced(pass, &res.tri_hl_hover_instanced, &res.tri_hl_hover_instanced_flat, &h.hover_face_instanced);
-        // Hidden edges before the visible ones, so a visible edge is drawn over them. An edge
-        // within a pixel of a nearer face's outline (a face seen edge on beside it) is hidden
-        // under part of its own width; drawn after, its light hidden copy covered the visible
-        // edge beside it there with a light line.
-        pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
-        lines(pass, &res.line_hidden, &m.hidden);
-        in_moving(pass, &|pass, mv| lines(pass, &res.line_hidden, &mv.hidden));
-        // Instanced bodies' hidden edges, from their parts' shared edges.
-        let instanced_edges = |pass: &mut wgpu::RenderPass<'static>, b: &Batches, hidden: bool| {
-            if let (Some(e), Some(p)) = (&b.edges, &res.edge_pipes)
-                && (!hidden || b.hidden_edges)
-            {
-                e.draw(pass, if hidden { &p.hidden } else { &p.visible }, tally);
+        // CAD outlines and selection ink can cost more than the shaded meshes on a large moving assembly.
+        if cb.game_lod_px.is_none() {
+            // Hidden edges before the visible ones, so a visible edge is drawn over them. An edge
+            // within a pixel of a nearer face's outline (a face seen edge on beside it) is hidden
+            // under part of its own width; drawn after, its light hidden copy covered the visible
+            // edge beside it there with a light line.
+            pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+            lines(pass, &res.line_hidden, &m.hidden);
+            in_moving(pass, &|pass, mv| lines(pass, &res.line_hidden, &mv.hidden));
+            // Instanced bodies' hidden edges, from their parts' shared edges.
+            let instanced_edges = |pass: &mut wgpu::RenderPass<'static>, b: &Batches, hidden: bool| {
+                if let (Some(e), Some(p)) = (&b.edges, &res.edge_pipes)
+                    && (!hidden || b.hidden_edges)
+                {
+                    e.draw(pass, if hidden { &p.hidden } else { &p.visible }, tally);
+                }
+            };
+            instanced_edges(pass, m, true);
+            in_moving(pass, &|pass, mv| instanced_edges(pass, mv, true));
+            pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+            lit_lines(pass, &res.line_lit_hidden, &m.blocks, &h.lit_edges, |e| e.hidden, tally);
+            if let (Some(e), Some(p)) = (&h.lit_shared_hidden, &res.edge_pipes) {
+                e.draw(pass, &p.lit_hidden, tally);
             }
-        };
-        instanced_edges(pass, m, true);
-        in_moving(pass, &|pass, mv| instanced_edges(pass, mv, true));
-        pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
-        lit_lines(pass, &res.line_lit_hidden, &m.blocks, &h.lit_edges, |e| e.hidden, tally);
-        if let (Some(e), Some(p)) = (&h.lit_shared_hidden, &res.edge_pipes) {
-            e.draw(pass, &p.lit_hidden, tally);
-        }
-        lines(pass, &res.line_hidden, &h.hidden);
-        pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
-        lines(pass, &res.line, &m.lines);
-        in_moving(pass, &|pass, mv| lines(pass, &res.line, &mv.lines));
-        pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
-        instanced_edges(pass, m, false);
-        in_moving(pass, &|pass, mv| instanced_edges(pass, mv, false));
-        pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
-        lines(pass, &res.line, &sk.lines);
-        lines(pass, &res.ink, &sk.ink);
-        pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
-        // Whole bodies' edges first, so an edge or a face's outline lit over them keeps its own.
-        lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.halo, tally);
-        lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.core, tally);
-        if let (Some(e), Some(p)) = (&h.lit_shared_edges, &res.edge_pipes) {
-            e.draw(pass, &p.lit_a, tally);
-            e.draw(pass, &p.lit_b, tally);
-        }
-        lines(pass, &res.ink, &h.ink);
-        // Blend subpixel coverage after both opaque ink batches. A closer thin stroke then
-        // shows the depth-tested color beneath it, regardless of which stroke was submitted first.
-        if let Some(ink_fractional) = &res.ink_fractional {
-            if sk.ink.is_some() {
-                pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
-                lines(pass, ink_fractional, &sk.ink);
-                pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+            lines(pass, &res.line_hidden, &h.hidden);
+            pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+            lines(pass, &res.line, &m.lines);
+            in_moving(pass, &|pass, mv| lines(pass, &res.line, &mv.lines));
+            pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
+            instanced_edges(pass, m, false);
+            in_moving(pass, &|pass, mv| instanced_edges(pass, mv, false));
+            pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
+            lines(pass, &res.line, &sk.lines);
+            lines(pass, &res.ink, &sk.ink);
+            pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+            // Whole bodies' edges first, so an edge or a face's outline lit over them keeps its own.
+            lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.halo, tally);
+            lit_lines(pass, &res.line_lit, &m.blocks, &h.lit_edges, |e| e.core, tally);
+            if let (Some(e), Some(p)) = (&h.lit_shared_edges, &res.edge_pipes) {
+                e.draw(pass, &p.lit_a, tally);
+                e.draw(pass, &p.lit_b, tally);
             }
-            lines(pass, ink_fractional, &h.ink);
+            lines(pass, &res.ink, &h.ink);
+            // Blend subpixel coverage after both opaque ink batches. A closer thin stroke then
+            // shows the depth-tested color beneath it, regardless of which stroke was submitted first.
+            if let Some(ink_fractional) = &res.ink_fractional {
+                if sk.ink.is_some() {
+                    pass.set_bind_group(0, scene_bind(sk, &res.bind), &[]);
+                    lines(pass, ink_fractional, &sk.ink);
+                    pass.set_bind_group(0, scene_bind(h, &res.bind), &[]);
+                }
+                lines(pass, ink_fractional, &h.ink);
+            }
+            lines(pass, &res.line, &h.lines);
+            lines(pass, &res.guide_line, &h.guide_lines);
+            pass.set_bind_group(0, scene_bind(pv, &res.bind), &[]);
+            lines(pass, &res.line, &pv.lines);
         }
-        lines(pass, &res.line, &h.lines);
-        lines(pass, &res.guide_line, &h.guide_lines);
-        pass.set_bind_group(0, scene_bind(pv, &res.bind), &[]);
-        lines(pass, &res.line, &pv.lines);
         pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
         if !cb.product && cb.ao_radius > 0.0 {
             tris(pass, &res.ground_ao, &m.ground_ao);
@@ -6860,8 +6980,10 @@ mod tests {
         use super::*;
         let mut palette = Palette::with_stable(vec![[10, 20, 30, 255]]);
         // The finish entry 0 already has: the face's own finish is another one.
-        let held = Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, turn: None };
-        let finish = Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, turn: None };
+        let held =
+            Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, surface: None, turn: None };
+        let finish =
+            Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, surface: None, turn: None };
         palette.set_material(PaletteIndex(0), held);
         let before = palette.materials()[0];
         assert_ne!(before, finish, "the test writes another finish");
@@ -7203,6 +7325,40 @@ mod tests {
         assert!(placed_box_in_view(&at(-0.5, -0.5, -20.0), &[[0.0, 0.0, 0.0], [1.0, 1.0, 21.0]], &persp), "from in front of the eye to behind it");
         // A box that is not finite is drawn (never culled by mistake).
         assert!(placed_box_in_view(&at(30.0, 0.0, -10.0), &[[f32::NAN; 3], [1.0; 3]], &persp));
+    }
+
+    #[test]
+    fn game_view_cells_cover_every_body_and_share_its_motion() {
+        let bodies: Vec<_> = (0..128)
+            .map(|i| super::BodySpan { vertices: i * 3..i * 3 + 3, bounds: [[i as f32, 1.0, 2.0], [i as f32 + 0.5, 2.0, 3.0]], motion: i % 2 })
+            .collect();
+        let cells = super::spatial_cells(&bodies);
+        let mut seen = Vec::new();
+        for cell in cells {
+            assert!(cell.members.len() <= 16);
+            for i in cell.members {
+                let body = &bodies[i];
+                assert_eq!(body.motion, cell.motion);
+                for axis in 0..3 {
+                    assert!(cell.bounds[0][axis] <= body.bounds[0][axis] && cell.bounds[1][axis] >= body.bounds[1][axis]);
+                }
+                seen.push(i);
+            }
+        }
+        seen.sort_unstable();
+        assert_eq!(seen, (0..bodies.len()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn game_view_culls_subpixel_cells_only_wholly_in_front_of_the_near_plane() {
+        let camera = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+        let pose = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
+        let small = [[0.0, 0.0, 0.4], [0.002, 0.002, 0.5]];
+        let cell = super::PlacedBox::new(pose, &small, &camera);
+        assert!(cell.in_view() && cell.subpixel([640.0, 480.0]));
+        assert!(!cell.subpixel([1600.0, 1200.0]));
+        let near = [[0.0, 0.0, -0.1], small[1]];
+        assert!(!super::PlacedBox::new(pose, &near, &camera).subpixel([640.0, 480.0]));
     }
 
     /// A placement's pixels per millimetre: in an orthographic view the same anywhere, along the
@@ -7683,6 +7839,7 @@ mod tests {
             eye: [0.0; 4],
             ao_radius: 0.0,
             ao_samples: crate::view::AO_SAMPLES,
+            game_lod_px: None,
             edge_px: crate::view::EDGE_PX,
             occlusion: false,
             sky: [0.0; 4],
@@ -8353,6 +8510,39 @@ mod glass_tests {
         }
     }
 
+    #[test]
+    fn game_shader_samples_the_mapped_body_in_its_rest_frame() {
+        let Ok((_, device, queue)) = crate::open_headless(crate::test_env::policy()) else { return };
+        let depth = crate::depth_format(&device, true);
+        let target = GpuTarget { format: wgpu::TextureFormat::Rgba8Unorm, depth: Some(depth), samples: 1, tess: false, oit: false, edges: false };
+        let mut renderer = Renderer::new(&device, target, None);
+        let mut palette = Palette::with_stable(vec![[160, 160, 160, 255]]);
+        for i in 0..1024 {
+            palette.own_entry(if i % 32 < 16 { [230, 20, 20, 128] } else { [20, 20, 230, 128] });
+        }
+        for _ in 0..1024 {
+            palette.own_entry([128, 128, 255, 0]);
+        }
+        palette.set_material(
+            PaletteIndex(0),
+            Material {
+                roughness: 0.6,
+                surface: Some(super::SurfaceTile { code: 17, origin: [-10.0, -10.0, 0.0], axes: [[20.0, 0.0, 0.0], [0.0, 20.0, 0.0]] }),
+                ..Material::default()
+            },
+        );
+        let mut block = BlockBuilder::default();
+        block.triangle([[-20.0, -20.0, 0.0], [20.0, -20.0, 0.0], [0.0, 20.0, 0.0]], [[0.0, 0.0, 1.0]; 3], PaletteIndex(0), TriClass::Opaque);
+        let scene = GpuScene { palette: Arc::new(palette), blocks: vec![SceneBlock { key: 1, bytes: block.freeze() }], ..GpuScene::default() };
+        let mut frame = test_frame(scene, 1.0);
+        frame.sky = [0.0, 0.0, 1.0, 10.0];
+        frame.game_lod_px = Some(2.0);
+        let image = render_frame(&mut renderer, &device, &queue, &frame, true);
+        let at = |x| (32usize * 64 + x) * 4;
+        let (a, b) = (at(20usize), at(44usize));
+        assert!(image[a] > image[a + 2] && image[b + 2] > image[b], "mapped pixels {:?} and {:?}", &image[a..a + 4], &image[b..b + 4]);
+    }
+
     /// A PBR triangle seen from its back: black with a one-sided material (no light reaches the
     /// side its normal turns from), lit as its front with a two-sided one (an open sheet's back).
     #[test]
@@ -8361,7 +8551,8 @@ mod glass_tests {
             let mut b = BlockBuilder::default();
             // In z = 0, its normal away from the eye at +Z.
             b.triangle([[-20.0, -20.0, 0.0], [20.0, -20.0, 0.0], [0.0, 20.0, 0.0]], [[0.0, 0.0, -1.0]; 3], PaletteIndex(0), TriClass::Pbr);
-            let material = Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, turn: None };
+            let material =
+                Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, surface: None, turn: None };
             GpuScene {
                 palette: Arc::new(Palette::with_stable(vec![[150, 150, 150, 255]]).with_materials(vec![material])),
                 blocks: vec![SceneBlock { key: 3, bytes: b.freeze() }],
@@ -8409,8 +8600,16 @@ mod glass_tests {
         let mut b = BlockBuilder::default();
         b.triangle([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [[0.0, 0.0, 1.0]; 3], PaletteIndex(0), TriClass::Pbr);
         let bytes = b.freeze();
-        let material =
-            |roughness: f32| Material { base: [0.5, 0.3, 0.2], metallic: 1.0, roughness, ior: 1.5, pbr: true, two_sided: false, turn: None };
+        let material = |roughness: f32| Material {
+            base: [0.5, 0.3, 0.2],
+            metallic: 1.0,
+            roughness,
+            ior: 1.5,
+            pbr: true,
+            two_sided: false,
+            surface: None,
+            turn: None,
+        };
         let scene = |m: Material| GpuScene {
             palette: Arc::new(Palette::with_stable(vec![[180, 120, 70, 255]]).with_materials(vec![m])),
             blocks: vec![SceneBlock { key: 3, bytes: bytes.clone() }],
@@ -8583,6 +8782,7 @@ mod glass_tests {
             eye: [0.0, 0.0, 100.0, 0.0],
             ao_radius: 0.0,
             ao_samples: crate::view::AO_SAMPLES,
+            game_lod_px: None,
             edge_px: crate::view::EDGE_PX,
             occlusion: false,
             sky: [0.0; 4],
@@ -8797,6 +8997,7 @@ mod glass_tests {
             eye: [0.0, 0.0, 100.0, 0.0],
             ao_radius: 0.0,
             ao_samples: crate::view::AO_SAMPLES,
+            game_lod_px: None,
             edge_px: crate::view::EDGE_PX,
             occlusion: false,
             sky: [0.0; 4],

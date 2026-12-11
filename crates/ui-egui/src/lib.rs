@@ -339,6 +339,7 @@ pub mod personal_sheet_rules;
 pub(crate) mod pick_index;
 pub(crate) mod place_gizmo;
 mod plane_resize;
+pub(crate) mod play_mode;
 mod plugin_events;
 mod plugin_images;
 pub mod plugin_install;
@@ -3239,6 +3240,12 @@ impl SolveApp {
     }
 
     fn start_with_variant_memory(&mut self, id: &str, remember_variant: bool, opener: Option<egui::Rect>, section_edit: bool) {
+        // Play from the ribbon, a key or command search is prepared a little a frame, so a large
+        // design's shapes never hold the window; `play.start` run by an agent does it in one call.
+        if id == "play.start" {
+            play_mode::begin(self);
+            return;
+        }
         // A tool can be started outside the frame's scope (a direct `start`, a shortcut in
         // `logic`): build its hint in the user's language, not the thread default.
         let _language = solidcraft_ui_text::scope(&self.preferences.language);
@@ -5627,6 +5634,9 @@ impl SolveApp {
         let _language = solidcraft_ui_text::scope(&self.preferences.language);
         panel_runtime::tick_app(self, ctx);
         // A plugin screen with the keys takes them before any shortcut sees them.
+        if fresh_input {
+            play_mode::reserve_loader_keys(self, ctx);
+        }
         plugin_screens::tick(self, ctx, fresh_input);
         if fresh_input {
             render_ui::focus_shortcut(self, ctx);
@@ -5640,7 +5650,9 @@ impl SolveApp {
         }
         frame_watch::begin(self);
         refused_part::next_frame(self, ctx);
-        gpu::tick_tessellation(self);
+        if !play_mode::is_preparing(self) {
+            gpu::tick_tessellation(self);
+        }
         file_picker::tick(self, ctx);
         forms_prototype::background_tick(self, ctx);
         dialogs_save_mesh::tick_wait(self, ctx);
@@ -5667,9 +5679,14 @@ impl SolveApp {
         if self.saving.is_some() || self.verifying.is_some() || self.edit_in_place.refreshing() || self.insert_read.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
         }
-        open_meshing::tick(self, ctx);
+        if !play_mode::is_preparing(self) {
+            open_meshing::tick(self, ctx);
+        }
         stand_up::tick(self, ctx);
-        open_meshing::refresh(self, ctx.input(|i| i.time));
+        play_mode::tick(self, ctx, fresh_input);
+        if !play_mode::is_preparing(self) {
+            open_meshing::refresh(self, ctx.input(|i| i.time));
+        }
         // Routing survives a layout re-pass, but never the next input frame. The legacy
         // policy retains its original per-pass cancellation flag behavior.
         if fresh_input {
@@ -6162,6 +6179,11 @@ impl SolveApp {
         self.poll_deferred(ui.ctx());
         self.poll_delete_check(ui.ctx());
         timeline::tick_playback(self, ui.ctx());
+        if self.session.play_view().game && !self.home.open {
+            self.shell.ribbon_overlay = None;
+            view_windows::show_clean(self, ui);
+            return;
+        }
         if !self.home.open && view_windows::is_clean(self) {
             view_windows::show_clean(self, ui);
             if matches!(self.dialog.as_ref().map(|dialog| &dialog.kind), Some(dialogs::Kind::InsertDesign(_))) {
@@ -6324,6 +6346,10 @@ impl SolveApp {
     }
 
     fn show_workspace(&mut self, ui: &mut egui::Ui) {
+        if self.session.play_view().game {
+            viewport::show(self, ui);
+            return;
+        }
         if view_tiles::shown(self) && (self.preferences.workspace_follows_view || !drawing_workspace::active(self)) {
             view_tiles::show(self, ui);
         } else if self.docs.views.active().kind == solidcraft_views::ViewKind::Sheet && !dialogs_sheet::flat_active(self) {
