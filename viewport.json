@@ -1,0 +1,86 @@
+{
+  "browser": "Chromium WebGL2 with SwiftShader",
+  "model": "tracked-loader",
+  "design_joints": 198,
+  "measure": "Median WebGL submissions across active redraws (>5,000 triangles), including editor UI. Presets include tessellation changes.",
+  "measurements": [
+    {
+      "quality": "normal",
+      "view": "machine",
+      "camera_distance_mm": 26000,
+      "target": [
+        0,
+        0,
+        2200
+      ],
+      "frames": 9,
+      "draw_calls": 611,
+      "triangles": 1726557
+    },
+    {
+      "quality": "normal",
+      "view": "overview",
+      "camera_distance_mm": 1021903.7598355924,
+      "target": [
+        -133846.33988852025,
+        -96131.28874682654,
+        -6507.355008306309
+      ],
+      "frames": 10,
+      "draw_calls": 523.0,
+      "triangles": 4764343.0
+    },
+    {
+      "quality": "normal",
+      "view": "distant",
+      "camera_distance_mm": 4087615.0393423694,
+      "target": [
+        -133846.33988852025,
+        -96131.28874682654,
+        -6507.355008306309
+      ],
+      "frames": 9,
+      "draw_calls": 495,
+      "triangles": 4751569
+    },
+    {
+      "quality": "coarse",
+      "view": "machine",
+      "camera_distance_mm": 26000,
+      "target": [
+        0,
+        0,
+        2200
+      ],
+      "frames": 9,
+      "draw_calls": 619,
+      "triangles": 1045475
+    },
+    {
+      "quality": "coarse",
+      "view": "overview",
+      "camera_distance_mm": 1021903.7598355924,
+      "target": [
+        -133846.33988852025,
+        -96131.28874682654,
+        -6507.355008306309
+      ],
+      "frames": 9,
+      "draw_calls": 599,
+      "triangles": 2406365
+    },
+    {
+      "quality": "coarse",
+      "view": "distant",
+      "camera_distance_mm": 4087615.0393423694,
+      "target": [
+        -133846.33988852025,
+        -96131.28874682654,
+        -6507.355008306309
+      ],
+      "frames": 9,
+      "draw_calls": 512,
+      "triangles": 1960613
+    }
+  ]
+}
