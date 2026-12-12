@@ -1808,7 +1808,9 @@ fn step_staged(running: &mut Running) {
         let world = crate::open_meshing::session_world(session);
         while staged.warmed < world.bodies.len() && in_budget() {
             if let Some(body) = world.bodies.get(staged.warmed) {
-                staged.triangles += body.mesh().triangles.len();
+                // A rigid placement has the same triangle count as its source. Warm the
+                // mesh the renderer shares without allocating transformed vertices per copy.
+                staged.triangles = staged.triangles.saturating_add(body.mesh_in_place().0.triangle_count());
             }
             staged.warmed += 1;
         }
