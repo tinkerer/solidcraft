@@ -8,6 +8,7 @@ const LABEL_DESCRIPTION = 'Someone is working on this';
 const CLAIM_HOURS = 72;
 const PR_IDLE_DAYS = 14;
 const HOUR = 3600 * 1000;
+const BOT = 'github-actions[bot]';
 
 function parseCommand(body) {
   const text = String(body || '').trimStart();
@@ -79,14 +80,34 @@ function getTimeline(github, context, number) {
   });
 }
 
-// Open pull requests that mention the issue, from the timeline's cross-references.
-function linkedPulls(timeline) {
+// Cross-references discover candidates, not claims: even a comment or a "Not in this PR"
+// mention creates one. Count only open PRs in this repo whose title/body actually claim the
+// issue, using the same rule as handlePull. Timeline order is not PR-number order.
+function linkedPulls(timeline, context, number) {
+  const repo = `${context.repo.owner}/${context.repo.repo}`.toLowerCase();
   const seen = new Map();
   for (const ev of timeline) {
     const src = ev.event === 'cross-referenced' && ev.source && ev.source.issue;
-    if (src && src.pull_request && src.state === 'open') seen.set(src.number, src);
+    if (src && src.pull_request && src.state === 'open' &&
+        src.repository?.full_name?.toLowerCase() === repo &&
+        referencedIssues(src.title, src.body, context.repo).includes(number)) {
+      seen.set(src.number, src);
+    }
   }
-  return [...seen.values()];
+  return [...seen.values()].sort((a, b) => a.number - b.number);
+}
+
+// Who the bot's latest "Claimed by @user" reply names, unless the label came off after it.
+// GitHub doesn't assign people who aren't collaborators, so for them this reply is the only record.
+function recordedClaimant(timeline) {
+  let who = null;
+  for (const ev of timeline) {
+    if (ev.event === 'unlabeled' && ev.label && ev.label.name === LABEL) who = null;
+    const mine = ev.event === 'commented' && ev.user && ev.user.login === BOT;
+    const m = mine && /^Claimed by @([A-Za-z0-9-]+)/.exec(ev.body || '');
+    if (m) who = m[1];
+  }
+  return who;
 }
 
 async function lastPush(github, context, pr) {
@@ -102,7 +123,7 @@ async function lastPush(github, context, pr) {
 async function claimStatus(github, context, issue, now) {
   const timeline = await getTimeline(github, context, issue.number);
   const since = await labeledAt(github, context, issue, timeline);
-  const pulls = linkedPulls(timeline);
+  const pulls = linkedPulls(timeline, context, issue.number);
   if (pulls.length === 0) {
     const expires = since + CLAIM_HOURS * HOUR;
     return { pulls, since, expires, release: now >= expires, reason: 'no PR' };
@@ -175,6 +196,12 @@ async function claim(github, context, now) {
       if (status.release) held = false;
     }
     if (held) {
+      // GitHub doesn't assign people who aren't collaborators: with nobody assigned, the bot's
+      // "Claimed by" reply is the record of who holds the issue, and it may name the commenter.
+      if (!assignees.length && recordedClaimant(await getTimeline(github, context, n)) === user) {
+        await react(github, context, '+1'); // already theirs
+        return;
+      }
       await react(github, context, 'eyes');
       const who = assignees.length ? assignees.map((a) => '@' + a).join(', ') + ' has' : 'Someone has';
       const when = maintained || !status ? '' : ` The claim lapses on ${fmt(status.expires)} unless there's progress.`;
@@ -184,7 +211,7 @@ async function claim(github, context, now) {
   } else {
     // Not claimed, but a draft PR may already be the claim (CONTRIBUTING.md, "Claim = a draft PR").
     const timeline = await getTimeline(github, context, n);
-    const other = linkedPulls(timeline).find((p) => p.user && p.user.login !== user);
+    const other = linkedPulls(timeline, context, n).find((p) => p.user && p.user.login !== user);
     if (other) {
       await react(github, context, 'eyes');
       await reply(github, context, `#${other.number} already covers this one.`);
@@ -227,7 +254,10 @@ async function unclaim(github, context) {
     await react(github, context, 'eyes'); // only the owner releases their own issues
     return;
   }
-  const allowed = assignees.includes(user) || (await isMaintainer(github, context, user));
+  let allowed = assignees.includes(user) || (await isMaintainer(github, context, user));
+  if (!allowed && assignees.length === 0) {
+    allowed = recordedClaimant(await getTimeline(github, context, issue.number)) === user;
+  }
   if (!allowed) {
     await react(github, context, 'eyes');
     await reply(github, context, `Only the person who claimed this, or a maintainer, can release it, @${user}.`);
@@ -251,13 +281,32 @@ async function handleComment({ github, context, now = Date.now() }) {
   return cmd;
 }
 
-// Issue numbers a PR claims: `#N` in its title (`<summary> (#N)`) and closing keywords in its body.
+function repoFullName(repo) {
+  if (!repo) return null;
+  if (typeof repo === 'string') return repo.toLowerCase();
+  if (repo.owner && repo.repo) return `${repo.owner}/${repo.repo}`.toLowerCase();
+  return null;
+}
+
+// Issue numbers a PR claims: `#N` in its title (`<summary> (#N)`) and closing keywords in its body
+// (`Fixes #N`, `Fixes owner/repo#N`, or `Fixes https://github.com/owner/repo/issues/N`).
+// Repo-qualified references match only when they name `repo` (case-insensitively).
 const MAX_REFS = 5;
-function referencedIssues(title, body) {
+function referencedIssues(title, body, repo) {
   const found = new Set();
   for (const m of String(title || '').matchAll(/(?:^|[\s(])#(\d{1,7})\b/g)) found.add(Number(m[1]));
-  const closing = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d{1,7})\b/gi;
-  for (const m of String(body || '').matchAll(closing)) found.add(Number(m[1]));
+  const expectedRepo = repoFullName(repo);
+  const closing =
+    /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:#(\d{1,7})\b|([A-Za-z0-9-]+\/[\w.-]+)#(\d{1,7})\b|https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+\/[\w.-]+)\/issues\/(\d{1,7})\/?(?=[?#\s.,;:!)\]>'"]|$))/gi;
+  for (const m of String(body || '').matchAll(closing)) {
+    if (m[1]) {
+      found.add(Number(m[1]));
+    } else {
+      const refRepo = (m[2] || m[4] || '').toLowerCase();
+      const num = Number(m[3] || m[5]);
+      if (expectedRepo && refRepo === expectedRepo) found.add(num);
+    }
+  }
   return [...found].filter((n) => n > 0).slice(0, MAX_REFS);
 }
 
@@ -269,7 +318,7 @@ async function handlePull({ github, context }) {
   const author = pull.user && pull.user.login;
   if (!author || pull.user.type === 'Bot' || author.endsWith('[bot]')) return [];
   const claimed = [];
-  for (const n of referencedIssues(pull.title, pull.body)) {
+  for (const n of referencedIssues(pull.title, pull.body, context.repo)) {
     if (n === pull.number) continue;
     let issue;
     try {
@@ -288,6 +337,8 @@ async function handlePull({ github, context }) {
       continue;
     }
     if (assignees.length || hasLabel(issue)) {
+      // The author may hold the issue without being assigned (see recordedClaimant): their own PR.
+      if (!assignees.length && recordedClaimant(await getTimeline(github, context, n)) === author) continue;
       const who = assignees.length ? assignees.map((a) => '@' + a).join(', ') : 'someone else';
       await github.rest.issues.createComment({
         ...repoArgs(context),
@@ -298,7 +349,7 @@ async function handlePull({ github, context }) {
     }
     // An older open PR for the issue wins (lowest number), even if it never recorded its claim.
     const timeline = await getTimeline(github, context, n);
-    const older = linkedPulls(timeline).find((p) => p.number < pull.number && p.user && p.user.login !== author);
+    const older = linkedPulls(timeline, context, n).find((p) => p.number < pull.number && p.user && p.user.login !== author);
     if (older) {
       await github.rest.issues.createComment({
         ...repoArgs(context),
