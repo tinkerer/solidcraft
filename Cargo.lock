@@ -4972,7 +4972,7 @@ dependencies = [
  "log",
  "num-derive",
  "num-traits",
- "ordered-float 5.5.0",
+ "ordered-float",
  "rstar",
  "simba",
  "slab",
@@ -7114,6 +7114,8 @@ dependencies = [
  "cad-geom",
  "serde",
  "serde_json",
+ "solidcraft-geom",
+ "solidcraft-kernel-api",
  "solidcraft-math",
  "thiserror 2.0.21",
 ]
@@ -7676,7 +7678,7 @@ dependencies = [
 
 [[package]]
 name = "solidcraft-physics"
-version = "0.59.0"
+version = "0.68.0"
 dependencies = [
  "postcard",
  "rapier3d",

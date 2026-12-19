@@ -12276,8 +12276,16 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     // gesture to navigate from the press on, so it still cancels the hold at once.
     let navigating_from_press =
         brush_pointer || mode.is_some() || app.viewport.primary_nav.is_some() || joint_handle_pointer || canvas_handle_pointer;
-    let (held, hold_box) =
-        crate::select_other::track_hold(app, ui.ctx(), &proj, inside && !game && !skip_picking, primary_pressed, primary_down, hover, navigating_from_press);
+    let (held, hold_box) = crate::select_other::track_hold(
+        app,
+        ui.ctx(),
+        &proj,
+        inside && !game && !skip_picking,
+        primary_pressed,
+        primary_down,
+        hover,
+        navigating_from_press,
+    );
     if crate::select_other::is_open(app) {
         app.viewport.hover_profile_behind = false;
     }
@@ -12420,8 +12428,6 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             ssaa,
             ao_samples,
             occlusion,
-            game_lod_px: game.then(|| app.session.play_view().lod_px),
-            game_lod_px: game.then(|| app.session.play_view().lod_px),
             game_lod_px: game.then(|| app.session.play_view().lod_px),
             coarse_lod_px: if game {
                 Some(app.session.play_view().lod_px)
@@ -13724,7 +13730,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
     // Box selection also follows a pen or finger moved on after a hold, including in a tool.
     // Placing the anchor never adds or removes entity picks.
-    if !crate::play_mode::playing(app) && app.viewport.pen_sketch_stroke.is_none()
+    if !crate::play_mode::playing(app)
+        && app.viewport.pen_sketch_stroke.is_none()
         && (hold_box || app.tool.is_none() && !ink_drag && !held)
         && !app.dialog.as_ref().is_some_and(crate::sketch_move_ui::placing_anchor)
         && primary_nav.is_none()
@@ -21129,8 +21136,6 @@ mod tests {
                     ao_samples: solidcraft_viewport_gpu::view::AO_SAMPLES,
                     occlusion: false,
                     coarse_lod_px: None,
-                    game_lod_px: None,
-                    game_lod_px: None,
                     game_lod_px: None,
                     edge_px: solidcraft_viewport_gpu::view::EDGE_PX,
                     sky: [0.0; 4],

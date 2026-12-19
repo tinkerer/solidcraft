@@ -2,6 +2,7 @@
 //! under a design with no ground, a hinge that swings, is held and driven, a part carried by its
 //! grab, a point sent somewhere by a powered joint, and what ends play.
 
+use cad_geom::det::DetMath;
 use serde_json::Value;
 use solidcraft_derive::json;
 
@@ -300,7 +301,7 @@ fn the_concave_shapes_example_drops_rings_over_pegs_and_balls_into_the_cup() {
     for (group, peg) in [(0, [-170.0, -80.0]), (1, [-170.0, 90.0])] {
         let at = origin(&mut s, group);
         assert!(at[2] < 15.0, "ring {group} rests on its peg's top or the ring's hull: {at:?}");
-        assert!((at[0] - peg[0]).hypot(at[1] - peg[1]) < 31.0, "ring {group} is round its peg: {at:?}");
+        assert!((at[0] - peg[0]).det_hypot(at[1] - peg[1]) < 31.0, "ring {group} is round its peg: {at:?}");
     }
     // The balls (groups 3 to 5) are inside the cup (group 2): below its rim (80) and within its
     // hollow (radius 45), the lowest on its floor (10) .
@@ -309,7 +310,7 @@ fn the_concave_shapes_example_drops_rings_over_pegs_and_balls_into_the_cup() {
     for ball in 3..6 {
         let at = origin(&mut s, ball);
         assert!(at[2] < 80.0 - 10.0, "ball {ball} rests on the cup's rim or a lid: {at:?}");
-        assert!((at[0] - cup[0]).hypot(at[1] - cup[1]) < 45.0 - 10.0, "ball {ball} is in the cup ({cup:?}): {at:?}");
+        assert!((at[0] - cup[0]).det_hypot(at[1] - cup[1]) < 45.0 - 10.0, "ball {ball} is in the cup ({cup:?}): {at:?}");
         lowest = lowest.min(at[2]);
     }
     assert!((lowest - 26.0).abs() < 4.0, "a ball lies on the cup's floor: {lowest}");
@@ -340,7 +341,7 @@ fn contact_replays_locate_impacts_with_each_collider_fit() {
         let cup = &state["groups"][2]["origin"];
         for ball in &state["groups"].as_array().unwrap()[3..6] {
             let at = &ball["origin"];
-            let within_opening = (num(&at[0]) - num(&cup[0])).hypot(num(&at[1]) - num(&cup[1])) < 45.0;
+            let within_opening = (num(&at[0]) - num(&cup[0])).det_hypot(num(&at[1]) - num(&cup[1])) < 45.0;
             let inside = within_opening && (20.0..75.0).contains(&num(&at[2]));
             assert_eq!(inside, hollow, "ball at {at}, cup at {cup}");
         }

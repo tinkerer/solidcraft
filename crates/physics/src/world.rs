@@ -521,7 +521,8 @@ impl World {
             // Implicit Euler for a critically damped spring, evaluated at the grabbed point.
             let rate_step = GRAB_RATE * dt;
             let velocity = body.velocity_at_point(at);
-            let delta = ((grab.target - at) * GRAB_RATE - velocity * (2.0 + rate_step)) * (rate_step / (1.0 + rate_step).powi(2));
+            let damping = 1.0 + rate_step;
+            let delta = ((grab.target - at) * GRAB_RATE - velocity * (2.0 + rate_step)) * (rate_step / (damping * damping));
             let impulse = point_mass * delta;
             body.apply_impulse_at_point(impulse.clamp_length_max(grab.strength * dt), at, true);
         }

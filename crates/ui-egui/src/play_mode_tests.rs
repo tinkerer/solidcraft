@@ -1,4 +1,5 @@
 use super::*;
+use cad_geom::det::DetMath;
 
 /// Play from the window is prepared over several frames, a little each, and then starts: the
 /// frames in between (which redraw, and may hand the session a new document to hold) must not
@@ -102,7 +103,7 @@ fn game_drags_move_a_body_and_leave_empty_space_unselected() {
             assert!(std::sync::Arc::ptr_eq(&base_world, &crate::open_meshing::still_world(&h.app)));
             let state = h.app.session.execute("play.state", &json!({})).unwrap();
             let origin = &state["groups"][0]["origin"];
-            assert!(origin[0].as_f64().unwrap().hypot(origin[1].as_f64().unwrap()) > 0.1, "drag left the body at {origin}");
+            assert!(origin[0].as_f64().unwrap().det_hypot(origin[1].as_f64().unwrap()) > 0.1, "drag left the body at {origin}");
         }
         h.frame_with(vec![button(b, false)]);
         assert!(h.app.viewport.play.held.is_none());

@@ -113,7 +113,7 @@ fn a_box_stays_on_a_gentle_slope_and_slides_down_a_steep_one() {
         let scene = Scene {
             model: Model {
                 bodies: vec![box_body(200.0, 200.0, 50.0, Vec3::new(0.0, 0.0, 25.0))],
-                gravity: Vec3::new(STANDARD_GRAVITY * tilt.sin(), 0.0, -STANDARD_GRAVITY * tilt.cos()),
+                gravity: Vec3::new(STANDARD_GRAVITY * tilt.det_sin(), 0.0, -STANDARD_GRAVITY * tilt.det_cos()),
                 ..Model::default()
             },
             meshes: vec![slab, box_mesh(200.0, 200.0, 50.0)],
@@ -307,7 +307,7 @@ fn releasing_a_corner_leaves_no_drag_torque() {
     let mut angle = || {
         world.run(1).unwrap();
         let q = world.pose(0).unwrap().orientation;
-        2.0 * q.z.atan2(q.w)
+        2.0 * q.z.det_atan2(q.w)
     };
     let (a, b, c) = (angle(), angle(), angle());
     assert!((b - a).abs() > 1e-5);

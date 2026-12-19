@@ -46,7 +46,11 @@ pub(crate) fn start() -> bool {
     true
 }
 
-async fn response(bytes: Result<Vec<u8>, &'static str>, cache: Option<&web_sys::FileSystemDirectoryHandle>, mirror: &std::cell::RefCell<solidcraft_engine::browser_ahead::Mirror>) -> Result<Vec<u8>, String> {
+async fn response(
+    bytes: Result<Vec<u8>, &'static str>,
+    cache: Option<&web_sys::FileSystemDirectoryHandle>,
+    mirror: &std::cell::RefCell<solidcraft_engine::browser_ahead::Mirror>,
+) -> Result<Vec<u8>, String> {
     let bytes = bytes.map_err(str::to_owned)?;
     let (kind, id, input) = read(&bytes).map_err(str::to_owned)?;
     let (kind, response) = match kind {

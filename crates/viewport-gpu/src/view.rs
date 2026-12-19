@@ -166,9 +166,22 @@ impl Material {
     fn texels(&self) -> [[f32; 4]; MATERIAL_TEXEL_ROWS as usize] {
         let [at, along] = self.turn.unwrap_or_default();
         let coords = self.surface.map_or(self.base, |s| s.origin);
-        let axes = self.surface.map_or([[at[0], at[1], at[2], match (self.turn.is_some(), self.sphere) { (false, _) => 0.0, (true, false) => 1.0, (true, true) => 2.0 }], [along[0], along[1], along[2], 0.0]], |s| {
-            s.axes.map(|[x, y, z]| [x, y, z, 0.0])
-        });
+        let axes = self.surface.map_or(
+            [
+                [
+                    at[0],
+                    at[1],
+                    at[2],
+                    match (self.turn.is_some(), self.sphere) {
+                        (false, _) => 0.0,
+                        (true, false) => 1.0,
+                        (true, true) => 2.0,
+                    },
+                ],
+                [along[0], along[1], along[2], 0.0],
+            ],
+            |s| s.axes.map(|[x, y, z]| [x, y, z, 0.0]),
+        );
         [
             [coords[0], coords[1], coords[2], self.surface.map_or(f32::from(self.pbr), |s| -(s.code as f32))],
             [self.metallic, self.roughness, self.ior, if self.two_sided { 1.0 } else { 0.0 }],
@@ -5515,7 +5528,9 @@ pub fn frame_key(cb: &Frame) -> u64 {
 // WebGL restores full detail at rest even if the requested budget stays
 // fixed. The picture cache and the instance draw must agree on that switch.
 fn effective_lod_px(cb: &Frame, browser: bool) -> Option<f32> {
-    if cb.game_lod_px.is_some() { return cb.game_lod_px; }
+    if cb.game_lod_px.is_some() {
+        return cb.game_lod_px;
+    }
     if browser && (!cb.occlusion || cb.coarse_lod_px.is_none() || cb.product) { Some(0.0) } else { cb.coarse_lod_px }
 }
 
@@ -6360,6 +6375,11 @@ impl Renderer {
         // body is.
         tris(pass, &res.tri_hl_hover_built, &h.hover_faces);
         tinted_instanced(pass, &res.tri_hl_hover_instanced, &res.tri_hl_hover_instanced_flat, &h.hover_face_instanced);
+        // On devices without shared edge draws, each segment costs six vertex shader
+        // invocations even if its face hides it. The adaptive downscaled frame keeps the
+        // shaded faces and feedback. The full-size frame reuses every original line.
+        let defer = !cb.product && cb.coarse_lod_px.is_some() && cb.ssaa < 1.0;
+        let model_lines = if defer && m.motion_lines.is_some() { &m.motion_lines } else { &m.lines };
         if cb.game_lod_px.is_none() {
             // Hidden edges before the visible ones, so a visible edge is drawn over them. An edge
             // within a pixel of a nearer face's outline (a face seen edge on beside it) is hidden
@@ -6389,11 +6409,6 @@ impl Renderer {
             pass.set_bind_group(0, scene_bind(pv, &res.bind), &[]);
             lines(pass, &res.line_hidden, &pv.hidden);
             pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
-            // On devices without shared edge draws, each segment costs six vertex shader
-            // invocations even if its face hides it. The adaptive downscaled frame keeps the
-            // shaded faces and feedback. The full-size frame reuses every original line.
-            let defer = !cb.product && cb.coarse_lod_px.is_some() && cb.ssaa < 1.0;
-            let model_lines = if defer && m.motion_lines.is_some() { &m.motion_lines } else { &m.lines };
             lines(pass, &res.line, model_lines);
             in_moving(pass, &|pass, mv| lines(pass, &res.line, &mv.lines));
             pass.set_bind_group(0, scene_bind(m, &res.bind), &[]);
@@ -6473,7 +6488,7 @@ impl Renderer {
         // where there are any: the edges are drawn a second time.
         let see_through =
             m.see_through() || moving.is_some_and(|mv| mv.see_through()) || pv.glass.is_some() || sk.trans.is_some() || h.trans.is_some();
-        if see_through {
+        if see_through && cb.game_lod_px.is_none() {
             lines(pass, &res.line_depth, model_lines);
             in_moving(pass, &|pass, mv| lines(pass, &res.line_depth, &mv.lines));
             if pv.glass.is_some() {
@@ -7190,10 +7205,28 @@ mod tests {
         use super::*;
         let mut palette = Palette::with_stable(vec![[10, 20, 30, 255]]);
         // The finish entry 0 already has: the face's own finish is another one.
-        let held =
-            Material { base: [0.1, 0.1, 0.1], metallic: 0.0, roughness: 0.5, ior: 1.5, pbr: true, two_sided: false, surface: None, turn: None, sphere: false };
-        let finish =
-            Material { base: [0.2, 0.3, 0.4], metallic: 1.0, roughness: 0.1, ior: 1.5, pbr: true, two_sided: false, surface: None, turn: None, sphere: false };
+        let held = Material {
+            base: [0.1, 0.1, 0.1],
+            metallic: 0.0,
+            roughness: 0.5,
+            ior: 1.5,
+            pbr: true,
+            two_sided: false,
+            surface: None,
+            turn: None,
+            sphere: false,
+        };
+        let finish = Material {
+            base: [0.2, 0.3, 0.4],
+            metallic: 1.0,
+            roughness: 0.1,
+            ior: 1.5,
+            pbr: true,
+            two_sided: false,
+            surface: None,
+            turn: None,
+            sphere: false,
+        };
         palette.set_material(PaletteIndex(0), held);
         let before = palette.materials()[0];
         assert_ne!(before, finish, "the test writes another finish");
@@ -7565,8 +7598,6 @@ mod tests {
 
     #[test]
     fn spatial_cells_cover_every_body_and_share_its_motion() {
-    #[test]
-    fn game_view_cells_cover_every_body_and_share_its_motion() {
         let bodies: Vec<_> = (0..128)
             .map(|i| super::BodySpan { vertices: i * 3..i * 3 + 3, bounds: [[i as f32, 1.0, 2.0], [i as f32 + 0.5, 2.0, 3.0]], motion: i % 2 })
             .collect();
@@ -8121,8 +8152,6 @@ mod tests {
             ao_radius: 0.0,
             ao_samples: crate::view::AO_SAMPLES,
             coarse_lod_px: None,
-            game_lod_px: None,
-            game_lod_px: None,
             game_lod_px: None,
             edge_px: crate::view::EDGE_PX,
             occlusion: false,
@@ -9016,8 +9045,17 @@ mod glass_tests {
             let mut b = BlockBuilder::default();
             // In z = 0, its normal away from the eye at +Z.
             b.triangle([[-20.0, -20.0, 0.0], [20.0, -20.0, 0.0], [0.0, 20.0, 0.0]], [[0.0, 0.0, -1.0]; 3], PaletteIndex(0), TriClass::Pbr);
-            let material =
-                Material { base: [0.6, 0.6, 0.6], metallic: 0.0, roughness: 0.6, ior: 1.5, pbr: true, two_sided, surface: None, turn: None, sphere: false };
+            let material = Material {
+                base: [0.6, 0.6, 0.6],
+                metallic: 0.0,
+                roughness: 0.6,
+                ior: 1.5,
+                pbr: true,
+                two_sided,
+                surface: None,
+                turn: None,
+                sphere: false,
+            };
             GpuScene {
                 palette: Arc::new(Palette::with_stable(vec![[150, 150, 150, 255]]).with_materials(vec![material])),
                 blocks: vec![SceneBlock { key: 3, bytes: b.freeze() }],
@@ -9072,7 +9110,8 @@ mod glass_tests {
             ior: 1.5,
             pbr: true,
             two_sided: false,
-            surface: None, turn: None,
+            surface: None,
+            turn: None,
             sphere: false,
         };
         let scene = |m: Material| GpuScene {
@@ -9248,8 +9287,6 @@ mod glass_tests {
             ao_radius: 0.0,
             ao_samples: crate::view::AO_SAMPLES,
             coarse_lod_px: None,
-            game_lod_px: None,
-            game_lod_px: None,
             game_lod_px: None,
             edge_px: crate::view::EDGE_PX,
             occlusion: false,
@@ -9466,8 +9503,6 @@ mod glass_tests {
             ao_radius: 0.0,
             ao_samples: crate::view::AO_SAMPLES,
             coarse_lod_px: None,
-            game_lod_px: None,
-            game_lod_px: None,
             game_lod_px: None,
             edge_px: crate::view::EDGE_PX,
             occlusion: false,

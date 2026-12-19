@@ -8549,6 +8549,10 @@ impl Document {
             drawings,
             plugin_data,
             plugin_data_omissions,
+            // Play preparation is disposable derived geometry, outside authored design content.
+            play_preparation: _,
+            play_mass_table: _,
+            play_world: _,
             markup_images,
         } = self;
         let leave = |part: DesignPart| apart.contains(&part);

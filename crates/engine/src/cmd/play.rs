@@ -1322,7 +1322,15 @@ fn reach(s: &mut Session, p: &Value) -> Result<Value> {
         (None, _) => return Err(bad(REACH, "`point` must be [x, y, z] the first time an occurrence reaches")),
     };
     play.aim = Some((occurrence, local));
-    let asked = assembly_joints::Reach { occurrence, point: local, to, axis: None, joints: Some(powered.clone()), path: Vec::new() };
+    let asked = assembly_joints::Reach {
+        occurrence,
+        point: local,
+        to,
+        axis: None,
+        joints: Some(powered.clone()),
+        path: Vec::new(),
+        scope: Default::default(),
+    };
     let reached = assembly_joints::reach(&doc, &state, &asked).map_err(|e| bad(REACH, e))?;
     let mut targets = Vec::new();
     for (id, values) in &reached.values {
