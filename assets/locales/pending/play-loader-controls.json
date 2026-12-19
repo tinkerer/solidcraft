@@ -1,0 +1,58 @@
+{
+  "ar": {
+    "ui.play.camera_mouse": "الكاميرا: اسحب بالزر الأيمن للدوران وبالزر الأوسط للتحريك، ومرّر للتكبير والتصغير.",
+    "ui.play.loader_keys": "W/S للسير · A/D للدوران · I/K للذراع · J/L للساعد · U/O للإمالة · R/F للملقط",
+    "ui.play.material_shading": "استخدم تظليل المواد",
+    "ui.play.plain_shading": "استخدم التظليل البسيط",
+    "ui.play.toggle_joints": "عناصر التحكم بالمفاصل"
+  },
+  "de": {
+    "ui.play.camera_mouse": "Kamera: Rechts ziehen zum Drehen, mittig ziehen zum Verschieben, scrollen zum Zoomen.",
+    "ui.play.loader_keys": "W/S Fahren · A/D Schwenken · I/K Ausleger · J/L Stiel · U/O Neigung · R/F Greifer",
+    "ui.play.material_shading": "Materialschattierung verwenden",
+    "ui.play.plain_shading": "Einfache Schattierung verwenden",
+    "ui.play.toggle_joints": "Gelenksteuerung"
+  },
+  "en": {
+    "ui.play.camera_mouse": "Camera: right-drag to orbit, middle-drag to pan, scroll to zoom.",
+    "ui.play.loader_keys": "W/S travel · A/D slew · I/K boom · J/L stick · U/O tilt · R/F grapple",
+    "ui.play.material_shading": "Use material shading",
+    "ui.play.plain_shading": "Use simple shading",
+    "ui.play.toggle_joints": "Joint controls"
+  },
+  "he": {
+    "ui.play.camera_mouse": "מצלמה: גרירה בלחצן הימני לסיבוב, באמצעי להזזה וגלילה לשינוי מרחק.",
+    "ui.play.loader_keys": "W/S נסיעה · A/D צידוד · I/K זרוע · J/L אמה · U/O הטיה · R/F תפסן",
+    "ui.play.material_shading": "שימוש בהצללת חומרים",
+    "ui.play.plain_shading": "שימוש בהצללה פשוטה",
+    "ui.play.toggle_joints": "בקרי מפרקים"
+  },
+  "ja": {
+    "ui.play.camera_mouse": "カメラ：右ドラッグで回転、中ドラッグで平行移動、スクロールでズーム。",
+    "ui.play.loader_keys": "W/S 走行 · A/D 旋回 · I/K ブーム · J/L アーム · U/O 傾き · R/F グラップル",
+    "ui.play.material_shading": "材質シェーディングを使用",
+    "ui.play.plain_shading": "簡易シェーディングを使用",
+    "ui.play.toggle_joints": "ジョイント操作"
+  },
+  "ko": {
+    "ui.play.camera_mouse": "카메라: 오른쪽 버튼으로 끌어 회전하고, 가운데 버튼으로 끌어 이동하고, 스크롤하여 확대하거나 축소합니다.",
+    "ui.play.loader_keys": "W/S 주행 · A/D 선회 · I/K 붐 · J/L 암 · U/O 기울기 · R/F 집게",
+    "ui.play.material_shading": "재질 음영 사용",
+    "ui.play.plain_shading": "단순 음영 사용",
+    "ui.play.toggle_joints": "관절 제어"
+  },
+  "vi": {
+    "ui.play.camera_mouse": "Camera: kéo nút phải để xoay, kéo nút giữa để di chuyển, cuộn để thu phóng.",
+    "ui.play.loader_keys": "W/S di chuyển · A/D quay toa · I/K cần · J/L tay cần · U/O nghiêng · R/F gầu ngoạm",
+    "ui.play.material_shading": "Dùng đổ bóng theo vật liệu",
+    "ui.play.plain_shading": "Dùng đổ bóng đơn giản",
+    "ui.play.toggle_joints": "Điều khiển khớp"
+  },
+  "zh": {
+    "ui.play.camera_mouse": "相机：右键拖动旋转，中键拖动平移，滚动滚轮缩放。",
+    "ui.play.loader_keys": "W/S 行驶 · A/D 回转 · I/K 动臂 · J/L 斗杆 · U/O 倾斜 · R/F 抓斗",
+    "ui.play.material_shading": "使用材质着色",
+    "ui.play.plain_shading": "使用简单着色",
+    "ui.play.toggle_joints": "关节控制"
+  }
+}

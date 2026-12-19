@@ -76,6 +76,7 @@ pub(crate) struct DragMotions {
     /// A shown moving body has no slot in the motion table (the table full, or its scene not
     /// built yet): it cannot be drawn moved, so the frame is the world's.
     slotless: bool,
+    waiting_for_upload: bool,
     /// The model scene's key when the bodies were sorted: a slot comes only with a scene built
     /// again, so a drag without one sorts again only then.
     scene: u64,
@@ -117,6 +118,20 @@ pub(crate) fn follow(app: &mut SolveApp) {
     // view shown, a free move), shows nothing any more: its frame and poses go, so they don't draw
     // over the new moves, and the next drag or study starts from the design.
     let s = &mut app.session;
+    // Saving a camera or a selection can replace the document Arc without changing
+    // the running physics model. Keep its original geometry and GPU carriers.
+    if s.playing()
+        && let Some(preview) = s.play_preview.as_mut()
+        && preview.pending == s.pending_moves
+        && !Arc::ptr_eq(&preview.design, &s.doc)
+    {
+        if let Some(drag) = s.drag_preview.as_mut()
+            && Arc::ptr_eq(&drag.design, &preview.design)
+        {
+            drag.design = s.doc.clone();
+        }
+        preview.design = s.doc.clone();
+    }
     if let Some(shown) = s.play_preview.as_ref().filter(|p| !Arc::ptr_eq(&p.design, &s.doc) || p.pending != s.pending_moves) {
         if s.drag_preview.as_ref().is_some_and(|d| Arc::ptr_eq(&d.design, &shown.design)) {
             s.drag_preview = None;
@@ -164,13 +179,16 @@ fn next(app: &SolveApp, motions: Option<DragMotions>) -> Option<DragMotions> {
         return None;
     }
     let mut l = match motions {
-        Some(l) if Arc::ptr_eq(&l.world, world) && Arc::ptr_eq(&l.doc, doc) => l,
+        Some(mut l) if Arc::ptr_eq(&l.world, world) && (Arc::ptr_eq(&l.doc, doc) || app.session.playing()) => {
+            l.doc = doc.clone();
+            l
+        }
         _ => DragMotions::new(app, doc.clone(), world.clone(), pending)?,
     };
     let moves = app.session.drag_moves();
     // Sorted again too when what is shown changed (a body, sketch or construction hidden or shown
     // mid-drag), and when the scene a moving body waits for its slot in has been built again.
-    let waits = l.slotless && l.scene != app.viewport.key;
+    let waits = (l.slotless || l.waiting_for_upload) && l.scene != app.viewport.key;
     // The previous motion state is detached during follow(). Use the drag's starting world
     // for the edge mask so a scene key lookup cannot place the drag preview on the CPU.
     let shown = super::base_scene_key(app, &l.world);
@@ -178,7 +196,7 @@ fn next(app: &SolveApp, motions: Option<DragMotions>) -> Option<DragMotions> {
         l.moved.extend(moves.keys().copied());
         l.sort(app, shown);
     }
-    l.on = !l.bodies.is_empty() && !l.slotless && drawable(app, &l);
+    l.on = (!l.bodies.is_empty() || l.waiting_for_upload) && !l.slotless && drawable(app, &l);
     if l.on {
         for c in &mut l.carriers {
             c.delta = delta(&c.path, &c.start, &l.transforms, moves);
@@ -231,6 +249,7 @@ impl DragMotions {
             shown: 0,
             stale: false,
             slotless: false,
+            waiting_for_upload: false,
             scene: 0,
             see_through: false,
             still_bounds: Aabb3::EMPTY,
@@ -249,6 +268,7 @@ impl DragMotions {
         let mut by_path: HashMap<Vec<u64>, Option<usize>> = HashMap::new();
         self.bodies.clear();
         self.slotless = false;
+        self.waiting_for_upload = false;
         self.see_through = false;
         self.still_bounds = Aabb3::EMPTY;
         self.still_boxes.clear();
@@ -276,6 +296,13 @@ impl DragMotions {
             match carrier {
                 Some(carrier) => {
                     let slot = arena.motion(&body.name);
+                    // A streamed body gets its slot when its geometry is published. In
+                    // Play it must not force thousands of ready parts through CAD
+                    // placement while its triangles are still absent from the scene.
+                    if slot == UNMOVED_SLOT && app.session.playing() && arena.slots(&body.name).is_none() {
+                        self.waiting_for_upload = true;
+                        continue;
+                    }
                     self.slotless |= slot == UNMOVED_SLOT;
                     // A look of its own on a face may be see-through too; a painted face that is
                     // opaque is drawn as the body is.
@@ -347,6 +374,11 @@ fn first_path(doc: &Document, comp: u64) -> Vec<u64> {
 fn drawable(app: &SolveApp, l: &DragMotions) -> bool {
     // See-through surfaces blended without sorting need nothing from the CPU.
     let sorted_on_the_cpu = !app.viewport.gpu.is_some_and(|g| g.oit);
+    if app.session.playing() {
+        // Both Play views draw the physics pose on the GPU. Editor joint symbols
+        // follow the same occurrence transforms and need no placed solids.
+        return true;
+    }
     !l.stale
         && !(l.see_through && sorted_on_the_cpu)
         && app.ui.visual_style != 2

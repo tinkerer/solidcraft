@@ -510,6 +510,9 @@ pub(super) fn same_model_source(app: &SolveApp, document: &std::sync::Weak<solid
     macro_rules! compare_authoring_fields {
         ($($field:ident),* $(,)?) => {{
             let solidcraft_engine::doc::Document {
+                play_preparation: _,
+                play_mass_table: _,
+                play_world: _,
                 render: _,
                 drawings: _,
                 markup_images: _,

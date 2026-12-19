@@ -13,6 +13,7 @@ type Reply = Result<(String, Vec<u8>), String>;
 
 #[derive(Default)]
 pub struct Download {
+    link: Option<String>,
     reply: Rc<RefCell<Option<Reply>>>,
     pending: Option<(String, Vec<u8>)>,
     progress: Rc<RefCell<Option<(String, usize)>>>,
@@ -23,7 +24,7 @@ pub struct Download {
 
 impl Download {
     pub fn start(url: Option<&str>, ctx: &egui::Context) -> Self {
-        let download = Self::default();
+        let download = Self { link: url.map(str::to_owned), ..Self::default() };
         if let Some(url) = url {
             let url = url.to_owned();
             let slot = download.reply.clone();
@@ -115,7 +116,11 @@ impl Download {
             Err(std::sync::mpsc::TryRecvError::Disconnected) => (false, false),
         };
         let Some((_, path)) = self.opening.take() else { return };
-        if !ok && !cancelled {
+        if ok && app.session.doc.play_preparation.is_none() {
+            if let Some(link) = self.link.take() {
+                crate::play_pack::browser::for_legacy_link(&link, app.session.document_id.clone());
+            }
+        } else if !ok && !cancelled {
             app.set_status("Could not open design link: the downloaded file is not a valid SolidCraft design", true);
         }
         let _ = vfs::remove(&path);
@@ -153,7 +158,7 @@ async fn fetch(value: &str, progress: &RefCell<Option<(String, usize)>>, ctx: &e
     }
     let stream = response.body().ok_or("Download has no body")?;
     let reader: web_sys::ReadableStreamDefaultReader = stream.get_reader().dyn_into().map_err(|_| "Cannot read download stream")?;
-    let result = read(&reader, |bytes| {
+    let result = read_report(&reader, solidcraft_engine::io::MAX_DESIGN_BYTES, |bytes| {
         if let Some((_, count)) = progress.borrow_mut().as_mut() {
             *count = bytes;
         }
@@ -169,7 +174,11 @@ async fn fetch(value: &str, progress: &RefCell<Option<(String, usize)>>, ctx: &e
     Ok((name, bytes))
 }
 
-async fn read(reader: &web_sys::ReadableStreamDefaultReader, report: impl Fn(usize)) -> Result<Vec<u8>, String> {
+pub(crate) async fn read(reader: &web_sys::ReadableStreamDefaultReader, limit: usize) -> Result<Vec<u8>, String> {
+    read_report(reader, limit, |_| {}).await
+}
+
+async fn read_report(reader: &web_sys::ReadableStreamDefaultReader, limit: usize, report: impl Fn(usize)) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     // Bound even a stream which keeps returning empty chunks.
     for _ in 0..1_000_000 {
@@ -179,7 +188,9 @@ async fn read(reader: &web_sys::ReadableStreamDefaultReader, report: impl Fn(usi
         }
         let value = Reflect::get(&chunk, &JsValue::from_str("value")).map_err(|_| "Invalid download chunk")?;
         let chunk: Uint8Array = value.dyn_into().map_err(|_| "Invalid download bytes")?;
-        check_download_size(bytes.len(), u64::from(chunk.length()))?;
+        if chunk.length() as usize > limit.saturating_sub(bytes.len()) {
+            return Err("Download exceeds its size limit".into());
+        }
         bytes.extend_from_slice(&chunk.to_vec());
         report(bytes.len());
     }

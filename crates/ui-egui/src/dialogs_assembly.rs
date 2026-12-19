@@ -5836,19 +5836,27 @@ pub fn drawn_joints(app: &SolveApp) -> Vec<(u64, bool)> {
 
 thread_local! {
     /// The size (box diagonal) of each occurrence's bodies, for the design revision it was found in.
-    static OCCURRENCE_SIZES: std::cell::RefCell<Option<(u64, std::collections::HashMap<u64, f64>)>> = const { std::cell::RefCell::new(None) };
+    static OCCURRENCE_SIZES: std::cell::RefCell<Option<((u64, u64), std::collections::HashMap<u64, f64>)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The size (box diagonal, mm) of each occurrence's bodies, including those of the occurrences
 /// inside it; occurrence 0 is the root's own bodies. Found once per design revision, in one
 /// pass over the bodies, as [`occurrence_bounds`] would find it for each occurrence.
 fn occurrence_sizes(s: &Session) -> std::collections::HashMap<u64, f64> {
-    let rev = s.revision;
+    let rev = (s.uid, s.revision);
     if let Some(v) = OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().filter(|(k, _)| *k == rev).map(|(_, v)| v.clone())) {
         return v;
     }
     let model = s.model.state();
-    let Ok(world) = s.world_state() else { return std::collections::HashMap::new() };
+    // During Play the marker moves with its joint, but its size comes from the
+    // rest geometry. Placing animated B-reps here can block the browser for minutes.
+    let world = match s.play_preview.as_ref().filter(|_| s.playing()) {
+        Some(preview) => preview.world.clone(),
+        None => match s.world_state() {
+            Ok(world) => world,
+            Err(_) => return std::collections::HashMap::new(),
+        },
+    };
     let bodies = crate::preview::by_name(&world);
     let mut boxes: std::collections::HashMap<u64, Aabb3> = std::collections::HashMap::new();
     for (name, _, path, _) in s.doc.body_frames(&model) {
@@ -5896,7 +5904,7 @@ pub(crate) struct JointGlyph {
 pub(crate) fn joint_glyph_plan(app: &SolveApp, proj: &Proj) -> Vec<JointGlyph> {
     // Sizing joint markers needs the bounds of every occurrence. Wait until
     // the editable design lands so this draw never tessellates pending parts.
-    if crate::file_load::browser_preview(app) {
+    if app.session.play_view().game || crate::file_load::browser_preview(app) {
         return Vec::new();
     }
     let drawn = drawn_joints(app);

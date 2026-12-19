@@ -151,6 +151,36 @@ pub fn lenient<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Blob, D::Er
     Ok(from_legacy_text(&text).unwrap_or_default())
 }
 
+/// Optional disposable binary data. Filling a cache is not a design edit. Copies
+/// of the document initially share the bytes and can replace their own cache.
+#[derive(Debug, Default)]
+pub struct DerivedBlob(std::sync::RwLock<Option<Blob>>);
+
+impl DerivedBlob {
+    pub fn get(&self) -> Option<Blob> {
+        self.0.read().ok()?.clone()
+    }
+
+    pub fn set(&self, bytes: Option<Blob>) {
+        if let Ok(mut entry) = self.0.write() {
+            *entry = bytes;
+        }
+    }
+}
+
+impl Clone for DerivedBlob {
+    fn clone(&self) -> Self {
+        Self(std::sync::RwLock::new(self.get()))
+    }
+}
+
+// Cache contents do not participate in comparisons between designs.
+impl PartialEq for DerivedBlob {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

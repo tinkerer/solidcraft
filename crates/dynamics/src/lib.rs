@@ -35,8 +35,8 @@ mod model;
 mod system;
 
 use serde::{Deserialize, Serialize};
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::Vec3;
+use solidcraft_math::Vec3;
+use solidcraft_math::prelude::*;
 
 pub use endstop::Bound;
 pub use endstop::DamperForce;
@@ -71,6 +71,7 @@ pub use model::Profile;
 pub use model::STANDARD_GRAVITY;
 pub use model::Settings;
 pub use model::Stop;
+pub use model::marker_axes;
 
 /// Why a simulation could not run or stopped.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]

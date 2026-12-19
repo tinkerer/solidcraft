@@ -329,6 +329,10 @@ pub(crate) fn drawn_world(s: &solidcraft_engine::Session) -> Arc<ModelState> {
 
 /// Why the session's model cannot be placed, if it cannot.
 pub(crate) fn placement_error(s: &solidcraft_engine::Session) -> Option<String> {
+    if s.playing() && s.play_preview.is_some() {
+        // Play was started on a successfully placed design. A physics pose cannot change that.
+        return None;
+    }
     s.world_state().err().map(|e| e.to_string())
 }
 
@@ -337,6 +341,13 @@ pub(crate) fn placement_error(s: &solidcraft_engine::Session) -> Option<String> 
 /// moving its bodies, the world the drag began on. Asking the session then would place the drag's
 /// frame, every moved body again, at every frame (#6325).
 pub(crate) fn still_world(app: &SolveApp) -> std::sync::Arc<solidcraft_engine::doc::ModelState> {
+    if app.session.playing()
+        && let Some(p) = &app.session.play_preview
+    {
+        // Opening and mesh-cache lookups run before the viewport has its GPU motion table.
+        // Its source geometry stays the same across every simulated pose.
+        return p.world.clone();
+    }
     crate::viewport::joint_motions::world(app).unwrap_or_else(|| session_world(&app.session))
 }
 
