@@ -141,6 +141,14 @@ To type-check a game's scripts in an editor, put [`game.d.ts`](../game.d.ts) nex
 
 ## Progress log
 
+### 2027-01-01 (later)
+
+- `7db3896`: writing `obj.position` / `obj.rotation` is one host call (one module on 50 objects:
+  about 7 ms a step down to 4 ms, release). New test: a brick-breaker round played by behaviours
+  alone (paddle and ball in TypeScript, score keeper in Rust, bricks despawned and scored by
+  message). 20 tests pass; clippy `-D warnings`, fmt and the wasm32 check pass again (the first
+  commit's test-module `cfg` tripped clippy's panic lint; fixed here).
+
 ### 2027-01-01
 
 - Landed `game-script` v1 on `game/script`: `BehaviourModule` (exports blanked in place), the game
@@ -156,7 +164,7 @@ To type-check a game's scripts in an editor, put [`game.d.ts`](../game.d.ts) nex
 - rquickjs builds for `wasm32-unknown-unknown` here (craft-script compiles QuickJS with its own
   wasm libc; needs clang, which the VM has). On wasm there is no default clock, so only the
   operation budget bounds a run unless the host calls `set_clock`.
-- Measured (release, this VM): one module-step costs about 2 ms with one object and about 7 ms with 50
+- Measured (release, this VM): one module-step costs about 2 ms with one object and about 7 ms with 50 (4 ms after `7db3896`)
   (a fresh QuickJS runtime per run plus JSON host calls). Fine for a few scripted objects at
   60 Hz; see Open questions.
 
