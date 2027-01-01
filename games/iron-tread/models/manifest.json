@@ -2,6 +2,78 @@
  "units": "mm, kg",
  "axes": "+X forward, +Y left, +Z up, ground at Z 0",
  "designs": {
+  "arena": {
+   "title": "Iron Tread arena",
+   "file": "models/arena.sc",
+   "source": "models/src/arena.json",
+   "thumbnail": "models/thumbs/arena.png",
+   "mass_kg": 33811200.0,
+   "center_of_mass_mm": [
+    0.0,
+    -0.0,
+    -135.7
+   ],
+   "bbox_mm": {
+    "min": [
+     -81000.0,
+     -81000.0,
+     -500.0
+    ],
+    "max": [
+     81000.0,
+     81000.0,
+     2000.0
+    ]
+   },
+   "size_mm": [
+    162000.0,
+    162000.0,
+    2500.0
+   ],
+   "bodies": 5,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Concrete": 33811200.0
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "blast": {
+   "title": "Iron Tread blast",
+   "file": "models/blast.sc",
+   "source": "models/src/blast.json",
+   "thumbnail": "models/thumbs/blast.png",
+   "mass_kg": 675.442,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -500.0,
+     -500.0,
+     -500.0
+    ],
+    "max": [
+     500.0,
+     500.0,
+     500.0
+    ]
+   },
+   "size_mm": [
+    1000.0,
+    1000.0,
+    1000.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Default": 675.4
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
   "boulder": {
    "title": "Iron Tread boulder",
    "file": "models/boulder.sc",
@@ -1272,6 +1344,42 @@
      "Road wheel R5": 0.0
     }
    }
+  },
+  "shell": {
+   "title": "Iron Tread shell",
+   "file": "models/shell.sc",
+   "source": "models/src/shell.json",
+   "thumbnail": "models/thumbs/shell.png",
+   "mass_kg": 41.694,
+   "center_of_mass_mm": [
+    234.0,
+    -0.0,
+    -0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     0.0,
+     -65.0,
+     -65.0
+    ],
+    "max": [
+     600.0,
+     65.0,
+     65.0
+    ]
+   },
+   "size_mm": [
+    600.0,
+    130.0,
+    130.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Steel": 41.7
+   },
+   "interferences": 0,
+   "interference_check_complete": true
   },
   "tank-trap": {
    "title": "Iron Tread tank trap",

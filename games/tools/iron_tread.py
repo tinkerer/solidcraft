@@ -77,10 +77,52 @@ def tank_trap():
     return s
 
 
+def shell():
+    s = Script("Iron Tread shell")
+    # A 120 mm practice round, pointing along +X with its base at the origin: a steel body
+    # with a brass driving band and an ogive nose (cone). The game scales it up so it reads
+    # at range, and flies it nose first.
+    d, body_l, nose_l = 120, 380, 220
+    s.cylinder("Shell", d, body_l, [0, 0, 0], axis=(1, 0, 0))
+    s.cmd("solid.cone", radius=d / 2, top_radius=8, height=nose_l, base=[body_l, 0, 0], axis=[1, 0, 0], operation="join", targets=["Shell"], name="Shell nose")
+    s.cylinder("Driving band", d + 10, 30, [40, 0, 0], axis=(1, 0, 0), op="join", targets=["Shell"], name="Driving band")
+    s.material(["Shell"], "Steel")
+    s.colour(["Shell"], "#c9a227", 0.8, 0.35)
+    return s
+
+
+def blast():
+    s = Script("Iron Tread blast")
+    # The fireball of a hit, as a 1 m sphere; the game grows and removes it.
+    s.sphere("Blast", 500, [0, 0, 0])
+    s.colour(["Blast"], "#ff8a1f", 0.0, 1.0)
+    return s
+
+
+def arena():
+    s = Script("Iron Tread arena")
+    # A 160 x 160 m concrete apron with a 2 m wall round it, the ground at Z = 0.
+    size, wall, wall_h, slab = 160000, 1000, 2000, 500
+    s.box("Ground", size, size, slab, corner=[-size / 2, -size / 2, -slab])
+    h = size / 2
+    s.box("Wall N", size + 2 * wall, wall, wall_h, corner=[-h - wall, h, 0])
+    s.box("Wall S", size + 2 * wall, wall, wall_h, corner=[-h - wall, -h - wall, 0])
+    s.box("Wall E", wall, size, wall_h, corner=[h, -h, 0])
+    s.box("Wall W", wall, size, wall_h, corner=[-h - wall, -h, 0])
+    walls = ["Wall N", "Wall S", "Wall E", "Wall W"]
+    s.material(["Ground"] + walls, "Concrete")
+    s.colour(["Ground"], "#6f6a57", 0.0, 0.95)
+    s.colour(walls, "#9a968c", 0.0, 0.9)
+    return s
+
+
 DESIGNS = {
     "heavy-tank": heavy_tank,
     "light-tank": light_tank,
     "boulder": rock,
     "bunker": bunker,
     "tank-trap": tank_trap,
+    "shell": shell,
+    "blast": blast,
+    "arena": arena,
 }
