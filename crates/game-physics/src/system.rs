@@ -155,7 +155,7 @@ struct Rest {
 /// Pairs of bodies that never touch: the parts of one articulated object (their designs were
 /// built to fit), and the bodies of one chain of scene joints.
 struct Filter<'a> {
-    groups: &'a BTreeMap<RigidBodyHandle, ObjectId>,
+    groups: &'a BTreeMap<(u32, u32), ObjectId>,
 }
 
 impl PhysicsHooks for Filter<'_> {
@@ -168,7 +168,7 @@ impl PhysicsHooks for Filter<'_> {
             {
                 return None;
             }
-            if let (Some(a), Some(b)) = (self.groups.get(&ha), self.groups.get(&hb))
+            if let (Some(a), Some(b)) = (self.groups.get(&ha.into_raw_parts()), self.groups.get(&hb.into_raw_parts()))
                 && a == b
             {
                 return None;
@@ -275,7 +275,8 @@ pub struct PhysicsSystem {
     bodies: BTreeMap<ObjectId, Built>,
     scene_joints: BTreeMap<ObjectId, SceneJoint>,
     rest: BTreeMap<ObjectId, Rest>,
-    groups: BTreeMap<RigidBodyHandle, ObjectId>,
+    /// The chain root of each jointed body, keyed by its handle's raw parts (handles are not `Ord`).
+    groups: BTreeMap<(u32, u32), ObjectId>,
     vehicles: BTreeMap<ObjectId, (f64, f64)>,
     touching: BTreeMap<(ObjectId, ObjectId), f64>,
     inside: BTreeSet<(ObjectId, ObjectId)>,
@@ -1262,9 +1263,9 @@ impl PhysicsSystem {
             if collide {
                 continue;
             }
-            self.groups.insert(s.child_handle, s.root);
+            self.groups.insert(s.child_handle.into_raw_parts(), s.root);
             if let Some(p) = s.parent_handle {
-                self.groups.insert(p, s.root);
+                self.groups.insert(p.into_raw_parts(), s.root);
             }
         }
         for w in warnings {
