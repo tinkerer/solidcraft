@@ -129,6 +129,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("game-script", Class::Layer(2)),
     ("game-session", Class::Layer(2)),
     ("game-physics", Class::Layer(2)),
+    // sound clips, procedural synthesis, the mixer and the audio director for the game world
+    ("game-audio", Class::Layer(2)),
     // baking CAD designs into a game bundle goes through the engine
     ("game-build", Class::Layer(4)),
     // the game renderer and the editor's panels, used by the UI

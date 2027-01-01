@@ -7783,6 +7783,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "solidcraft-game-audio"
+version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "log",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "solidcraft-game-build"
 version = "0.79.0"
 dependencies = [

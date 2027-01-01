@@ -1,0 +1,18 @@
+[package]
+name = "solidcraft-game-audio"
+description = "Game audio: sound clips (WAV and procedural synthesis), 3D panning from the listening camera, a software mixer, and the director that turns audio sources and behaviour requests into voices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# det: the platform-independent transcendental functions clippy.toml asks app crates to use
+cad-geom = { workspace = true }
+log = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+solidcraft-game-core = { workspace = true }
+thiserror = { workspace = true }

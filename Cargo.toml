@@ -14,6 +14,7 @@ authors = ["SolidCraft contributors"]
 repository = "https://github.com/bherbruck/solidcraft"
 
 [workspace.dependencies]
+solidcraft-game-audio = { path = "crates/game-audio" }
 solidcraft-game-core = { path = "crates/game-core" }
 solidcraft-game-material = { path = "crates/game-material" }
 solidcraft-game-erp = { path = "crates/game-erp" }
