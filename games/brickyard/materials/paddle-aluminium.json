@@ -1,0 +1,13 @@
+{
+ "id": "paddle-aluminium",
+ "name": "Anodised aluminium",
+ "description": "The paddle: satin aluminium with a clear coat (CAD material Aluminum).",
+ "cad_material": "Aluminum",
+ "surface": {
+  "base_color": "#d8dde3",
+  "metallic": 1.0,
+  "roughness": 0.3,
+  "clearcoat": 0.6,
+  "clearcoat_roughness": 0.1
+ }
+}

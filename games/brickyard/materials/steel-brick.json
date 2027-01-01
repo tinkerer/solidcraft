@@ -1,0 +1,37 @@
+{
+ "id": "steel-brick",
+ "name": "Steel brick",
+ "description": "Brushed steel plate. Brickyard's three-hit brick (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "brushed",
+  "metallic": 1.0,
+  "roughness": 0.3
+ },
+ "textures": {
+  "brushed": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "brushed_metal",
+     "base": "#7d8894",
+     "streaks": 0.8,
+     "seed": 17
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 0.06
+  }
+ }
+}
