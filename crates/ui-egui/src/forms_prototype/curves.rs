@@ -145,7 +145,7 @@ fn start(app: &mut SolveApp, ctx: &egui::Context) {
     let tolerance = f64::from_bits(key.tolerance);
     let (tx, done) = std::sync::mpsc::channel();
     let wake = ctx.clone();
-    match std::thread::Builder::new().name("form-source-curves".into()).spawn(move || {
+    match solidcraft_engine::kernel::kernel_thread("form-source-curves").spawn(move || {
         let _ = tx.send(compute(&session, tolerance));
         wake.request_repaint();
     }) {
@@ -261,6 +261,16 @@ pub(super) fn poll_for_test(app: &mut SolveApp) {
     poll(app);
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+/// Tests: wait for the source curves (see [`super::wait_for_workers`]).
+pub(super) fn wait_for_worker(app: &mut SolveApp) {
+    if let Some(pending) = app.forms_prototype.curves.pending.as_mut() {
+        match pending.injected.as_mut() {
+            Some(injected) => super::wait_for_answer(injected),
+            None => super::wait_for_answer(&mut pending.done),
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

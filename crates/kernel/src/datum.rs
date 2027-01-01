@@ -28,6 +28,15 @@ fn unbuilt(what: &str) -> KernelError {
     KernelError::Failed(format!("{what}: {NO_KERNEL}"))
 }
 
+/// The record curves of path segments, each with its interval, in order.
+///
+/// # Errors
+/// Always, in the stub build: the curves are a kernel's.
+#[cfg(not(feature = "solidcore"))]
+pub fn record_curves(segs: &[crate::PathSeg]) -> Result<Vec<(Curve, [f64; 2])>> {
+    Err(unbuilt("record_curves"))
+}
+
 /// The record of an exact body: a mesh body has no exact edges.
 #[cfg(feature = "solidcore")]
 fn exact_record(b: &Body) -> Result<&solidcraft_kernel_api::record::brep::Brep> {
@@ -138,6 +147,21 @@ pub fn plane_through_points(a: Vec3, b: Vec3, c: Vec3) -> Result<Plane> {
         Which::Solidcore => Ok(Solidcore.plane_through_points(a, b, c)?),
         #[cfg(not(feature = "solidcore"))]
         Which::Stub => Err(unbuilt("plane_through_points")),
+    }
+}
+
+/// The plane nearest three or more points, and the root mean square and the largest of their
+/// distances from it: for three points [`plane_through_points`] and 0, for more the least-squares
+/// plane.
+///
+/// # Errors
+/// The construction's refusal ([`KernelError::Datum`]), or a number not finite.
+pub fn plane_nearest_points(points: &[Vec3]) -> Result<(Plane, f64, f64)> {
+    match which(OpKind::Datum) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Ok(Solidcore.plane_nearest_points(points)?),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(unbuilt("plane_nearest_points")),
     }
 }
 

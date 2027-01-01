@@ -7,7 +7,7 @@ use cad_values::{Loop2, Plane, Region2, Seg2, Vec2, Vec3};
 use solidcraft_kernel::*;
 use solidcraft_math::prelude::*;
 
-use crate::lip::{raise_band, rim_band};
+use crate::lip::{raise_band, rim_band, rim_band_solid};
 
 fn rel(a: f64, b: f64) -> f64 {
     (a - b).abs() / b.abs().max(1e-12)
@@ -48,12 +48,12 @@ fn raise_band_outside_a_round_rim_keeps_its_wall_form_under_its_edges() {
         let sh = shell(&b, &[Vec3::new(0.0, 0.0, 20.0)], 4.0).unwrap();
         let v0 = measure(&sh).unwrap().volume;
         let lip = crate::lip::raise_band(&sh, Vec3::new(r - 2.0, 0.0, 20.0), 2.0, 4.0, true).unwrap();
-        let rec = solidcraft_kernel::native::brep_record(&lip).unwrap();
+        let rec = solidcraft_kernel::brep_record(&lip).unwrap();
         for (fi, f) in rec.faces.iter().enumerate() {
             for l in &f.loops {
                 let Loop::Edges { edges } = l else { continue };
                 for u in edges {
-                    let pts: Vec<[f64; 2]> = match &u.pcurve {
+                    let pts: Vec<[f64; 2]> = match &*u.pcurve {
                         Curve2::Spline { points, .. } => points.clone(),
                         Curve2::RationalSpline { homogeneous, .. } => homogeneous.iter().map(|h| [h[0] / h[2], h[1] / h[2]]).collect(),
                     };
@@ -145,6 +145,75 @@ fn raise_band_on_a_sloped_rim_of_ellipses_is_refused_as_not_supported_yet() {
     let text = raise_band(&sloped, at, 1.5, 3.0, false).unwrap_err().to_string();
     assert!(text.contains("not supported yet") && text.contains("ellipse"), "{text}");
     assert!(raise_band(&ring, Vec3::new(-26.0, 0.0, 20.0), 1.5, 3.0, false).is_ok());
+}
+
+/// The length of the ellipse with half axes `a` and `b`: the trapezoidal rule, which on a whole
+/// turn converges faster than any power of its step.
+fn ellipse_length(a: f64, b: f64) -> f64 {
+    let n = 2000;
+    let speed = |i: i32| (2.0 * PI * f64::from(i) / f64::from(n)).det_sin_cos();
+    let sum: f64 = (0..n).map(speed).map(|(s, c)| ((a * s).det_powi(2) + (b * c).det_powi(2)).sqrt()).sum();
+    sum * 2.0 * PI / f64::from(n)
+}
+
+/// #11436: the band along a rim of ellipses, as a tube of radii 25 and 30 cut at a slope has. In the
+/// plane of the cut the tube's circle of radius r is an ellipse with half axes r / cos and r, and
+/// the band beside it, `w` wide, is as large as its length times w and π·w² more outside it, less
+/// inside it (Steiner's formula). Raised square to the rim and joined it adds that times its
+/// height, in one body.
+#[test]
+fn a_band_on_a_sloped_rim_of_ellipses_is_raised_and_joined() {
+    let ring = Region2 { outer: Loop2::circle(Vec2::ZERO, 30.0), holes: vec![Loop2::circle(Vec2::ZERO, 25.0)] };
+    let ring = extrude(&Plane::XY, &[ring], 0.0, 80.0).unwrap().pop().unwrap();
+    for degrees in [5.0f64, 20.0, 45.0] {
+        let tilt = degrees.to_radians();
+        let cut = Plane { origin: Vec3::new(0.0, 0.0, 40.0), x: Vec3::new(tilt.det_cos(), 0.0, -tilt.det_sin()), y: Vec3::Y };
+        let sloped = half_space(&ring, &cut, false).unwrap().0.unwrap();
+        let v0 = measure(&sloped).unwrap().volume;
+        let at = Vec3::new(-27.0, 0.0, 40.0 + 27.0 * tilt.det_tan());
+        for (outside, radius, more) in [(false, 25.0, PI), (true, 30.0, -PI)] {
+            for (w, h) in [(1.5, 3.0), (2.0, 2.0)] {
+                let case = format!("{degrees}° outside {outside} {w} × {h}");
+                let band = rim_band_solid(&sloped, at, w, h, outside).unwrap_or_else(|e| panic!("{case}: {e}"));
+                assert_eq!(band.len(), 1, "{case}");
+                let want = (ellipse_length(radius / tilt.det_cos(), radius) * w + more * w * w) * h;
+                let v = measure(&band[0]).unwrap().volume;
+                assert!(rel(v, want) < 2e-6, "{case}: the band {v} vs {want}");
+                let lip = union_all(&[&sloped, &band[0]]).unwrap_or_else(|e| panic!("{case}: {e}"));
+                let v = measure(&lip).unwrap().volume;
+                assert!((v - v0 - want).abs() < 2e-6 * want, "{case}: {v} vs {}", v0 + want);
+                assert!(lip.validity().is_empty(), "{case}: {:?}", lip.validity());
+                assert_eq!((lip.shell_count(), lip.material_region_count()), (1, 1), "{case}");
+            }
+        }
+    }
+}
+
+/// Down into the body, as a groove is cut, beside an ellipse that a straight wall stands on: the
+/// band's area times its depth comes off. A rim of lines and arcs takes its profile extruded.
+#[test]
+fn a_band_reaches_down_along_an_ellipse_and_along_arcs() {
+    let quarter = |a: Vec2, apex: Vec2, b: Vec2| Seg2::Conic { a, apex, b, w: std::f64::consts::FRAC_1_SQRT_2 };
+    let ellipse = |x: f64, y: f64| {
+        let (e, n) = (Vec2::new(x, 0.0), Vec2::new(0.0, y));
+        Loop2 { segs: vec![quarter(e, e + n, n), quarter(n, n - e, -e), quarter(-e, -e - n, -n), quarter(-n, e - n, e)] }
+    };
+    let oval = Region2 { outer: ellipse(30.0, 20.0), holes: vec![ellipse(24.0, 14.0)] };
+    let round = Region2 { outer: Loop2::circle(Vec2::ZERO, 30.0), holes: vec![Loop2::circle(Vec2::ZERO, 24.0)] };
+    for (region, lengths) in
+        [(oval, [ellipse_length(24.0, 14.0), ellipse_length(30.0, 20.0)]), (round, [ellipse_length(24.0, 24.0), ellipse_length(30.0, 30.0)])]
+    {
+        let tube = extrude(&Plane::XY, &[region], 0.0, 20.0).unwrap().pop().unwrap();
+        let v0 = measure(&tube).unwrap().volume;
+        for (outside, length, more) in [(false, lengths[0], PI), (true, lengths[1], -PI)] {
+            let band = rim_band_solid(&tube, Vec3::new(27.0, 0.0, 20.0), 2.0, -3.0, outside).unwrap();
+            let want = (length * 2.0 + more * 4.0) * 3.0;
+            let cut = boolean(&tube, &band[0], BoolOp::Cut).unwrap().unwrap();
+            let v = measure(&cut).unwrap().volume;
+            assert!((v0 - v - want).abs() < 2e-6 * want, "outside {outside}: {} vs {want}", v0 - v);
+            assert!(cut.validity().is_empty(), "outside {outside}: {:?}", cut.validity());
+        }
+    }
 }
 
 /// #21608: a shelled D, three sides of a 60 × 40 rectangle closed by an arc that meets them at
@@ -369,4 +438,65 @@ fn a_kernel_holding_the_body_raises_its_band_itself() {
     let held = Body::held(Arc::new(Held(sh.clone())));
     let refused = api::asked::with(kernel, || raise_band(&held, at, 1.0, 1.5, false)).expect_err("an open band is refused");
     assert!(refused.to_string().contains("raising a band: shell 0 is open"), "{refused}");
+}
+
+/// The circular rim extends beyond the display mesh's straight boundary chords.
+#[test]
+fn raise_band_on_exact_rim_beyond_display_chord() {
+    let ring = Region2 { outer: Loop2::circle(Vec2::ZERO, 20.0), holes: vec![Loop2::circle(Vec2::ZERO, 18.0)] };
+    let body = extrude(&Plane::XY, &[ring], 0.0, 10.0).unwrap().pop().unwrap();
+    // Use the old picker's chord tolerance to locate a gap between its polygon and the circle.
+    let mesh = body.mesh(&MeshTolerance::chord((body.size() * 1e-3).max(1e-3))).unwrap();
+    let midpoint = mesh
+        .triangles
+        .iter()
+        .filter_map(|t| mesh.tri(t))
+        .flat_map(|[a, b, c]| [(a, b), (b, c), (c, a)])
+        .filter(|(a, b)| [a, b].iter().all(|p| (p.z - 10.0).abs() < 1e-8 && (p.x * p.x + p.y * p.y - 400.0).abs() < 1e-6))
+        .map(|(a, b)| (a + b) * 0.5)
+        .min_by(|a, b| (a.x * a.x + a.y * a.y).total_cmp(&(b.x * b.x + b.y * b.y)))
+        .unwrap();
+    let radius = (midpoint.x * midpoint.x + midpoint.y * midpoint.y).sqrt();
+    assert!(radius < 19.999, "the display chord must leave a gap");
+    let pick_radius = (20.0 + radius) * 0.5;
+    let at = Vec3::new(midpoint.x * pick_radius / radius, midpoint.y * pick_radius / radius, 10.0);
+    let lip = raise_band(&body, at, 0.5, 2.0, true).unwrap();
+    assert!(lip.validity().is_empty(), "{:?}", lip.validity());
+    // Base: pi*(20²-18²)*10 = 760*pi. Outside band:
+    // pi*(20²-19.5²)*2 = 39.5*pi. Total = 799.5*pi.
+    let want = 799.5 * PI;
+    let volume = measure(&lip).unwrap().volume;
+    assert!(rel(volume, want) < 1e-5, "{volume} vs {want}");
+}
+
+/// Rounded picks and picks in an inner display chord gap retain the old reach.
+#[test]
+fn raise_band_within_legacy_rim_reach() {
+    let ring = Region2 { outer: Loop2::circle(Vec2::ZERO, 20.0), holes: vec![Loop2::circle(Vec2::ZERO, 18.0)] };
+    let body = extrude(&Plane::XY, &[ring], 0.0, 10.0).unwrap().pop().unwrap();
+    let reach = (body.size() * 1e-3).max(1e-3);
+    let mesh = body.mesh(&MeshTolerance::chord(reach)).unwrap();
+    let midpoint = mesh
+        .triangles
+        .iter()
+        .filter_map(|t| mesh.tri(t))
+        .flat_map(|[a, b, c]| [(a, b), (b, c), (c, a)])
+        .filter(|(a, b)| [a, b].iter().all(|p| (p.z - 10.0).abs() < 1e-8 && (p.x * p.x + p.y * p.y - 324.0).abs() < 1e-6))
+        .map(|(a, b)| (a + b) * 0.5)
+        .min_by(|a, b| (a.x * a.x + a.y * a.y).total_cmp(&(b.x * b.x + b.y * b.y)))
+        .unwrap();
+    let radius = (midpoint.x * midpoint.x + midpoint.y * midpoint.y).sqrt();
+    assert!(radius < 17.999, "the inner display chord must leave a gap");
+    let pick_radius = (18.0 + radius) * 0.5;
+    assert!(18.0 - pick_radius < reach, "the chord gap must be within the old reach");
+    let hole_gap = Vec3::new(midpoint.x * pick_radius / radius, midpoint.y * pick_radius / radius, 10.0);
+    for at in [Vec3::new(19.0, 0.0, 10.0 + 0.5 * reach), hole_gap] {
+        let lip = raise_band(&body, at, 0.5, 2.0, true).unwrap();
+        assert!(lip.validity().is_empty(), "{:?}", lip.validity());
+        // Base: pi*(20²-18²)*10 = 760*pi. Outside band:
+        // pi*(20²-19.5²)*2 = 39.5*pi. Total = 799.5*pi.
+        let want = 799.5 * PI;
+        let volume = measure(&lip).unwrap().volume;
+        assert!(rel(volume, want) < 1e-5, "pick {at:?}: {volume} vs {want}");
+    }
 }

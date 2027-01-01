@@ -30,6 +30,7 @@ fn schemas_and_the_key_check_agree() {
             "occurrences",
             "point_clouds",
             "preserve_projection_link",
+            "to_marker",
         ],
     );
 }
@@ -112,6 +113,7 @@ fn the_schema_takes_every_selection_item() {
     let point = cad_values::Vec3::new(1.0, 2.0, 3.0);
     let all = [
         Sel::Occurrence { path: vec![1, 2] },
+        Sel::JointOrigin { name: "Seat".into() },
         Sel::Body { name: "B".into() },
         Sel::Edge { body: "B".into(), index: 0, point },
         Sel::Face { body: "B".into(), index: 1, point },
@@ -124,6 +126,7 @@ fn the_schema_takes_every_selection_item() {
         Sel::ExternalSketchCurve { sketch: 2, id: "c1".into() },
         Sel::ExternalSketchPoint { sketch: 2, id: "p1".into() },
         Sel::SketchConstraint { id: "k1".into() },
+        Sel::SketchPattern { id: "pat1".into() },
         Sel::Profile { sketch: 2, index: 0 },
         Sel::Plane { name: "XY".into(), feature: None },
         Sel::ConstructionPoint { name: "P".into(), feature: None },
@@ -135,7 +138,13 @@ fn the_schema_takes_every_selection_item() {
         assert!(conforms(schema, schema, &json!({"items": [item]})), "{item}");
         assert!(serde_json::from_value::<SelectionItems>(json!([item])).is_ok(), "{item}");
     }
+    for raw in [json!({"type": "sketch_point", "id": "p1", "sketch": 2}), json!({"type": "sketch_point", "id": "p1", "sketch": null})] {
+        assert!(conforms(schema, schema, &json!({"items": [raw]})), "{raw}");
+        assert!(serde_json::from_value::<SelectionItems>(json!([raw])).is_ok(), "{raw}");
+    }
     let takes = |p: Value, takes: bool| assert_eq!(conforms(schema, schema, &p), takes, "{p}");
+    takes(json!({"items": [{"type": "sketch_point", "id": "p1", "sketch": -1}]}), false);
+    takes(json!({"items": [{"type": "sketch_point", "id": "p1", "sketch": "a"}]}), false);
     takes(json!({}), true);
     takes(
         json!({"items": [], "components": ["A", 2], "occurrences": [1], "canvases": ["C"], "point_clouds": [3], "joints": ["J", 4], "dry_run": true}),
@@ -143,6 +152,7 @@ fn the_schema_takes_every_selection_item() {
     );
     takes(json!({"items": [{"type": "nothing"}]}), false);
     takes(json!({"items": [{"type": "body"}]}), false);
+    takes(json!({"items": [{"type": "joint_origin"}]}), false);
     takes(json!({"items": "all"}), false);
     takes(json!({"joints": [true]}), false);
     takes(json!({"dry_run": "yes"}), false);
