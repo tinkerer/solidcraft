@@ -9,7 +9,7 @@ The plan is [GameEngine.md](../../../GameEngine.md). Each workstream keeps its p
 | 2 | [Logic Graphs](logic-graphs.md) | `crates/game-logic`: visual behaviour graphs, their node library, type checks and interpreter. | not started |
 | 3 | [TypeScript and Rust behaviours](scripting.md) | `crates/game-script`: TypeScript behaviours on the embedded runtime, Rust behaviours, the typed game API. | not started |
 | 4 | [Material engine](materials.md) | `crates/game-material`: physical + PBR materials, UV mapping, texture sets, shader graphs to WGSL. | not started |
-| 5 | [Game renderer](rendering.md) | `crates/game-render`: wgpu renderer for game scenes, native, WebGPU and WebGL2. | not started |
+| 5 | [Game renderer](rendering.md) | `crates/game-render`: wgpu renderer for game scenes, native, WebGPU and WebGL2. | in progress |
 | 6 | [Shared session and windows](session.md) | `crates/game-session`: one session for Scene Editor, GameObject Editor and Game View windows. | not started |
 | 7 | [Editor panels](editor.md) | `crates/game-editor`: hierarchy, inspector, Logic Graph canvas, material editor, gizmos, Game View panel. | not started |
 | 8 | [Build pipeline](build.md) | `crates/game-build` and `solidcraft-cli game build`: bake CAD, pack `.scgame`, emit native and web players. | not started |
