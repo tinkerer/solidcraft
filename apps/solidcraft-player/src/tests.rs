@@ -599,6 +599,11 @@ fn iron_tread(edit: impl FnOnce(&mut serde_json::Value)) -> Player {
     for name in ["rules", "shell", "tank"] {
         files.push((format!("scripts/{name}.ts"), std::fs::read(format!("{root}scripts/{name}.ts")).unwrap()));
     }
+    for entry in std::fs::read_dir(format!("{root}sounds")).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        files.push((format!("sounds/{name}"), std::fs::read(&path).unwrap()));
+    }
     let bundle = Bundle::from_files(files, "iron-tread").unwrap();
     let mut player = Player::new(bundle, None, &default_providers()).unwrap();
     assert!(player.unhandled.is_empty(), "{:?}", player.unhandled);
@@ -669,6 +674,37 @@ fn iron_tread_drives_turns_the_turret_and_fires() {
     steps(&mut p, n, &[]);
     assert_eq!(count(&p, "message:shell_hit"), 1, "the shell lands somewhere");
     assert!(!p.world.scene.objects.iter().any(|o| o.name == "Shell"));
+}
+
+#[test]
+fn iron_tread_sounds_its_engines_cannon_and_shells() {
+    let mut p = iron_tread(|_| {});
+    let mut audio = crate::audio::OfflineAudio::new(false);
+    let dt = p.world.scene.settings.fixed_dt;
+    let mut play = |p: &mut Player, n: usize, hold: &[&str]| {
+        for _ in 0..n {
+            steps(p, 1, hold);
+            let sounds = p.audio_commands(dt);
+            audio.frame(&p.audio, &sounds, dt);
+        }
+    };
+    let n = secs(&p, 1.5);
+    play(&mut p, n, &["key:W"]);
+    play(&mut p, 2, &["key:Space"]);
+    let n = secs(&p, 2.0);
+    play(&mut p, n, &[]);
+    let r = audio.report(&p.audio);
+    assert!(r.problems.is_empty() && r.refused == 0, "{r:?}");
+    let tanks = p.world.scene.objects.iter().filter(|o| o.has_tag("tank")).count() as u64;
+    // Every tank's engine, the cannon and the shell landing.
+    assert!(r.plays >= tanks + 2, "{tanks} tanks: {r:?}");
+    assert!(r.sets >= 2, "the player's engine follows its throttle: {r:?}");
+    assert_eq!(r.voices_started, r.plays, "the mixer played every sound: {r:?}");
+    assert!(r.peak > 0.05 && r.peak < 1.0, "{r:?}");
+    assert!(
+        count(&p, "message:audio.play") >= 2
+            && p.recent.iter().all(|e| !matches!(e, game_core::GameEvent::Message { name, .. } if name.starts_with("audio.")))
+    );
 }
 
 #[test]

@@ -31,7 +31,7 @@ pub struct Player {
     started: bool,
     /// Events seen, by kind (`spawned`, `collision`, message names as `message:<name>`).
     pub event_counts: BTreeMap<String, u64>,
-    /// The last [`RECENT_EVENTS`] events, oldest first.
+    /// The last [`RECENT_EVENTS`] events, oldest first (sound requests left out).
     pub recent: Vec<GameEvent>,
     /// What the game plays (audio sources and the `audio.*` requests of behaviours).
     pub audio: AudioDirector,
@@ -172,6 +172,11 @@ impl Player {
             }
             if self.audio_events.len() < MAX_AUDIO_EVENTS {
                 self.audio_events.push(e.clone());
+            }
+            // Sound requests (an engine's rpm every few steps) would crowd the game's own events
+            // out of the short recent list; they are still counted above.
+            if matches!(&e, GameEvent::Message { name, .. } if name.starts_with("audio.")) {
+                continue;
             }
             if self.recent.len() >= RECENT_EVENTS {
                 self.recent.remove(0);
