@@ -31,7 +31,7 @@ impl BakedMesh {
         if self.normals.len() != n || (!self.uvs.is_empty() && self.uvs.len() != n) {
             return Err(GameError::Invalid("normals or uvs do not match positions".into()));
         }
-        if self.indices.len() % 3 != 0 || self.indices.iter().any(|&i| i as usize >= n) {
+        if !self.indices.len().is_multiple_of(3) || self.indices.iter().any(|&i| i as usize >= n) {
             return Err(GameError::Invalid("triangle indices out of range".into()));
         }
         if !self.triangle_faces.is_empty()
