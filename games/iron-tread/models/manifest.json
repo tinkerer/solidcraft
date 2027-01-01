@@ -38,6 +38,42 @@
    "interferences": 0,
    "interference_check_complete": true
   },
+  "bar": {
+   "title": "Iron Tread gauge bar",
+   "file": "models/bar.sc",
+   "source": "models/src/bar.json",
+   "thumbnail": "models/thumbs/bar.png",
+   "mass_kg": 10.6,
+   "center_of_mass_mm": [
+    500.0,
+    0.0,
+    0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     0.0,
+     -50.0,
+     -50.0
+    ],
+    "max": [
+     1000.0,
+     50.0,
+     50.0
+    ]
+   },
+   "size_mm": [
+    1000.0,
+    100.0,
+    100.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "ABS Plastic": 10.6
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
   "blast": {
    "title": "Iron Tread blast",
    "file": "models/blast.sc",

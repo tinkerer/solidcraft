@@ -5,6 +5,7 @@
 | games/brickyard/models/thumbs/brick.png | SolidCraft contributors | Original: rendered by `solidcraft-cli snapshot` from games/brickyard/models/brick.sc (games/tools/build_models.py) | MIT OR Apache-2.0 |
 | games/brickyard/models/thumbs/paddle.png | SolidCraft contributors | Original: rendered by `solidcraft-cli snapshot` from games/brickyard/models/paddle.sc (games/tools/build_models.py) | MIT OR Apache-2.0 |
 | games/iron-tread/models/thumbs/arena.png | SolidCraft contributors | Original: rendered by `solidcraft-cli snapshot` from games/iron-tread/models/arena.sc (games/tools/build_models.py) | MIT OR Apache-2.0 |
+| games/iron-tread/models/thumbs/bar.png | SolidCraft contributors | Original: rendered by `solidcraft-cli snapshot` from games/iron-tread/models/bar.sc (games/tools/build_models.py) | MIT OR Apache-2.0 |
 | games/iron-tread/models/thumbs/blast.png | SolidCraft contributors | Original: rendered by `solidcraft-cli snapshot` from games/iron-tread/models/blast.sc (games/tools/build_models.py) | MIT OR Apache-2.0 |
 | games/iron-tread/models/thumbs/boulder.png | SolidCraft contributors | Original: rendered by `solidcraft-cli snapshot` from games/iron-tread/models/boulder.sc (games/tools/build_models.py) | MIT OR Apache-2.0 |
 | games/iron-tread/models/thumbs/bunker.png | SolidCraft contributors | Original: rendered by `solidcraft-cli snapshot` from games/iron-tread/models/bunker.sc (games/tools/build_models.py) | MIT OR Apache-2.0 |

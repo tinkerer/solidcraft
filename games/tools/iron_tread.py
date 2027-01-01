@@ -116,6 +116,16 @@ def arena():
     return s
 
 
+def bar():
+    s = Script("Iron Tread gauge bar")
+    # One bar of the driver's gauges (armour, reload, score): 1 m long from X = 0, so the game
+    # sets a gauge's reading by scaling X.
+    s.box("Bar", 1000, 100, 100, corner=[0, -50, -50])
+    s.material(["Bar"], "ABS Plastic")
+    s.colour(["Bar"], "#e0b040", 0.0, 0.6)
+    return s
+
+
 DESIGNS = {
     "heavy-tank": heavy_tank,
     "light-tank": light_tank,
@@ -125,4 +135,5 @@ DESIGNS = {
     "shell": shell,
     "blast": blast,
     "arena": arena,
+    "bar": bar,
 }
