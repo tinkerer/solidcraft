@@ -87,6 +87,7 @@ The conventions match [rendering](rendering.md): +Z up, a camera looks along its
   - `handles(source)` claims its `BehaviourSource` kinds, so they leave the unhandled list.
   - Add the providers to `player::default_providers()`. The order is the step order: input-driven behaviours, then physics.
 - **[build](build.md)** writes the folder or `.scgame` described above. `solidcraft-player --headless --frames N GAME` is its smoke test. The web output is this crate's trunk `dist/` plus a `player.json` (or `game.scgame` with `{"bundle": "game.scgame"}`).
+- **[audio](audio.md)** is linked in: `Player::audio` is the game's `AudioDirector`, and hosts call `player.audio_commands(elapsed)` once a frame. The native window sends the commands to the software mixer, which plays through cpal when built with `--features native-audio`. The web page sends them to WebAudio. A headless run mixes them offline: the report gains an `audio` block, and `--audio-wav FILE` saves what was played.
 - **[session](session.md)** and **[editor-integration](editor-integration.md)**: the editor's Game View can reuse `Player`, `FrameScene` and `Renderer` unchanged. Only the host loop differs.
 
 ## API
