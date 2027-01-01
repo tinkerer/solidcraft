@@ -119,8 +119,9 @@ pub const TABLE: &[(&str, Class)] = &[
     // every family to the engine for each program (solidcraft_engine_app::install)
     ("engine-cam", Class::Layer(4)),
     ("engine-app", Class::Layer(4)),
-    // the game engine (GameEngine.md): the data model and world, materials, and the ERP economy
-    ("game-core", Class::Layer(1)),
+    // the game engine (GameEngine.md): the data model and world (L0, so materials at L1 can use
+    // its baked meshes), materials, and the ERP economy
+    ("game-core", Class::Layer(0)),
     ("game-material", Class::Layer(1)),
     ("game-erp", Class::Standalone),
     // behaviours, the shared editor session and physics on the game world
@@ -239,9 +240,11 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     // a stake weld crosses its path's corners the way sheet metal routes them
     &["feature-sheet-metal", "feature-weld"],
     // a command family builds on the engine; engine-app installs every family
-    &["engine", "engine-cam", "engine-app"],
+    &["engine", "engine-cam", "game-build", "engine-app"],
     // the engine's integration tests install every family first (dev only: cargo refuses a normal cycle)
     &["engine-app", "engine"],
+    // game-build's tests bake with every family installed (dev only)
+    &["engine-app", "game-build"],
 ];
 
 fn intra_layer_allowed(from: &str, to: &str) -> bool {

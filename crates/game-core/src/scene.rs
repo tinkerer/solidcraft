@@ -221,32 +221,50 @@ impl Scene {
         if self.objects.len() > MAX_OBJECTS {
             return Err(GameError::TooManyObjects { max: MAX_OBJECTS });
         }
-        let mut parent: BTreeMap<ObjectId, Option<ObjectId>> = BTreeMap::new();
-        for o in &self.objects {
-            if parent.insert(o.id, o.parent).is_some() {
-                return Err(GameError::DuplicateId(o.id));
-            }
-            if o.components.len() > MAX_COMPONENTS {
-                return Err(GameError::TooManyComponents(o.id, MAX_COMPONENTS));
-            }
-            if !o.transform.is_finite() {
-                return Err(GameError::NotFinite { field: "transform" });
-            }
-        }
-        for o in &self.objects {
-            let mut at = o.parent;
-            let mut depth = 0;
-            while let Some(a) = at {
-                let p = parent.get(&a).ok_or(GameError::NoObject(a))?;
-                depth += 1;
-                if a == o.id || depth > MAX_DEPTH {
-                    return Err(GameError::ParentLoop { child: o.id, parent: a });
-                }
-                at = *p;
-            }
-        }
-        Ok(())
+        validate_objects(&self.objects)
     }
+}
+
+/// Unique ids, parents that exist, no loops, finite transforms, component counts within bounds.
+pub(crate) fn validate_objects(objects: &[GameObject]) -> Result<(), GameError> {
+    let mut parent: BTreeMap<ObjectId, Option<ObjectId>> = BTreeMap::new();
+    for o in objects {
+        if parent.insert(o.id, o.parent).is_some() {
+            return Err(GameError::DuplicateId(o.id));
+        }
+        if o.components.len() > MAX_COMPONENTS {
+            return Err(GameError::TooManyComponents(o.id, MAX_COMPONENTS));
+        }
+        if !o.transform.is_finite() {
+            return Err(GameError::NotFinite { field: "transform" });
+        }
+    }
+    // Each object's depth once known, so the walk is linear in the object count.
+    let mut depth: BTreeMap<ObjectId, usize> = BTreeMap::new();
+    for o in objects {
+        let mut chain = vec![o.id];
+        let mut at = o.parent;
+        let base = loop {
+            let Some(a) = at else { break 0 };
+            if let Some(d) = depth.get(&a) {
+                break *d + 1;
+            }
+            let p = parent.get(&a).ok_or(GameError::NoObject(a))?;
+            if chain.contains(&a) || chain.len() > MAX_DEPTH {
+                return Err(GameError::ParentLoop { child: o.id, parent: a });
+            }
+            chain.push(a);
+            at = *p;
+        };
+        for (i, id) in chain.iter().rev().enumerate() {
+            let d = base + i;
+            if d > MAX_DEPTH {
+                return Err(GameError::TooDeep(*id, MAX_DEPTH));
+            }
+            depth.insert(*id, d);
+        }
+    }
+    Ok(())
 }
 
 /// A reusable object template: what the GameObject Editor edits (a tank, a brick, a factory).
@@ -286,19 +304,43 @@ impl Default for Game {
 }
 
 impl Game {
-    /// Reads `game.json`, checking its format and every scene.
+    /// Reads `game.json`: checks its size and format, upgrades an older version (see
+    /// [`crate::format`]), then checks every scene and prefab.
     pub fn from_json(text: &str) -> Result<Game, GameError> {
-        let game: Game = serde_json::from_str(text).map_err(|e| GameError::Format(e.to_string()))?;
-        if game.format != crate::FORMAT {
-            return Err(GameError::Format(format!("format {:?}, expected {:?}", game.format, crate::FORMAT)));
+        if text.len() > crate::format::MAX_GAME_JSON_BYTES {
+            return Err(GameError::Format(format!("the file is larger than {} bytes", crate::format::MAX_GAME_JSON_BYTES)));
         }
-        for s in &game.scenes {
+        let mut value: serde_json::Value = serde_json::from_str(text).map_err(|e| GameError::Format(e.to_string()))?;
+        crate::format::upgrade_game_json(&mut value)?;
+        let game: Game = serde_json::from_value(value).map_err(|e| GameError::Format(e.to_string()))?;
+        game.validate()?;
+        Ok(game)
+    }
+
+    /// Checks a whole game: every scene and prefab, unique scene and prefab names, and a start
+    /// scene that exists.
+    pub fn validate(&self) -> Result<(), GameError> {
+        if self.format != crate::FORMAT {
+            return Err(GameError::Format(format!("format {:?}, expected {:?}", self.format, crate::FORMAT)));
+        }
+        let mut names = BTreeSet::new();
+        for s in &self.scenes {
+            if !names.insert(s.name.as_str()) {
+                return Err(GameError::Invalid(format!("two scenes are named {:?}", s.name)));
+            }
             s.validate()?;
         }
-        if !game.start_scene.is_empty() && game.scene(&game.start_scene).is_none() {
-            return Err(GameError::NoScene(game.start_scene.clone()));
+        let mut names = BTreeSet::new();
+        for p in &self.prefabs {
+            if !names.insert(p.name.as_str()) {
+                return Err(GameError::Invalid(format!("two prefabs are named {:?}", p.name)));
+            }
+            p.validate()?;
         }
-        Ok(game)
+        if !self.start_scene.is_empty() && self.scene(&self.start_scene).is_none() {
+            return Err(GameError::NoScene(self.start_scene.clone()));
+        }
+        Ok(())
     }
 
     pub fn to_json(&self) -> Result<String, GameError> {

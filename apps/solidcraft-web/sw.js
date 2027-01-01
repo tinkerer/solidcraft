@@ -345,6 +345,9 @@ async function asset(event) {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (RETIRE || request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  // Other sites hosted under this one (the factory site, the game engine build with its own
+  // service worker) are not this app's files: leave them to the network.
+  if (/^\/(factory|game)(\/|$)/.test(new URL(request.url).pathname)) return;
   const path = request.url.split(/[?#]/)[0];
   const start = request.mode === "navigate" && (path === url("") || path === url("index.html"));
   event.respondWith(start ? launchOrKept(event) : asset(event));

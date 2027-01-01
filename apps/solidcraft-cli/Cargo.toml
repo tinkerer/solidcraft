@@ -75,6 +75,8 @@ solidcraft-viewport = { workspace = true }
 solidcraft-engine = { workspace = true, features = ["plugins"] }
 solidcraft-engine-app = { workspace = true }
 solidcraft-exchange = { workspace = true }
+# `game build` and `game bake` (GameEngine.md)
+solidcraft-game-build = { workspace = true }
 solidcraft-gpu = { workspace = true }
 solidcraft-mcp = { workspace = true }
 solidcraft-kernel-probe = { workspace = true, optional = true }

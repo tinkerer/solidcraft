@@ -1,0 +1,123 @@
+{
+ "title": "Iron Tread tank trap",
+ "generator": "games/tools/build_models.py (iron_tread.tank_trap)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1800,
+    "width": 180,
+    "height": 180,
+    "operation": "new",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "body_name": "Beam X",
+    "name": "Beam X"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 180,
+    "width": 1800,
+    "height": 180,
+    "operation": "join",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "targets": [
+     "Beam X"
+    ],
+    "name": "Beam Y"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 180,
+    "width": 180,
+    "height": 1800,
+    "operation": "join",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "targets": [
+     "Beam X"
+    ],
+    "name": "Beam Z"
+   }
+  },
+  {
+   "command": "body.rename",
+   "params": {
+    "body": "Beam X",
+    "name": "Tank trap"
+   }
+  },
+  {
+   "command": "solid.move",
+   "params": {
+    "bodies": [
+     "Tank trap"
+    ],
+    "axis": [
+     1,
+     -1,
+     0
+    ],
+    "angle": "54.7356 deg",
+    "origin": [
+     0,
+     0,
+     0
+    ],
+    "name": "Stand on three points"
+   }
+  },
+  {
+   "command": "solid.move",
+   "params": {
+    "bodies": [
+     "Tank trap"
+    ],
+    "translate": [
+     0,
+     0,
+     623.538
+    ],
+    "name": "Lift onto the ground"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Tank trap"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Tank trap"
+    ],
+    "color": "#5b4a3a",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.7,
+     "roughness": 0.6,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

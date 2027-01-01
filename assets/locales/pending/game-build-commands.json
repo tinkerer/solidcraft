@@ -1,0 +1,14 @@
+{
+  "en": {
+    "cmd.game.bake": "Bake for Game",
+    "cmd.game.build": "Build Game"
+  },
+  "de": {
+    "cmd.game.bake": "Für Spiel backen",
+    "cmd.game.build": "Spiel erstellen"
+  },
+  "fr": {
+    "cmd.game.bake": "Précalculer pour le jeu",
+    "cmd.game.build": "Construire le jeu"
+  }
+}

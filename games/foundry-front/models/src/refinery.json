@@ -1,0 +1,467 @@
+{
+ "title": "Foundry Front refinery",
+ "generator": "games/tools/build_models.py (foundry_front.refinery)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 22000,
+    "width": 16000,
+    "height": 300,
+    "operation": "new",
+    "corner": [
+     -11000,
+     -8000,
+     -300
+    ],
+    "body_name": "Pad",
+    "name": "Pad"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 6000,
+    "height": 5000,
+    "base": [
+     -6000,
+     4000,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Storage tank 1",
+    "name": "Storage tank 1"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      -6000,
+      4000,
+      0
+     ]
+    ],
+    "thickness": 25,
+    "name": "Storage tank 1 wall",
+    "body": "Storage tank 1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 6000,
+    "height": 5000,
+    "base": [
+     -6000,
+     -4000,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Storage tank 2",
+    "name": "Storage tank 2"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      -6000,
+      -4000,
+      0
+     ]
+    ],
+    "thickness": 25,
+    "name": "Storage tank 2 wall",
+    "body": "Storage tank 2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 6000,
+    "height": 5000,
+    "base": [
+     0,
+     -4500,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Storage tank 3",
+    "name": "Storage tank 3"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      0,
+      -4500,
+      0
+     ]
+    ],
+    "thickness": 25,
+    "name": "Storage tank 3 wall",
+    "body": "Storage tank 3"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 2400,
+    "height": 20000,
+    "base": [
+     3500,
+     3500,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Column",
+    "name": "Column"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      3500,
+      3500,
+      0
+     ]
+    ],
+    "thickness": 30,
+    "name": "Column wall",
+    "body": "Column"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 2800,
+    "height": 250,
+    "base": [
+     3500,
+     3500,
+     3500
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "join",
+    "targets": [
+     "Column"
+    ],
+    "name": "Tray ring 1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 2800,
+    "height": 250,
+    "base": [
+     3500,
+     3500,
+     7500
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "join",
+    "targets": [
+     "Column"
+    ],
+    "name": "Tray ring 2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 2800,
+    "height": 250,
+    "base": [
+     3500,
+     3500,
+     11500
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "join",
+    "targets": [
+     "Column"
+    ],
+    "name": "Tray ring 3"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 2800,
+    "height": 250,
+    "base": [
+     3500,
+     3500,
+     15500
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "join",
+    "targets": [
+     "Column"
+    ],
+    "name": "Tray ring 4"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 4000,
+    "width": 3000,
+    "height": 4500,
+    "operation": "new",
+    "corner": [
+     6000,
+     -6500,
+     0
+    ],
+    "body_name": "Furnace",
+    "name": "Furnace"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 900,
+    "height": 14000,
+    "base": [
+     8000,
+     -5000,
+     4500
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Stack",
+    "name": "Stack"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 300,
+    "height": 5213.149,
+    "base": [
+     -2954.216,
+     3839.696,
+     2500
+    ],
+    "axis": [
+     0.999,
+     -0.053,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Pipe 1",
+    "name": "Pipe 1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 300,
+    "height": 7803.718,
+    "base": [
+     -3606.108,
+     -2110.085,
+     2500
+    ],
+    "axis": [
+     0.785,
+     0.62,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Pipe 2",
+    "name": "Pipe 2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 300,
+    "height": 4432.125,
+    "base": [
+     1222.497,
+     -1705.72,
+     2500
+    ],
+    "axis": [
+     0.401,
+     0.916,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Pipe 3",
+    "name": "Pipe 3"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Pad"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Storage tank 1",
+     "Storage tank 2",
+     "Storage tank 3",
+     "Column",
+     "Stack",
+     "Pipe 1",
+     "Pipe 2",
+     "Pipe 3"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Furnace"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Pad"
+    ],
+    "color": "#6f6d68",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Storage tank 1",
+     "Storage tank 2",
+     "Storage tank 3"
+    ],
+    "color": "#d9dcd6",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.6,
+     "roughness": 0.4,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Column",
+     "Stack"
+    ],
+    "color": "#9aa0a6",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.8,
+     "roughness": 0.35,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Pipe 1",
+     "Pipe 2",
+     "Pipe 3"
+    ],
+    "color": "#c9a227",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.7,
+     "roughness": 0.4,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Furnace"
+    ],
+    "color": "#8b3a2b",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

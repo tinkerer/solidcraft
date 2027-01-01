@@ -1,0 +1,42 @@
+{
+  "id": "wood",
+  "name": "Varnished oak",
+  "description": "Oak with growth rings and a thin varnish.",
+  "cad_material": "Oak",
+  "surface": {
+    "base_color": "#ffffff",
+    "base_color_map": "grain",
+    "roughness": 0.6,
+    "clearcoat": 0.3,
+    "clearcoat_roughness": 0.2
+  },
+  "textures": {
+    "grain": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "wood_grain",
+          "rings": 14,
+          "light": "#c99a64",
+          "dark": "#8a5a30",
+          "seed": 7
+        },
+        "size": 512
+      }
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "face_parameters",
+      "normalize": {
+        "mode": "metric"
+      }
+    },
+    "transform": {
+      "scale": [
+        2.0,
+        2.0
+      ]
+    }
+  }
+}

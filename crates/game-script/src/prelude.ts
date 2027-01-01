@@ -1,0 +1,167 @@
+// The game API behaviours call (game.d.ts declares it), written on the host's `__game.*`
+// functions, and the driver that calls a module's hooks for each of its objects in one step.
+// Runs before every behaviour module, in the same global scope.
+(function () {
+  const g: any = globalThis;
+  const h: any = g.__game;
+  delete g.__game;
+
+  const idOf = (o: any): number | null => (o == null ? null : typeof o === "number" ? o : o.id);
+
+  class GameObject {
+    readonly id: number;
+    constructor(id: number) {
+      this.id = id;
+    }
+    get name(): string {
+      const i = h.info(this.id);
+      return i ? i.name : "";
+    }
+    get tags(): string[] {
+      const i = h.info(this.id);
+      return i ? i.tags : [];
+    }
+    get alive(): boolean {
+      return h.info(this.id) != null;
+    }
+    get transform(): any {
+      return h.getTransform(this.id);
+    }
+    set transform(t: any) {
+      h.setTransform(this.id, t);
+    }
+    get position(): number[] {
+      return h.getTransform(this.id).translation;
+    }
+    set position(p: number[]) {
+      h.setTransformPart(this.id, "translation", p);
+    }
+    get rotation(): number[] {
+      return h.getTransform(this.id).rotation;
+    }
+    set rotation(q: number[]) {
+      h.setTransformPart(this.id, "rotation", q);
+    }
+    get worldTransform(): any {
+      return h.worldTransform(this.id);
+    }
+    getComponent(kind: string): any {
+      return h.getComponent(this.id, kind);
+    }
+    setComponent(value: any): void {
+      h.setComponent(this.id, value);
+    }
+    getProperty(name: string): any {
+      const v = h.getProperty(this.id, null, name);
+      return v === null ? undefined : v;
+    }
+    setProperty(name: string, value: any): void {
+      h.setProperty(this.id, null, name, value);
+    }
+    hasTag(tag: string): boolean {
+      return this.tags.indexOf(tag) >= 0;
+    }
+    send(name: string, data?: any): void {
+      h.send(current, name, data === undefined ? null : data, this.id);
+    }
+    despawn(): void {
+      h.despawn(this.id);
+    }
+  }
+
+  class Self extends GameObject {
+    readonly index: number;
+    props: any;
+    state: any;
+    constructor(id: number, index: number, props: any, state: any) {
+      super(id);
+      this.index = index;
+      this.props = props;
+      this.state = state;
+    }
+    getProperty(name: string): any {
+      const v = h.getProperty(this.id, this.index, name);
+      return v === null ? undefined : v;
+    }
+    setProperty(name: string, value: any): void {
+      h.setProperty(this.id, this.index, name, value);
+      this.props[name] = value;
+    }
+  }
+
+  const handle = (id: number | null): GameObject | null => (id == null ? null : new GameObject(id));
+  let current: number | null = null;
+
+  g.world = {
+    find: (name: string) => handle(h.find(name)),
+    findAll: (tag: string) => h.findAll(tag).map((id: number) => new GameObject(id)),
+    get: (id: number) => (h.info(id) == null ? null : new GameObject(id)),
+    spawn: (prefab: string, at?: any, parent?: any) => {
+      const t = Array.isArray(at) ? { translation: at } : at == null ? {} : at;
+      return new GameObject(h.spawn(prefab, t, idOf(parent)));
+    },
+    despawn: (o: any) => h.despawn(idOf(o)),
+    send: (name: string, data?: any, to?: any) => h.send(current, name, data === undefined ? null : data, idOf(to)),
+  };
+  g.input = {
+    action: (name: string) => h.action(name),
+    pressed: (name: string) => h.pressed(name),
+  };
+  g.physics = {
+    applyImpulse: (o: any, impulse: number[], point?: number[]) => h.impulse(current, idOf(o), impulse, point === undefined ? null : point),
+  };
+  const time = { dt: 0, now: 0, frame: 0 };
+  g.time = time;
+  g.random = {
+    next: () => h.random(),
+    range: (lo: number, hi: number) => lo + (hi - lo) * h.random(),
+    int: (lo: number, hi: number) => Math.floor(lo + (hi - lo + 1) * h.random()),
+  };
+
+  const at = /[ (]script\.ts:(\d+):(\d+)/;
+  function failure(hook: string, e: any): any {
+    const m = e && typeof e.stack === "string" ? at.exec(e.stack) : null;
+    const message = e instanceof Error ? e.name + ": " + e.message : "uncaught thrown value " + String(e);
+    return { hook: hook, message: message, line: m ? +m[1] : null, column: m ? +m[2] : null };
+  }
+
+  // One step of one module: every object's events, then its onStep. One object's error is its own:
+  // the others still run.
+  g.__game_drive = function (hooks: any): any {
+    const f = h.frame();
+    time.dt = f.dt;
+    time.now = f.now;
+    time.frame = f.frame;
+    const out: any[] = [];
+    for (const inst of f.instances) {
+      const self = new Self(inst.id, inst.index, inst.props, inst.state);
+      current = inst.id;
+      let error: any = null;
+      const call = (hook: string, args: any[]) => {
+        const fn = hooks[hook];
+        if (error != null || typeof fn !== "function") return;
+        try {
+          fn.apply(undefined, args);
+        } catch (e) {
+          error = failure(hook, e);
+        }
+      };
+      if (inst.start) call("onStart", [self]);
+      for (const ev of inst.events) {
+        if (ev.kind === "collision") call("onCollision", [self, new GameObject(ev.other), ev.impulse]);
+        else if (ev.kind === "trigger") call("onTrigger", [self, new GameObject(ev.other)]);
+        else if (ev.kind === "message") call("onMessage", [self, ev.name, ev.data, handle(ev.from)]);
+      }
+      call("onStep", [self, f.dt]);
+      let state: any = null;
+      try {
+        state = JSON.stringify(self.state === undefined ? {} : self.state);
+      } catch (e) {
+        if (error == null) error = failure("state", e);
+      }
+      out.push({ id: inst.id, index: inst.index, state: state, error: error });
+    }
+    current = null;
+    return out;
+  };
+})();

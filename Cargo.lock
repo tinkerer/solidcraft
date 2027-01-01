@@ -7369,6 +7369,7 @@ dependencies = [
  "solidcraft-engine",
  "solidcraft-engine-app",
  "solidcraft-exchange",
+ "solidcraft-game-build",
  "solidcraft-gpu",
  "solidcraft-kernel",
  "solidcraft-kernel-probe",
@@ -7557,6 +7558,7 @@ dependencies = [
  "serde_json",
  "solidcraft-engine",
  "solidcraft-engine-cam",
+ "solidcraft-game-build",
 ]
 
 [[package]]
@@ -7783,12 +7785,26 @@ dependencies = [
 [[package]]
 name = "solidcraft-game-build"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "solidcraft-engine",
+ "solidcraft-engine-app",
+ "solidcraft-game-core",
+ "tempfile",
+ "thiserror 2.0.21",
+ "zip",
+]
 
 [[package]]
 name = "solidcraft-game-core"
 version = "0.79.0"
 dependencies = [
  "cad-geom",
+ "proptest",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -7797,18 +7813,48 @@ dependencies = [
 [[package]]
 name = "solidcraft-game-editor"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "egui",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "solidcraft-theme",
+ "solidcraft-ui-registry",
+ "solidcraft-ui-text",
+]
 
 [[package]]
 name = "solidcraft-game-erp"
 version = "0.79.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "solidcraft-game-logic"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "solidcraft-game-material"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "naga",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "solidcraft-game-physics"
@@ -7817,14 +7863,44 @@ version = "0.79.0"
 [[package]]
 name = "solidcraft-game-render"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "log",
+ "naga",
+ "pollster 0.4.0",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+ "wgpu",
+]
 
 [[package]]
 name = "solidcraft-game-script"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "craft-script",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_parser",
+ "oxc_span",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+]
 
 [[package]]
 name = "solidcraft-game-session"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "web-sys",
+]
 
 [[package]]
 name = "solidcraft-geom"
@@ -8113,6 +8189,27 @@ dependencies = [
  "solidcraft-dynamics",
  "solidcraft-math",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "solidcraft-player"
+version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "js-sys",
+ "log",
+ "pollster 0.4.0",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "wgpu",
+ "winit",
+ "zip",
 ]
 
 [[package]]

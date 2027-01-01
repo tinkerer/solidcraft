@@ -1,0 +1,154 @@
+{
+ "title": "Brickyard paddle",
+ "generator": "games/tools/build_models.py (brickyard.paddle)",
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PL",
+    "expression": "120 mm",
+    "comment": "paddle length (X)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PW",
+    "expression": "24 mm",
+    "comment": "paddle depth (Y)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PH",
+    "expression": "16 mm",
+    "comment": "paddle height (Z)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PE",
+    "expression": "10 mm",
+    "comment": "plan-view corner radius"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "PR",
+    "expression": "3 mm",
+    "comment": "top edge round"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "name": "Paddle outline"
+   }
+  },
+  {
+   "command": "sketch.draw.dimensioned",
+   "params": {
+    "command": "sketch.rectangle.center",
+    "params": {
+     "center": [
+      0,
+      0
+     ],
+     "corner": [
+      60,
+      12
+     ]
+    },
+    "dimensions": {
+     "width": "PL",
+     "height": "PW"
+    }
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "PH",
+    "operation": "new",
+    "sketch": "Paddle outline",
+    "body_name": "Paddle",
+    "name": "Paddle"
+   }
+  },
+  {
+   "command": "solid.fillet",
+   "params": {
+    "edges": [
+     [
+      60,
+      12,
+      8
+     ],
+     [
+      -60,
+      12,
+      8
+     ],
+     [
+      60,
+      -12,
+      8
+     ],
+     [
+      -60,
+      -12,
+      8
+     ]
+    ],
+    "radius": "PE",
+    "name": "Paddle ends"
+   }
+  },
+  {
+   "command": "solid.fillet",
+   "params": {
+    "edges": [
+     [
+      0,
+      12,
+      16
+     ]
+    ],
+    "radius": "PR",
+    "name": "Paddle rim"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Paddle"
+    ],
+    "material": "Aluminum"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Paddle"
+    ],
+    "color": "#d8dde3",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.9,
+     "roughness": 0.3,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}
