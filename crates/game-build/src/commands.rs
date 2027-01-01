@@ -13,12 +13,17 @@ use crate::DEFAULT_TOLERANCE_MM;
 use crate::bake::{BakeOptions, HullMode, bake_session};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::build::build_game;
-use crate::build::{BuildOptions, BuildReport, Target};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::build::export_game;
+use crate::build::{BuildOptions, BuildReport, ExportOptions, ExportReport, Target};
+use crate::package::Os;
 
 const BAKE: &str = "game.bake";
 const BUILD: &str = "game.build";
+const EXPORT: &str = "game.export";
 const BAKE_CONTRACT: TypedContract<GameBakeParams> = TypedContract::new();
 const BUILD_CONTRACT: TypedContract<GameBuildParams> = TypedContract::new();
+const EXPORT_CONTRACT: TypedContract<GameExportParams> = TypedContract::new();
 
 pub static COMMANDS: &[CommandSpec] = &[
     CommandSpec::new(BAKE, "Bake for Game", solidcraft_engine::checked!("game.bake", bake))
@@ -47,6 +52,23 @@ pub static COMMANDS: &[CommandSpec] = &[
              (none|single|pieces), rebake? (default false: designs whose digest and settings are cached are not baked again) -> \
              name, target, bundle, bundle_bytes, models: [{design, part, file, cached, parts, joints, triangles, mass_kg}], assets, \
              written, warnings. Desktop and CLI only; the open design is not changed",
+        ),
+    CommandSpec::new(EXPORT, "Export Game", solidcraft_engine::checked!("game.export", export))
+        .icon("export")
+        .noundo()
+        .read_only()
+        .contract(&EXPORT_CONTRACT)
+        .output(output_schema_for::<ExportReport>)
+        .params(
+            "source (a game folder holding game.json, or a built .scgame), out (the folder to write into), target? (native|web, \
+             default native), os? (linux|windows|macos, default this system), arch? (x86_64, aarch64, …; default this machine's), \
+             player? (the prebuilt native player for that system, or the web player folder), build_player? (default false: build the \
+             player from the SolidCraft checkout around the current folder when none is given or found), zip? (default true), \
+             embed? (default false: also write one executable with the game appended), icon? (a PNG; default the game folder's \
+             icon.png, else one drawn from the name), default_tolerance_mm?, hulls?, rebake? -> target, name, version, os, arch, \
+             folder, files, launcher, zip?, zip_bytes?, single_file?, single_file_bytes?, player, player_built, bundle_bytes, models, \
+             warnings. <out> becomes the package folder (it runs as it is) and holds <name>-<version>-<os>-<arch>.zip (or \
+             <name>-<version>-web.zip) of it; desktop and CLI only",
         ),
 ];
 
@@ -210,5 +232,99 @@ fn build(_s: &mut Session, p: &Value) -> Result<Value> {
     {
         let report = build_game(std::path::Path::new(&p.folder), &options).map_err(|e| bad(BUILD, e.to_string()))?;
         serde_json::to_value(report).map_err(|e| bad(BUILD, e.to_string()))
+    }
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct GameExportParams {
+    /// A game folder (holding `game.json`) or a built `.scgame`.
+    pub source: String,
+    /// The folder the package goes in; made when missing.
+    pub out: String,
+    /// `native` (default) or `web`.
+    #[serde(default)]
+    pub target: Option<Target>,
+    /// The system a native package is for. Default: this one.
+    #[serde(default)]
+    pub os: Option<Os>,
+    /// The processor, in Rust's names (`x86_64`, `aarch64`). Default: this machine's.
+    #[serde(default)]
+    pub arch: Option<String>,
+    /// The prebuilt player: the native executable for `os`, or the web player's folder.
+    #[serde(default)]
+    pub player: Option<String>,
+    /// Build the player from the SolidCraft checkout when none is given or found. Default false.
+    #[serde(default)]
+    pub build_player: Option<bool>,
+    /// Zip the package folder. Default true.
+    #[serde(default)]
+    pub zip: Option<bool>,
+    /// Also write one executable that carries the game. Default false.
+    #[serde(default)]
+    pub embed: Option<bool>,
+    /// A PNG icon. Default: the game folder's `icon.png`, else one drawn from the game's name.
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub default_tolerance_mm: Option<f64>,
+    #[serde(default)]
+    pub hulls: Option<HullMode>,
+    #[serde(default)]
+    pub rebake: Option<bool>,
+}
+
+/// The options `game.export`'s parameters ask for.
+pub(crate) fn export_options(p: &GameExportParams) -> std::result::Result<ExportOptions, String> {
+    if p.source.trim().is_empty() || p.out.trim().is_empty() {
+        return Err("`source` and `out` must name a game and a folder".into());
+    }
+    let target = p.target.unwrap_or(Target::Native);
+    if target == Target::Bundle {
+        return Err("`target` is native or web (game.build writes a bare bundle)".into());
+    }
+    let build = build_options(&GameBuildParams {
+        folder: p.source.clone(),
+        out: p.out.clone(),
+        target: None,
+        player: None,
+        default_tolerance_mm: p.default_tolerance_mm,
+        hulls: p.hulls,
+        rebake: p.rebake,
+    })?;
+    let mut o = ExportOptions::new(target, &p.out);
+    o.player = p.player.as_ref().filter(|s| !s.trim().is_empty()).map(Into::into);
+    o.build_player = p.build_player.unwrap_or(false);
+    if let Some(os) = p.os {
+        o.package.os = os;
+    }
+    if let Some(arch) = &p.arch {
+        crate::package::check_arch(arch).map_err(|e| e.to_string())?;
+        o.package.arch = arch.clone();
+    }
+    o.package.zip = p.zip.unwrap_or(true);
+    o.package.embed = p.embed.unwrap_or(false);
+    if let Some(icon) = &p.icon {
+        let data = crate::package::read_capped(std::path::Path::new(icon), crate::package::MAX_ICON_BYTES).map_err(|e| e.to_string())?;
+        o.package.icon_png = Some(data);
+    }
+    o.default_tolerance_mm = build.default_tolerance_mm;
+    o.hulls = build.hulls;
+    o.rebake = build.rebake;
+    Ok(o)
+}
+
+fn export(_s: &mut Session, p: &Value) -> Result<Value> {
+    let p: GameExportParams = serde_json::from_value(p.clone()).map_err(|e| bad(EXPORT, e.to_string()))?;
+    let options = export_options(&p).map_err(|e| bad(EXPORT, e))?;
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = options;
+        Err(bad(EXPORT, "exporting a game reads and writes folders: use the desktop app or `solidcraft-cli game build`"))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let report = export_game(std::path::Path::new(&p.source), &options).map_err(|e| bad(EXPORT, e.to_string()))?;
+        serde_json::to_value(report).map_err(|e| bad(EXPORT, e.to_string()))
     }
 }

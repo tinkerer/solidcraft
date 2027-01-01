@@ -24,6 +24,7 @@ use crate::bundle::{
     ASSET_FOLDERS, BUNDLE_FILE, BakedEntry, Bundle, BundleManifest, MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, PLAYER_MANIFEST_FILE,
     PlayerManifest, check_entry_name, to_json,
 };
+use crate::package::{Os, PackageOptions, PackageReport};
 use crate::{BuildError, DEFAULT_TOLERANCE_MM};
 
 /// The largest `game.json` read.
@@ -331,32 +332,6 @@ fn find_player(target: Target, asked: Option<&Path>) -> Option<PathBuf> {
     candidate.exists().then_some(candidate)
 }
 
-/// The page that starts the web player when the player brings none: it loads the player's
-/// module, which reads `player.json` and fetches the bundle.
-const WEB_SHELL: &str = r#"<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SolidCraft game</title>
-<style>html,body{margin:0;height:100%;background:#0d0f14;color:#c8ccd4;font:14px system-ui,sans-serif}canvas{display:block;width:100%;height:100%}#status{position:fixed;left:12px;bottom:10px}</style>
-</head>
-<body>
-<canvas id="solidcraft-player"></canvas>
-<div id="status">Loading…</div>
-<script type="module">
-const status = document.getElementById("status");
-try {
-  const player = await import("./solidcraft_player.js");
-  await player.default();
-  status.remove();
-} catch (e) {
-  status.textContent = "This game's player could not start: " + e;
-}
-</script>
-</body>
-</html>
-"#;
 
 fn copy_file(from: &Path, to: &Path, written: &mut Vec<String>, name: &str) -> Result<(), BuildError> {
     std::fs::copy(from, to).map_err(|e| BuildError::io(from, e))?;
@@ -419,8 +394,13 @@ pub fn build_game(folder: &Path, options: &BuildOptions) -> Result<BuildReport, 
                 ),
             }
             if !has_shell {
-                std::fs::write(out.join("index.html"), WEB_SHELL).map_err(|e| BuildError::io(out.join("index.html"), e))?;
+                std::fs::write(out.join("index.html"), crate::package::WEB_SHELL).map_err(|e| BuildError::io(out.join("index.html"), e))?;
                 written.push("index.html".to_owned());
+            }
+            // The player's wasm imports its clock from `env.js` (the page's import map).
+            if !out.join("env.js").is_file() {
+                std::fs::write(out.join("env.js"), crate::package::WEB_ENV_JS).map_err(|e| BuildError::io(out.join("env.js"), e))?;
+                written.push("env.js".to_owned());
             }
         }
         Target::Native => match player.as_deref().filter(|p| p.is_file()) {
@@ -448,6 +428,201 @@ pub fn build_game(folder: &Path, options: &BuildOptions) -> Result<BuildReport, 
         models,
         assets,
         written: unique.into_iter().collect(),
+        warnings,
+    })
+}
+
+/// How to export a game as a standalone package (see [`crate::package`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExportOptions {
+    /// `Native` or `Web`.
+    pub target: Target,
+    /// The package folder; its zip and the one-file form go in it too.
+    pub out: PathBuf,
+    /// The prebuilt player: the native executable for `package.os`, or the web player's folder.
+    pub player: Option<PathBuf>,
+    /// With no player given or found, build one from the SolidCraft workspace around the current
+    /// folder (`cargo build --release -p solidcraft-player`, or `scripts/build-player-web.sh`).
+    pub build_player: bool,
+    /// The system, processor, zip and one-file choices, and the icon.
+    pub package: PackageOptions,
+    /// How the bundle is built when the source is a game folder.
+    pub default_tolerance_mm: f64,
+    pub hulls: HullMode,
+    pub rebake: bool,
+}
+
+impl ExportOptions {
+    pub fn new(target: Target, out: impl Into<PathBuf>) -> ExportOptions {
+        ExportOptions {
+            target,
+            out: out.into(),
+            player: None,
+            build_player: false,
+            package: PackageOptions::default(),
+            default_tolerance_mm: DEFAULT_TOLERANCE_MM,
+            hulls: HullMode::Pieces,
+            rebake: false,
+        }
+    }
+}
+
+/// What an export made.
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
+pub struct ExportReport {
+    #[serde(flatten)]
+    pub package: PackageReport,
+    /// The player packed: a path, and whether this export built it.
+    pub player: String,
+    pub player_built: bool,
+    pub bundle_bytes: u64,
+    /// The models baked or taken from the cache (empty when the source was a `.scgame`).
+    pub models: Vec<BuiltModel>,
+    pub warnings: Vec<String>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// The SolidCraft workspace around the current folder: the nearest folder up that holds the
+/// player's crate.
+fn workspace_root() -> Option<PathBuf> {
+    let mut dir = std::env::current_dir().ok()?;
+    loop {
+        if dir.join("apps/solidcraft-player/Cargo.toml").is_file() && dir.join("Cargo.toml").is_file() {
+            return Some(dir);
+        }
+        if !dir.pop() {
+            return None;
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// The last lines of a failed tool's output, for the error message.
+fn tail(bytes: &[u8]) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(12)..].join("\n")
+}
+
+/// Builds the player for `target` (and `os`/`arch` when native) from the workspace.
+#[cfg(not(target_arch = "wasm32"))]
+fn build_player(target: Target, os: Os, arch: &str) -> Result<PathBuf, BuildError> {
+    let root = workspace_root().ok_or_else(|| {
+        BuildError::Refused("building the player needs a SolidCraft source checkout around the current folder; give --player instead".into())
+    })?;
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| root.join("target"));
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    match target {
+        Target::Web => {
+            let out = target_dir.join("player-web");
+            let script = root.join("scripts/build-player-web.sh");
+            let run = std::process::Command::new("bash").arg(&script).arg(&out).current_dir(&root).output().map_err(|e| BuildError::io(&script, e))?;
+            if !run.status.success() {
+                return Err(BuildError::Refused(format!("building the web player failed:\n{}", tail(&run.stderr))));
+            }
+            Ok(out)
+        }
+        _ => {
+            let host = os == Os::host() && arch == crate::package::host_arch();
+            let triple = os.triple(arch);
+            let mut cmd = std::process::Command::new(cargo);
+            cmd.args(["build", "--release", "-p", "solidcraft-player", "--manifest-path"]).arg(root.join("Cargo.toml"));
+            if !host {
+                cmd.args(["--target", &triple]);
+            }
+            let run = cmd.current_dir(&root).output().map_err(|e| BuildError::io(&root, e))?;
+            if !run.status.success() {
+                return Err(BuildError::Refused(format!(
+                    "building the player for {triple} failed (see scripts/package-game-cross.sh for what a cross build needs):\n{}",
+                    tail(&run.stderr)
+                )));
+            }
+            let dir = if host { target_dir.join("release") } else { target_dir.join(&triple).join("release") };
+            Ok(dir.join(os.player_name()))
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn build_player(_: Target, _: Os, _: &str) -> Result<PathBuf, BuildError> {
+    Err(BuildError::Refused("the browser cannot build a player".into()))
+}
+
+/// Exports `source` (a game folder, or a built `.scgame`) as a standalone package: the bundle,
+/// the player, an icon and a launcher in `out`, zipped as `<out>/<name>-<version>-<os>-<arch>.zip`,
+/// and with `package.embed` one executable that carries the game (see [`crate::package`]).
+pub fn export_game(source: &Path, options: &ExportOptions) -> Result<ExportReport, BuildError> {
+    let mut warnings = Vec::new();
+    let os = options.package.os;
+    crate::package::check_arch(&options.package.arch)?;
+    if options.target == Target::Bundle {
+        return Err(BuildError::Refused("an export is for `native` or `web`; `game.build` writes a bare bundle".into()));
+    }
+    let (bytes, name, version, models, icon) = if source.is_dir() {
+        let mut build = BuildOptions::new(Target::Bundle, &options.out);
+        build.default_tolerance_mm = options.default_tolerance_mm;
+        build.hulls = options.hulls;
+        build.rebake = options.rebake;
+        let (bundle, models) = bundle_game(source, &build, &mut warnings)?;
+        let icon = crate::package::game_icon(source)?;
+        (bundle.to_bytes()?, bundle.game.name.clone(), bundle.game.version.clone(), models, icon)
+    } else {
+        let bytes = read_limited(source, MAX_TOTAL_BYTES)?;
+        let bundle = Bundle::from_bytes(&bytes)?;
+        let (name, version) = (bundle.game.name.clone(), bundle.game.version.clone());
+        (bytes, name, version, Vec::new(), None)
+    };
+    let mut package = options.package.clone();
+    if package.icon_png.is_none() {
+        package.icon_png = icon;
+    }
+    // The player: as given, else found (only one for this very system), else built.
+    let host = os == Os::host() && package.arch == crate::package::host_arch();
+    let found = match &options.player {
+        Some(p) => Some(p.clone()),
+        None if options.target == Target::Web || host => find_player(options.target, None),
+        None => None,
+    };
+    let (player, built) = match found {
+        Some(p) => (p, false),
+        None if options.build_player => (build_player(options.target, os, &package.arch)?, true),
+        None => {
+            return Err(BuildError::Refused(match options.target {
+                Target::Web => "no web player: give --player <folder> (scripts/build-player-web.sh makes one), set SOLIDCRAFT_PLAYER_WEB, or pass --build-player in a SolidCraft checkout".to_owned(),
+                _ => format!(
+                    "no player for {}-{}: give --player <{}> (scripts/package-game-cross.sh builds one per system), set SOLIDCRAFT_PLAYER_NATIVE, or pass --build-player in a SolidCraft checkout",
+                    os.name(),
+                    package.arch,
+                    os.player_name()
+                ),
+            }));
+        }
+    };
+    std::fs::create_dir_all(&options.out).map_err(|e| BuildError::io(&options.out, e))?;
+    let report = match options.target {
+        Target::Web => {
+            if !player.is_dir() {
+                return Err(BuildError::Refused(format!("the web player {} is not a folder", player.display())));
+            }
+            crate::package::package_web(&options.out, &name, &version, &bytes, &player, package.zip, package.icon_png.clone())?
+        }
+        _ => {
+            if !player.is_file() {
+                return Err(BuildError::Refused(format!("the player {} is not a file", player.display())));
+            }
+            let exe = read_limited(&player, crate::package::MAX_PLAYER_BYTES)?;
+            if crate::package::embedded(&exe).is_some() {
+                return Err(BuildError::Refused(format!("{} already carries a game; give the bare player", player.display())));
+            }
+            crate::package::package_native(&options.out, &name, &version, &bytes, &exe, &package)?
+        }
+    };
+    Ok(ExportReport {
+        package: report,
+        player: player.display().to_string(),
+        player_built: built,
+        bundle_bytes: bytes.len() as u64,
+        models,
         warnings,
     })
 }

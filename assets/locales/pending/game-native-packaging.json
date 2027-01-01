@@ -1,0 +1,11 @@
+{
+  "en": {
+    "cmd.game.export": "Export Game"
+  },
+  "de": {
+    "cmd.game.export": "Spiel exportieren"
+  },
+  "fr": {
+    "cmd.game.export": "Exporter le jeu"
+  }
+}
