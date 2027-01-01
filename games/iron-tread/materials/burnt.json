@@ -1,0 +1,39 @@
+{
+ "id": "burnt",
+ "name": "Burnt-out armour",
+ "description": "A knocked-out tank: scorched, sooty steel (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "soot",
+  "metallic": 0.3,
+  "roughness": 0.95
+ },
+ "textures": {
+  "soot": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 6,
+     "octaves": 3,
+     "seed": 31,
+     "a": "#141210",
+     "b": "#3b3430"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 2.0
+  }
+ }
+}
