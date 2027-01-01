@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-render"
+description = "The game renderer on wgpu: meshes, PBR and custom WGSL materials, lights, shadows and cameras, native and WebGL2/WebGPU"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

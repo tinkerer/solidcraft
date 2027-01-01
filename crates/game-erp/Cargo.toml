@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-erp"
+description = "Game economy on real manufacturing: bills of materials, inventory, work orders, routings and factory simulation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

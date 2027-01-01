@@ -7551,6 +7551,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "solidcraft-game-build"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-core"
+version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "solidcraft-game-editor"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-erp"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-logic"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-material"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-physics"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-render"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-script"
+version = "0.79.0"
+
+[[package]]
+name = "solidcraft-game-session"
+version = "0.79.0"
+
+[[package]]
 name = "solidcraft-geom"
 version = "0.79.0"
 dependencies = [

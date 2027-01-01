@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-logic"
+description = "Logic Graphs: visual behaviour graphs (events, flow, maths, objects, physics) checked and run on a game world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

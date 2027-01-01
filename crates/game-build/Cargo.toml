@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-build"
+description = "Builds a game: bakes CAD designs to meshes and colliders, packs scenes, materials and scripts into a bundle for the native and web players"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

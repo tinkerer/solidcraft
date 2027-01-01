@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-session"
+description = "One game session shared by the Scene Editor, GameObject Editor and Game View windows: edits, selection and play state as messages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

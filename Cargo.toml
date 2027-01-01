@@ -14,6 +14,16 @@ authors = ["SolidCraft contributors"]
 repository = "https://github.com/bherbruck/solidcraft"
 
 [workspace.dependencies]
+solidcraft-game-core = { path = "crates/game-core" }
+solidcraft-game-material = { path = "crates/game-material" }
+solidcraft-game-erp = { path = "crates/game-erp" }
+solidcraft-game-logic = { path = "crates/game-logic" }
+solidcraft-game-script = { path = "crates/game-script" }
+solidcraft-game-session = { path = "crates/game-session" }
+solidcraft-game-physics = { path = "crates/game-physics" }
+solidcraft-game-build = { path = "crates/game-build" }
+solidcraft-game-render = { path = "crates/game-render" }
+solidcraft-game-editor = { path = "crates/game-editor" }
 robust = "1.2"
 # internal
 craft-plugin = { path = "crates/craft-plugin" }

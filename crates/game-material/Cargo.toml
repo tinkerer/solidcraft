@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-material"
+description = "Game materials: physical materials tied to CAD material data, PBR surfaces, UV mapping, textures and shader graphs compiled to WGSL"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

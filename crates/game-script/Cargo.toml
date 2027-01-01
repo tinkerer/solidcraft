@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-script"
+description = "Game behaviours in TypeScript (the embedded script runtime) and Rust, with the typed game API they call"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

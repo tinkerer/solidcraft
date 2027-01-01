@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-editor"
+description = "The game editor's egui panels: hierarchy, inspector, Logic Graph canvas, material editor, Scene Editor gizmos and Game View"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
