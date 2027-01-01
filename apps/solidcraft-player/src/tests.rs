@@ -847,7 +847,7 @@ fn moves(game: &mut serde_json::Value, name: &str, at: [f64; 3], yaw: f64) {
     let objects = game["scenes"][0]["objects"].as_array_mut().unwrap();
     let o = objects.iter_mut().find(|o| o["name"] == name).unwrap();
     o["transform"]["translation"] = json!(at);
-    o["transform"]["rotation"] = json!([0.0, 0.0, (yaw / 2.0).sin(), (yaw / 2.0).cos()]);
+    o["transform"]["rotation"] = json!([0.0, 0.0, cad_geom::det::sin(yaw / 2.0), cad_geom::det::cos(yaw / 2.0)]);
 }
 
 #[test]
