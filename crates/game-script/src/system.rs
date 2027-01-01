@@ -115,6 +115,8 @@ pub struct ScriptSystem {
     reported: BTreeSet<(ObjectId, usize, String)>,
     stop: Arc<AtomicBool>,
     clock: Option<Arc<dyn Fn() -> u64 + Send + Sync>>,
+    /// Rust behaviour components are left to another system (a player with its own registry).
+    typescript_only: bool,
 }
 
 /// Which behaviour components a step runs: `(object, component index, language, entry, properties)`.
@@ -146,6 +148,7 @@ impl ScriptSystem {
             reported: BTreeSet::new(),
             stop: Arc::new(AtomicBool::new(false)),
             clock: None,
+            typescript_only: false,
         }
     }
 
@@ -155,6 +158,13 @@ impl ScriptSystem {
         self.sources.insert(path.to_owned(), source.to_owned());
         self.modules.remove(path);
         self.reported.retain(|(_, _, e)| e != path);
+        self
+    }
+
+    /// Runs only TypeScript behaviours and leaves Rust ones alone, for a host that runs Rust
+    /// behaviours through its own system (the standalone player's built-ins).
+    pub fn typescript_only(mut self) -> ScriptSystem {
+        self.typescript_only = true;
         self
     }
 
@@ -459,7 +469,10 @@ impl System for ScriptSystem {
     }
 
     fn step(&mut self, world: &mut World, dt: f64) -> Result<(), GameError> {
-        let slots = Self::slots(world);
+        let mut slots = Self::slots(world);
+        if self.typescript_only {
+            slots.retain(|s| s.2 == ScriptLanguage::TypeScript);
+        }
         let happenings = self.gather(world, &slots);
         let live: BTreeSet<(ObjectId, usize)> = slots.iter().map(|s| (s.0, s.1)).collect();
         self.instances.retain(|k, i| live.contains(k) && slots.iter().any(|s| (s.0, s.1) == *k && i.matches(s.2, &s.3)));

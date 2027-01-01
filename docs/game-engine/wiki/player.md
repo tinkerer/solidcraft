@@ -6,7 +6,21 @@ Workstream 9 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 ## Status
 
-In review. Branch `game/player`. The native window, the web canvas (WebGL2 and WebGPU), the headless CI mode and the built-in demo all work and are tested. It still needs the game renderer, physics, Logic Graph and TypeScript providers to be plugged in at integration.
+Runs real games. Branch `game/runtime` (from `feat/game-engine`). The player now steps TypeScript behaviours (`game-script`) and Logic Graphs (`game-logic`) beside its own Rust behaviours. It draws through the PBR game renderer (`game-render`), falling back to the flat renderer, with the game's `materials/*.json` (`game-material`) including procedural and PNG textures. It shows a HUD and has pause, single-step and time-scale keys. Physics is the one provider still to plug in (see "Where the other crates plug in").
+
+**Prebuilt on this VM** (other agents: use these rather than building the player yourselves):
+
+| What | Path |
+|---|---|
+| Native player | `/home/azureuser/sc-bin/solidcraft-player` (`--headless --frames N`, `--renderer pbr\|flat`) |
+| Web player for `game build --target web` | `/home/azureuser/sc-bin/player-web/` (`solidcraft_player.js`, `solidcraft_player_bg.wasm`, `index.html`, `README.md`) |
+| Runtime demo | `games/player-demo/`, live at `/game/play/demo/` on the deploy |
+
+```sh
+SOLIDCRAFT_PLAYER_WEB=/home/azureuser/sc-bin/player-web \
+  /home/azureuser/sc-bin/solidcraft-cli-game game build games/<name> --target web --out /tmp/<name>-web
+/home/azureuser/sc-bin/solidcraft-player /tmp/<name>-web/game.scgame --headless --frames 600
+```
 
 ## Design
 
@@ -25,6 +39,10 @@ apps/solidcraft-player/src/
   web.rs        canvas + requestAnimationFrame + DOM input + fetch (wasm only)
   demo.rs       the built-in spinning-cube game, made in code
   logger.rs     stderr / browser console logger
+  providers.rs  TypeScript (game-script) and Logic Graph (game-logic) SystemProviders
+  hud.rs        text over the view: `hud` messages, graph prints, behaviour errors
+  gpu.rs        PbrRenderer: game-render's GameRenderer behind the Renderer trait
+  materials.rs  game-material files, the starter library and colours -> RenderMaterial
 ```
 
 **Loading.** A game is a folder, the same folder zipped as `.scgame` (it can sit under one top folder), or a `game.json` path. The player reads `game.json`, `baked/*.json`, and keeps `graphs/`, `materials/`, `scripts/`, `sounds/` and `textures/` as raw bytes in `Bundle::files` for the systems that need them. CAD sources under `models/` are ignored. Every file is treated as hostile input: `game.json` is capped at 64 MB, each file at 512 MB, a bundle at 2 GB and 20,000 files. A zip's declared sizes are not trusted, because reads stop at the limit. Every baked model goes through `BakedModel::validate`.
@@ -33,7 +51,30 @@ apps/solidcraft-player/src/
 
 **Clock.** `Player::advance(real_seconds)` runs its own accumulator of the scene's `fixed_dt`, at most 8 steps per call, so a tab that stalls does not spiral. After each step it calls `InputState::begin_frame`, so exactly one step sees each press or release, even when a frame takes no step or several. It supports pause, single-step (`step_once`) and a time scale from 0 to 8. Events are drained once per frame into `event_counts` and `recent`, the last 64 events.
 
-**Systems.** The player asks each `SystemProvider` for its systems and steps them in order. The default provider set is the built-in Rust behaviours. Behaviour components that no provider handles (Logic Graphs, TypeScript, unknown Rust entries) are listed in `Player::unhandled` and in the headless report. The game still runs.
+**Systems.** The player asks each `SystemProvider` for its systems and steps them in order. The default providers, in step order, are:
+
+1. the built-in Rust behaviours;
+2. TypeScript (`ScriptProvider`): every `scripts/*.ts` of the bundle on one `game_script::ScriptSystem`, made only if some object uses TypeScript. It runs with `typescript_only()`, so Rust behaviour components stay with the player's registry;
+3. (physics goes here when `game-physics` lands, so graphs see the step's collisions);
+4. Logic Graphs (`LogicProvider`): every `graphs/*.json` compiled once into one `game_logic::LogicSystem`. A graph that does not compile is logged and left out.
+
+Both use the seed `0x5eed1061c`, so a replay with the same input plays the same game. Behaviour components that no provider handles (unknown Rust entries) are listed in `Player::unhandled` and in the headless report. A graph or module the bundle lacks is a runtime error (`logic.error`, `script.error`) shown in the HUD log. The game still runs.
+
+**Events.** Systems read the world's event list through their own cursors, and a message sent after a system ran reaches it in the next step. So the player does not empty the list every frame: it reads new events with its own cursor and empties the list only when it passes 8,192 events. (Emptying it every frame lost messages sent in a frame's last step, for example from a graph to a TypeScript behaviour.)
+
+**HUD.** A game shows text by sending messages (TypeScript `world.send`, a graph's Send Message node, or a Rust behaviour):
+
+| message | data | shows |
+|---|---|---|
+| `hud` | `"text"` | the text in the main slot |
+| `hud` | `{"slot": "score", "text": "Score 120"}` | the text in that slot; slots are drawn in name order |
+| `hud` | `{"slot": "score"}` | clears that slot |
+| `hud.clear` | anything | clears every slot |
+| `logic.print` | a value | a line in the log (the last 6) |
+
+Behaviour errors (`logic.error`, `script.error`, `behaviour_error`) go to the log, marked ⚠. The web page draws the HUD in an overlay (`#hud`, made if the page has none) and puts it in the canvas's `data-hud`. The native window puts the first line and the clock state in its title and prints every change to stdout. The headless report has `hud` (the slots) and `errors`. Text is stripped of control characters and cut at 400 characters.
+
+**Player keys** (only when the game does not bind the key): P pauses, `.` takes one step while paused, `[` and `]` halve and double the time scale (1/64 to 8), `\` sets it back to 1. The native window also has Escape (quit) and F3 (statistics in the title).
 
 **Built-in Rust behaviours.** A component like `{"type":"behaviour","source":"script","language":"rust","entry":"spin"}` uses one of these:
 
@@ -64,28 +105,32 @@ When the window loses focus, all held bindings are released.
 
 The conventions match [rendering](rendering.md): +Z up, a camera looks along its local -Z, matrices are column-major, and clip depth runs 0..1. Until [materials](materials.md) lands, a colour comes from the object's `material` component. An id of `#rrggbb` gives that colour exactly. Any other id gives a stable palette colour.
 
+**Renderers.** Hosts draw with `PbrRenderer` (`gpu.rs`), which wraps `game_render::GameRenderer`:
+
+- Each design the game's objects and prefabs name gets the bundle's baked model in a `SceneAssets`, once.
+- Materials come from, in order: `materials/<id>.json` (a `game_material::GameMaterial`: PBR constants, alpha, double-sided, and textures, which are procedural patterns generated at load or PNG files of the bundle decoded with the `png` crate, at most 4096 a side); the starter library (`steel`, `concrete`, `camo`, …); a `#rrggbb` id (that sRGB colour); any other id (the same palette colour the flat renderer uses). A part with no material component uses the material named like its CAD material. Shader-graph and WGSL materials are drawn as their PBR surface, with their first colour texture as the colour map when the surface has none (the renderer's custom-shader contract is a different function; reported once).
+- **UVs.** The build step bakes meshes without UVs. When a part has none, the player fills them with the UV mapping (`uv`) of the material it is drawn with: the first object's material component for that design, else the part's CAD material. So box, planar and other projections put textures on CAD parts.
+- Each frame, `build_render_scene` turns the live scene into a `RenderScene`. A scene with no camera gets the player's framing camera, and one with no light gets a 10,000 lux sun (white at game-render's daylight exposure).
+- `Fallback` draws with the PBR renderer until it fails once, then with `FlatRenderer` for good. `--renderer flat` (native) or `?renderer=flat` (web) picks the flat renderer from the start. The canvas's `data-renderer` says which one is drawing.
+
 `FlatRenderer` draws instanced, flat-shaded triangles. It uses one directional light and sky/ground ambient, stores a depth buffer, renders both sides of each face and applies sRGB correctly. It uses ten vertex attributes and no storage buffers, so it runs on WebGL2.
 
 **Native host.** winit 0.30 (vendored) with a wgpu surface on Vulkan, Metal, DX12 or GL. It redraws continuously with vsync. Escape quits, P pauses, `.` single-steps while paused, and F3 shows frame statistics in the title. Each of these only applies if the game does not bind that key itself.
 
-**Web host.** The page has a `<canvas id="player">`. wgpu detects WebGPU and falls back to WebGL2. The player runs a `requestAnimationFrame` loop and listens for keyboard events on the window and pointer events on the canvas (with pointer capture). It polls `navigator.getGamepads()` each frame and follows the canvas size in device pixels. It stops the browser from handling keys the game binds, so arrows and Space do not scroll the page. It chooses a game in this order:
+**Web host.** The page has a `<canvas id="player">`. wgpu detects WebGPU and falls back to WebGL2. The player runs a `requestAnimationFrame` loop and listens for keyboard events on the window and pointer events on the canvas (with pointer capture). It polls `navigator.getGamepads()` each frame and follows the canvas size in device pixels. It stops the browser from handling keys the game binds, so arrows and Space do not scroll the page. The page's canvas is `#player`, or `#solidcraft-player` (the page `game build` writes), or one the player adds. It chooses a game in this order:
 
 1. `?game=URL` (a `.scgame`, or a `player.json`);
 2. otherwise `player.json` next to the page;
 3. otherwise, if there is no such file, the demo.
 
-`?demo` forces the demo. The canvas has `data-frames`, `data-steps`, `data-draws`, `data-objects` and `data-backend` attributes, so tests can check it is running without reading pixels.
+`?demo` forces the demo. An unpacked game's `player.json` can list its other files (`"files": ["scripts/mover.ts", "graphs/turn.json"]`) beside `game` and `baked`. The canvas has `data-frames`, `data-steps`, `data-draws`, `data-objects`, `data-backend`, `data-renderer`, `data-paused`, `data-time-scale` and `data-hud` attributes, so tests can check it is running without reading pixels.
+
+**Native player with a game beside it.** Given no game, the native player looks for `player.json` (its `bundle`) or `game.scgame` next to its executable, which is where `game build --target native` puts them, before falling back to the demo.
 
 ### Where the other crates plug in (integration)
 
-- **[game-render](rendering.md)** implements `player::renderer::Renderer` for `GameRenderer` with a small adapter, about 40 lines in the player:
-  1. Build `SceneAssets` from `bundle.models()` with `add_model(key, model)`.
-  2. Each frame, call `build_render_scene(&player.world.scene, &assets)` and then `GameRenderer::render` into `RenderTarget::view`.
-  3. In `native.rs` and `web.rs`, replace `FlatRenderer::new` with it, and keep `FlatRenderer` as the fallback when `GameRenderer::new` fails.
-- **[physics](physics.md)**, **[logic-graphs](logic-graphs.md)** and **[scripting](scripting.md)** each add a `SystemProvider`:
-  - `systems(bundle)` returns its `Box<dyn System>`s, reading graphs and scripts from `bundle.files`.
-  - `handles(source)` claims its `BehaviourSource` kinds, so they leave the unhandled list.
-  - Add the providers to `player::default_providers()`. The order is the step order: input-driven behaviours, then physics.
+- **[game-render](rendering.md)**, **[logic-graphs](logic-graphs.md)** and **[scripting](scripting.md)**: plugged in on `game/runtime` (`gpu.rs`, `providers.rs`). game-script gained `ScriptSystem::typescript_only()` for this.
+- **[physics](physics.md)**: add a `SystemProvider` whose `systems(bundle)` returns the physics `System` (colliders and masses from the baked parts: `BakedPart::convex_hulls`, `mass`, `center_of_mass`). Put it in `player::default_providers()` between `ScriptProvider` and `LogicProvider`, and claim nothing in `handles` (physics is not a behaviour source). Impulses arrive as `physics.impulse` messages from TypeScript and graphs.
 - **[build](build.md)** writes the folder or `.scgame` described above. `solidcraft-player --headless --frames N GAME` is its smoke test. The web output is this crate's trunk `dist/` plus a `player.json` (or `game.scgame` with `{"bundle": "game.scgame"}`).
 - **[session](session.md)** and **[editor-integration](editor-integration.md)**: the editor's Game View can reuse `Player`, `FrameScene` and `Renderer` unchanged. Only the host loop differs.
 
@@ -143,9 +188,34 @@ cd /home/azureuser/sc-dist/player-demo && python3 -m http.server 3190
 # http://127.0.0.1:3190/?game=sample/player.json   an unpacked game
 ```
 
+Build the web player folder `game build` uses (wasm-bindgen output named `solidcraft_player.*`, `index.html` with the `env` import map, `env.js`, `README.md`):
+
+```sh
+scripts/build-player-web.sh /home/azureuser/sc-bin/player-web
+```
+
 On this VM, `/home/azureuser/sc-dist/player-demo` holds a build with `sample/` (the exported demo, renamed "Spinning cube from files") and `sample.scgame`.
 
+## The runtime demo
+
+`games/player-demo/` is a real game folder, built by `solidcraft-cli game build` like any other: the Iron Tread light tank (a SolidCraft design, 50,786 triangles baked) sits on a turntable that the Logic Graph `graphs/turntable.json` turns (Space spins it faster through the `boost` action). The TypeScript behaviour `scripts/mover.ts` moves a boulder with WASD, the arrow keys or the left stick, kept inside a ring, and writes the HUD. The floor is the Brickyard arena scaled up, in the starter `concrete` material. The tank wears `materials/camo.json` with box-projected UVs. `games/tools/player_demo.py` writes its `game.json`.
+
+```sh
+S=/home/azureuser/sc-bin
+$S/solidcraft-cli-game game build games/player-demo --target web --player $S/player-web --out /tmp/player-demo-web
+$S/solidcraft-player /tmp/player-demo-web/game.scgame --headless --frames 120 --hold key:D@0..60 --hold key:Space@10..40
+$S/solidcraft-player /tmp/player-demo-web/game.scgame            # a window
+```
+
 ## Progress log
+
+### 2027-01-01 (runtime, branch `game/runtime`)
+
+- The player runs real games: the TypeScript and Logic Graph providers, the PBR renderer with the flat fallback, materials from game-material (procedural and PNG textures, UV mappings applied at load), the HUD, host keys (pause, step, time scale), `--renderer`, the game beside a native player, `files` in an unpacked `player.json`, and a canvas of the build step's page. game-script: `ScriptSystem::typescript_only()`.
+- Fixed: the player emptied the world's event list every frame, which lost messages sent after a system ran in a frame's last step. It now reads with its own cursor and empties the list only past 8,192 events.
+- Fixed for the web: the wasm imports `env.__rquickjs_host_now_us` (QuickJS's clock), which the page must supply; `index.html` maps `env` to `env.js`. A page without it fails with "Failed to resolve module specifier env".
+- Checked: `cargo clippy -p solidcraft-player -p solidcraft-game-script --all-targets -- -D warnings` clean; `cargo test -p solidcraft-player -p solidcraft-game-script`: 36 + 4 player tests and 21 game-script tests pass (new: TypeScript and graphs in the player, the HUD, frame-edge messages, host keys, materials from files, the starter library and colours, hostile PNGs, renderer choice).
+- Seen working: `games/player-demo` built with `game build --target web` and deployed at `/game/play/demo/`. In headless Chromium (WebGL2 through SwiftShader), the PBR renderer draws the camo tank with box-projected UVs on the concrete floor, with shadows. The turntable turns between screenshots, held `KeyD`/`KeyW`/`Space` move the boulder and count a boost in the HUD, `P` pauses (`data-paused`), `]` doubles the time scale. Headless native run: after 120 steps with Space held for 30, the turntable has turned 3.2 rad (0.6 rad/s × 2 s + 4 rad/s × 0.5 s), as the graph says.
 
 ### 2027-01-01
 

@@ -19,7 +19,7 @@ use crate::PlayerError;
 use crate::bundle::{Bundle, MAX_TOTAL, WebManifest, stem};
 use crate::input::{HeldKeys, PadSnapshot, PadTracker, key_binding, mouse_binding};
 use crate::player::{Player, default_providers};
-use crate::renderer::{FlatRenderer, RenderTarget, Renderer, pick_format};
+use crate::renderer::{RenderTarget, Renderer, RendererChoice, pick_format};
 
 /// Starts the player on the page (called by `main`).
 pub fn start() {
@@ -121,7 +121,18 @@ async fn load_bundle() -> Result<(Bundle, Option<String>), PlayerError> {
         let url = resolve(b, &manifest_url)?;
         baked.push((format!("{}.json", stem(b)), fetch_text(&url).await?));
     }
-    Ok((Bundle::from_texts(&game_json, &baked, game_url)?, manifest.scene))
+    let mut bundle = Bundle::from_texts(&game_json, &baked, game_url)?;
+    for f in manifest.files.iter().take(crate::bundle::MAX_FILES) {
+        // Kept under the same relative path; anything leaving the folder is refused.
+        let key = f.trim_start_matches("./");
+        if key.starts_with('/') || key.split('/').any(|p| p == "..") || key.contains(':') {
+            return Err(PlayerError::Bundle(format!("player.json: {f:?} is not a path in the game")));
+        }
+        let url = resolve(f, &manifest_url)?;
+        let bytes = fetch_bytes(&url).await?.ok_or_else(|| PlayerError::Read { path: url.clone(), message: "not found".into() })?;
+        bundle.files.insert(key.to_owned(), bytes);
+    }
+    Ok((bundle, manifest.scene))
 }
 
 struct State {
@@ -132,6 +143,9 @@ struct State {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     renderer: Box<dyn Renderer>,
+    /// The overlay the HUD text goes in.
+    hud: Option<web_sys::HtmlElement>,
+    hud_seen: u64,
     held: HeldKeys,
     pads: PadTracker,
     last: Option<f64>,
@@ -143,11 +157,9 @@ struct State {
 async fn run() -> Result<(), PlayerError> {
     let window = web_sys::window().ok_or_else(|| PlayerError::Gpu("no window".into()))?;
     let document = window.document().ok_or_else(|| PlayerError::Gpu("no document".into()))?;
-    let canvas: web_sys::HtmlCanvasElement = document
-        .get_element_by_id("player")
-        .ok_or_else(|| PlayerError::Gpu("the page has no <canvas id=\"player\">".into()))?
-        .dyn_into()
-        .map_err(|_| PlayerError::Gpu("#player is not a canvas".into()))?;
+    let canvas = find_canvas(&document)?;
+    let _ = canvas.set_attribute("tabindex", "0");
+    let hud = hud_element(&document);
     set_status("Loading…", false);
     let (bundle, scene) = load_bundle().await?;
     let player = Player::new(bundle, scene.as_deref(), &default_providers())?;
@@ -185,7 +197,13 @@ async fn run() -> Result<(), PlayerError> {
     surface.configure(&device, &config);
     let info = adapter.get_info();
     let _ = canvas.set_attribute("data-backend", &format!("{:?}", info.backend));
-    let renderer: Box<dyn Renderer> = Box::new(FlatRenderer::new(&device, format));
+    let search = window.location().search().unwrap_or_default();
+    let choice = web_sys::UrlSearchParams::new_with_str(&search)
+        .ok()
+        .and_then(|p| p.get("renderer"))
+        .and_then(|r| RendererChoice::parse(&r))
+        .unwrap_or_default();
+    let renderer: Box<dyn Renderer> = choice.make(&device, &queue, format, player.bundle());
     set_status("", false);
 
     let state = Rc::new(RefCell::new(State {
@@ -196,6 +214,8 @@ async fn run() -> Result<(), PlayerError> {
         queue,
         config,
         renderer,
+        hud,
+        hud_seen: u64::MAX,
         held: HeldKeys::default(),
         pads: PadTracker::default(),
         last: None,
@@ -212,6 +232,38 @@ async fn run() -> Result<(), PlayerError> {
     }));
     request_frame(&tick);
     Ok(())
+}
+
+/// The page's player canvas: `#player`, `#solidcraft-player` (the build step's page), or a new
+/// one filling the page.
+fn find_canvas(document: &web_sys::Document) -> Result<web_sys::HtmlCanvasElement, PlayerError> {
+    for id in ["player", "solidcraft-player"] {
+        if let Some(el) = document.get_element_by_id(id) {
+            return el.dyn_into().map_err(|_| PlayerError::Gpu(format!("#{id} is not a canvas")));
+        }
+    }
+    let body = document.body().ok_or_else(|| PlayerError::Gpu("the page has no body".into()))?;
+    let canvas: web_sys::HtmlCanvasElement =
+        document.create_element("canvas").map_err(js_err("making the canvas"))?.dyn_into().map_err(|_| PlayerError::Gpu("not a canvas".into()))?;
+    canvas.set_id("player");
+    let _ = canvas.style().set_css_text("display:block;width:100vw;height:100vh;touch-action:none;outline:none");
+    body.append_child(&canvas).map_err(js_err("adding the canvas"))?;
+    Ok(canvas)
+}
+
+/// The HUD overlay: the page's `#hud`, or a new one over the canvas's top-left corner.
+fn hud_element(document: &web_sys::Document) -> Option<web_sys::HtmlElement> {
+    if let Some(el) = document.get_element_by_id("hud") {
+        return el.dyn_into().ok();
+    }
+    let el: web_sys::HtmlElement = document.create_element("div").ok()?.dyn_into().ok()?;
+    el.set_id("hud");
+    let _ = el.style().set_css_text(
+        "position:fixed;left:12px;top:10px;display:none;white-space:pre;pointer-events:none;\
+         font:600 16px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:#f2f4f8;text-shadow:0 1px 2px #000,0 0 6px #000",
+    );
+    document.body()?.append_child(&el).ok()?;
+    Some(el)
 }
 
 fn request_frame(tick: &Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>) {
@@ -244,6 +296,13 @@ fn listen(window: &web_sys::Window, canvas: &web_sys::HtmlCanvasElement, state: 
             }
             if e.repeat() {
                 return;
+            }
+            if down && !bound {
+                match st.player.host_key(&binding) {
+                    Ok(true) => e.prevent_default(),
+                    Ok(false) => {}
+                    Err(err) => log_error(&format!("the game stopped: {err}")),
+                }
             }
             if down {
                 st.held.press(&mut st.player.world.input, &binding);
@@ -368,5 +427,22 @@ impl State {
         let _ = c.set_attribute("data-steps", &self.steps.to_string());
         let _ = c.set_attribute("data-draws", &draws.to_string());
         let _ = c.set_attribute("data-objects", &self.player.world.scene.objects.len().to_string());
+        let _ = c.set_attribute("data-renderer", self.renderer.name());
+        let _ = c.set_attribute("data-time-scale", &self.player.time_scale().to_string());
+        let _ = c.set_attribute("data-paused", if self.player.paused { "true" } else { "false" });
+        let revision = self.player.hud.revision.wrapping_add(u64::from(self.player.paused)).wrapping_add(self.player.time_scale().to_bits());
+        if revision != self.hud_seen {
+            self.hud_seen = revision;
+            let mut text = self.player.hud.text();
+            let clock = self.player.clock_status();
+            if !clock.is_empty() {
+                text = if text.is_empty() { clock } else { format!("{text}\n{clock}") };
+            }
+            let _ = c.set_attribute("data-hud", &text);
+            if let Some(h) = &self.hud {
+                h.set_inner_text(&text);
+                let _ = h.style().set_property("display", if text.is_empty() { "none" } else { "block" });
+            }
+        }
     }
 }

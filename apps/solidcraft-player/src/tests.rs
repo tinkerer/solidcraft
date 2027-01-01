@@ -136,14 +136,16 @@ fn unhandled_behaviours_are_reported_not_fatal() {
         .with(beh(BehaviourSource::Script { language: ScriptLanguage::Rust, entry: "no_such".into() }));
     game.scenes[0].add(o).unwrap();
     let bundle = Bundle::new(game, vec![cube_model()], "test").unwrap();
+    // Graphs and TypeScript have providers now; only the unknown Rust entry is nobody's.
     let un = unhandled_behaviours(&bundle, &default_providers());
-    assert_eq!(un.len(), 3, "{un:?}");
-    assert!(un.iter().any(|u| u.contains("Logic Graph graphs/brain.json")));
-    assert!(un.iter().any(|u| u.contains("TypeScript scripts/brain.ts")));
+    assert_eq!(un, vec!["Brain: Rust behaviour no_such".to_owned()]);
     let r = run(bundle, None, 5, &[]).unwrap();
-    assert_eq!(r.unhandled_behaviours.len(), 3);
+    assert_eq!(r.unhandled_behaviours.len(), 1);
     // The unknown Rust entry is switched off once, with a message.
     assert_eq!(r.events.get(&format!("message:{BEHAVIOUR_ERROR}")), Some(&1));
+    // The graph and the module the bundle lacks are errors the game survives, shown in the log.
+    assert!(r.errors.iter().any(|e| e.contains("brain")), "{:?}", r.errors);
+    assert_eq!(r.steps, 5);
 }
 
 #[test]
@@ -510,4 +512,218 @@ fn log_levels() {
     assert_eq!(crate::logger::level_from(Some(" INFO ")), Level::Info);
     assert_eq!(crate::logger::level_from(Some("wgpu=trace")), Level::Warn);
     assert_eq!(crate::logger::level_from(Some("debug")), Level::Debug);
+}
+
+// ---- the runtime: TypeScript, Logic Graphs, HUD, materials, host keys ----
+
+const MOVER_TS: &str = r#"
+export function onStart(self: Self) {
+  world.send("hud", { slot: "title", text: "Mover" });
+}
+export function onStep(self: Self, dt: number) {
+  const p = self.position;
+  self.position = [p[0] + input.action("move_x") * 2 * dt, p[1], p[2]];
+  if (input.pressed("boost")) {
+    world.send("hud", "boost!");
+  }
+}
+"#;
+
+/// A graph that turns its object about +Z at `speed` rad/s.
+const TURN_GRAPH: &str = r#"{
+  "format": "solidcraft-logic/1", "name": "turn",
+  "nodes": [
+    {"id": 1, "kind": "event.step"},
+    {"id": 2, "kind": "variable.get", "values": {"name": {"text": "speed"}}},
+    {"id": 3, "kind": "maths.multiply"},
+    {"id": 4, "kind": "object.rotate"}
+  ],
+  "links": [
+    {"from": {"node": 1, "pin": "then"}, "to": {"node": 4, "pin": "in"}},
+    {"from": {"node": 1, "pin": "dt"}, "to": {"node": 3, "pin": "a"}},
+    {"from": {"node": 2, "pin": "value"}, "to": {"node": 3, "pin": "b"}},
+    {"from": {"node": 3, "pin": "result"}, "to": {"node": 4, "pin": "angle"}}
+  ],
+  "variables": [{"name": "speed", "type": "number", "default": {"number": 1.5}}]
+}"#;
+
+/// The demo plus a TypeScript mover and a graph turner, with their files in the bundle.
+fn runtime_bundle() -> Bundle {
+    let mut game = demo_game();
+    let beh = |source| Component::Behaviour(Behaviour { source, properties: Default::default(), enabled: true });
+    let cube = || Component::CadModel(CadModel { design: CUBE_DESIGN.into(), ..CadModel::default() });
+    game.scenes[0]
+        .add(
+            GameObject::new(ObjectId(60), "Scripted")
+                .with(cube())
+                .with(beh(BehaviourSource::Script { language: ScriptLanguage::TypeScript, entry: "mover".into() })),
+        )
+        .unwrap();
+    game.scenes[0].add(GameObject::new(ObjectId(61), "Graphed").with(cube()).with(beh(BehaviourSource::Graph { graph: "turn".into() }))).unwrap();
+    let mut b = Bundle::new(game, vec![cube_model()], "test").unwrap();
+    b.files.insert("scripts/mover.ts".into(), MOVER_TS.as_bytes().to_vec());
+    b.files.insert("graphs/turn.json".into(), TURN_GRAPH.as_bytes().to_vec());
+    b
+}
+
+#[test]
+fn typescript_and_logic_graphs_run_in_the_player() {
+    let bundle = runtime_bundle();
+    assert!(unhandled_behaviours(&bundle, &default_providers()).is_empty());
+    let mut p = Player::new(bundle, None, &default_providers()).unwrap();
+    assert_eq!(p.system_names(), ["rust-behaviours", "scripts", "logic graphs"]);
+    p.world.input.press("key:D");
+    for _ in 0..60 {
+        p.step_once().unwrap();
+    }
+    // TypeScript: 2 m/s for one second.
+    let x = object(&p, "Scripted").transform.translation[0];
+    assert!((x - 2.0).abs() < 0.05, "{x}");
+    // Logic Graph: 1.5 rad/s for one second.
+    let a = angle_about_z(object(&p, "Graphed").transform.rotation);
+    assert!((a - 1.5).abs() < 1e-6, "{a}");
+    assert_eq!(p.hud.slots.get("title").map(String::as_str), Some("Mover"));
+    assert!(p.hud.log.iter().all(|(e, _)| !e), "{:?}", p.hud.log);
+    // The player's own Rust behaviours still run beside them (the demo cube spins).
+    assert!(angle_about_z(object(&p, "Cube").transform.rotation).abs() > 0.1);
+}
+
+#[test]
+fn hud_reads_messages_sent_in_the_last_step_of_a_frame() {
+    // A press in the last step of one advance: its hud message (sent by TypeScript) must still
+    // be read by the player and by later steps, whatever the frame boundaries.
+    let mut p = Player::new(runtime_bundle(), None, &default_providers()).unwrap();
+    p.advance(1.0 / 60.0).unwrap();
+    p.world.input.press("key:Space");
+    p.advance(1.0 / 60.0).unwrap();
+    assert_eq!(p.hud.slots.get("main").map(String::as_str), Some("boost!"));
+    assert_eq!(p.event_counts.get("message:hud"), Some(&2));
+}
+
+#[test]
+fn hud_slots_log_and_errors() {
+    use crate::hud::{Hud, LOG_LINES};
+    use game_core::GameEvent;
+    let msg = |name: &str, data: serde_json::Value| GameEvent::Message { name: name.into(), from: None, data };
+    let mut h = Hud::default();
+    h.apply(&msg("hud", json!("Hello")));
+    h.apply(&msg("hud", json!({"slot": "b", "text": "Score 3"})));
+    h.apply(&msg("hud", json!({"slot": "a", "text": 42})));
+    assert_eq!(h.text(), "42\nScore 3\nHello");
+    h.apply(&msg("hud", json!({"slot": "b"})));
+    assert_eq!(h.slots.len(), 2);
+    for i in 0..10 {
+        h.apply(&msg("logic.print", json!(i)));
+    }
+    assert_eq!(h.log.len(), LOG_LINES);
+    h.apply(&msg("script.error", json!({"message": "boom", "entry": "x.ts"})));
+    assert!(h.text().ends_with("⚠ boom"), "{}", h.text());
+    let before = h.revision;
+    h.apply(&msg("score", json!(1)));
+    assert_eq!(h.revision, before, "other messages are not the HUD's");
+    h.apply(&msg("hud.clear", json!(null)));
+    assert!(h.slots.is_empty());
+    // Hostile text: control characters dropped, length bounded.
+    let hostile = format!("\u{1b}[31m{}", "x".repeat(10_000));
+    h.apply(&msg("hud", json!(hostile)));
+    let t = h.slots.get("main").unwrap();
+    assert!(!t.contains('\u{1b}') && t.chars().count() <= crate::hud::MAX_TEXT);
+}
+
+#[test]
+fn host_keys_pause_step_and_scale_time() {
+    let mut p = Player::new(demo_bundle().unwrap(), None, &default_providers()).unwrap();
+    assert!(p.host_key("key:P").unwrap());
+    assert!(p.paused);
+    assert_eq!(p.advance(1.0).unwrap(), 0);
+    let frame = p.world.frame;
+    assert!(p.host_key("key:Period").unwrap());
+    assert_eq!(p.world.frame, frame + 1);
+    assert!(p.clock_status().contains("paused"));
+    p.host_key("key:P").unwrap();
+    p.host_key("key:BracketLeft").unwrap();
+    assert!((p.time_scale() - 0.5).abs() < 1e-12);
+    p.host_key("key:BracketRight").unwrap();
+    p.host_key("key:BracketRight").unwrap();
+    assert!((p.time_scale() - 2.0).abs() < 1e-12);
+    assert!(p.clock_status().contains("time × 2"));
+    p.host_key("key:Backslash").unwrap();
+    assert!(p.clock_status().is_empty());
+    assert!(!p.host_key("key:Q").unwrap());
+}
+
+#[test]
+fn materials_come_from_files_the_starter_library_and_colours() {
+    use crate::materials::{game_materials, referenced_ids};
+    let mut game = demo_game();
+    let mat = |id: &str| Component::Material(game_core::MaterialRef { id: id.into(), face_overrides: vec![("Top".into(), "steel".into())] });
+    let cube = || Component::CadModel(CadModel { design: CUBE_DESIGN.into(), ..CadModel::default() });
+    game.scenes[0].add(GameObject::new(ObjectId(70), "Tiled").with(cube()).with(mat("tiles"))).unwrap();
+    game.scenes[0].add(GameObject::new(ObjectId(71), "Bad").with(cube()).with(mat("broken"))).unwrap();
+    let mut b = Bundle::new(game, vec![cube_model()], "test").unwrap();
+    let tiles = json!({
+        "id": "tiles", "name": "Tiles",
+        "surface": {"base_color": "#ffffff", "base_color_map": "check", "metallic": 0.25, "roughness": 0.4},
+        "textures": {"check": {"source": {"kind": "file", "path": "textures/check.png"}}}
+    });
+    b.files.insert("materials/tiles.json".into(), tiles.to_string().into_bytes());
+    b.files.insert("materials/broken.json".into(), b"{not json".to_vec());
+    // A 2 × 2 RGB PNG.
+    let mut png_bytes = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, 2, 2);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().unwrap();
+        w.write_image_data(&[255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]).unwrap();
+    }
+    b.files.insert("textures/check.png".into(), png_bytes);
+    let ids = referenced_ids(&b);
+    for id in ["#e0803a", "Aluminium", "broken", "steel", "tiles"] {
+        assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
+    }
+    let mut warnings = Vec::new();
+    let m = game_materials(&b, &mut warnings);
+    let tiles = &m["tiles"];
+    assert!((tiles.metallic - 0.25).abs() < 1e-6 && (tiles.roughness - 0.4).abs() < 1e-6);
+    let tex = tiles.base_color_texture.as_ref().expect("the PNG is decoded");
+    assert_eq!((tex.width, tex.height), (2, 2));
+    assert_eq!(&tex.rgba8[..8], &[255, 0, 0, 255, 0, 255, 0, 255]);
+    // The starter library's steel, generated textures and all.
+    assert!(m["steel"].metallic > 0.5, "{:?}", m["steel"].metallic);
+    // #e0803a exactly, in linear.
+    let orange = m["#e0803a"].base_color;
+    assert!((orange[0] - game_material::srgb_to_linear(0xe0)).abs() < 1e-6, "{orange:?}");
+    // A broken file: a warning, and the id still gets a (palette) colour.
+    assert!(warnings.iter().any(|w| w.contains("materials/broken.json")), "{warnings:?}");
+    assert!(m.contains_key("broken"));
+}
+
+#[test]
+fn hostile_pngs_are_refused() {
+    use crate::materials::decode_png;
+    assert!(decode_png(b"").is_err());
+    assert!(decode_png(b"\x89PNG\r\n\x1a\nnonsense").is_err());
+    // A header claiming 100000 × 1 pixels is refused before any pixel is read.
+    let mut big = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut big, 1, 1);
+        enc.set_color(png::ColorType::Grayscale);
+        let mut w = enc.write_header().unwrap();
+        w.write_image_data(&[7]).unwrap();
+    }
+    // Patch the IHDR width (bytes 16..20) to 100000; the CRC no longer matches either way.
+    big[16..20].copy_from_slice(&100_000u32.to_be_bytes());
+    assert!(decode_png(&big).is_err());
+}
+
+#[test]
+fn renderer_choice_and_headless_options() {
+    use crate::renderer::RendererChoice;
+    assert_eq!(RendererChoice::parse("flat"), Some(RendererChoice::Flat));
+    assert_eq!(RendererChoice::parse("pbr"), Some(RendererChoice::Pbr));
+    assert_eq!(RendererChoice::parse("fancy"), None);
+    let o = Options::parse(&["--renderer".into(), "flat".into(), "g.scgame".into()]).unwrap();
+    assert_eq!(o.renderer, RendererChoice::Flat);
+    assert!(Options::parse(&["--renderer".into(), "nope".into()]).is_err());
 }
