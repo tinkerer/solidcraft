@@ -22,6 +22,8 @@ solidcraft-game-core = { workspace = true }
 # Behaviour: Logic Graphs and TypeScript (the player's own Rust behaviours are in systems.rs).
 solidcraft-game-logic = { workspace = true }
 solidcraft-game-script = { workspace = true }
+# Rigid bodies, CAD colliders, scene and kept joints, vehicles (for games with rigid bodies).
+solidcraft-game-physics = { workspace = true }
 # Drawing: the PBR game renderer, fed from the game's material files.
 solidcraft-game-material = { workspace = true }
 solidcraft-game-render = { workspace = true }

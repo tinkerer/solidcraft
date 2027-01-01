@@ -8230,6 +8230,7 @@ dependencies = [
  "solidcraft-game-foundry",
  "solidcraft-game-logic",
  "solidcraft-game-material",
+ "solidcraft-game-physics",
  "solidcraft-game-render",
  "solidcraft-game-script",
  "tempfile",

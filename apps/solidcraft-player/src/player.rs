@@ -9,7 +9,7 @@ use crate::PlayerError;
 use crate::bundle::Bundle;
 use crate::frame::FrameScene;
 use crate::hud::Hud;
-use crate::providers::{LogicProvider, ScriptProvider};
+use crate::providers::{LogicProvider, PhysicsProvider, ScriptProvider};
 use crate::systems::{RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
 
 /// The most fixed steps one [`Player::advance`] takes (as `game_core::World::advance`).
@@ -45,10 +45,10 @@ pub struct Player {
 }
 
 /// The providers every player has, in step order: the Rust behaviours compiled into it,
-/// TypeScript, then Logic Graphs. Physics (`game-physics`) goes between TypeScript and the
-/// graphs when it is linked in, so the graphs see the step's collisions.
+/// TypeScript, physics (only for a game with rigid bodies; it acts on the requests the scripts
+/// just sent), then Logic Graphs, so the graphs see the step's collisions.
 pub fn default_providers() -> Vec<Box<dyn SystemProvider>> {
-    vec![Box::new(RustBehaviourRegistry::default()), Box::new(ScriptProvider), Box::new(LogicProvider)]
+    vec![Box::new(RustBehaviourRegistry::default()), Box::new(ScriptProvider), Box::new(PhysicsProvider), Box::new(LogicProvider)]
 }
 
 impl Player {

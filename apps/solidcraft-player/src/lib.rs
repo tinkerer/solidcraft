@@ -29,6 +29,7 @@ extern crate solidcraft_game_core as game_core;
 extern crate solidcraft_game_foundry as game_foundry;
 extern crate solidcraft_game_logic as game_logic;
 extern crate solidcraft_game_material as game_material;
+extern crate solidcraft_game_physics as game_physics;
 extern crate solidcraft_game_render as game_render;
 extern crate solidcraft_game_script as game_script;
 

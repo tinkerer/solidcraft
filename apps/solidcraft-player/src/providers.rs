@@ -1,12 +1,14 @@
-//! The behaviour crates, plugged into the player: Logic Graphs (`game-logic`) and TypeScript
-//! (`game-script`). Each is a [`SystemProvider`] that reads its sources from the bundle's kept
-//! files (`graphs/*.json`, `scripts/*.ts`) and makes its system only when the game uses it.
+//! The behaviour and physics crates, plugged into the player: Logic Graphs (`game-logic`),
+//! TypeScript (`game-script`) and physics (`game-physics`). Each is a [`SystemProvider`] that
+//! reads what it needs from the bundle (kept files `graphs/*.json` and `scripts/*.ts`, baked
+//! models) and makes its system only when the game uses it.
 //!
 //! Step order (see [`crate::player::default_providers`]): the player's Rust behaviours, then
-//! TypeScript, then physics when it is linked in, then Logic Graphs (they read the step's
-//! collisions).
-use game_core::{BehaviourSource, Component, ScriptLanguage, System};
+//! TypeScript, then physics (it acts on the requests the scripts just sent), then Logic Graphs
+//! (they read the step's collisions).
+use game_core::{BehaviourSource, CadModel, Component, ScriptLanguage, System};
 use game_logic::{LogicSystem, graph_name};
+use game_physics::{PhysicsSettings, PhysicsSystem};
 use game_script::{BehaviourRegistry, ScriptSystem};
 
 use crate::PlayerError;
@@ -106,5 +108,62 @@ impl SystemProvider for ScriptProvider {
 
     fn handles(&self, source: &BehaviourSource) -> bool {
         is_typescript(source)
+    }
+}
+
+/// Rigid-body physics: a `PhysicsSystem` when any object or prefab of the game has a rigid body,
+/// fed every baked model the game's CAD components name (for `from_cad` colliders, CAD masses
+/// and kept joints). A game without rigid bodies (a kinematic one, such as Foundry Front) runs
+/// without it, and none of its colliders costs anything.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PhysicsProvider;
+
+/// Whether the game has any rigid body, in a scene or a prefab.
+pub fn uses_physics(bundle: &Bundle) -> bool {
+    let objects = bundle.game.scenes.iter().flat_map(|s| s.objects.iter()).chain(bundle.game.prefabs.iter().flat_map(|p| p.objects.iter()));
+    objects.flat_map(|o| o.components.iter()).any(|c| matches!(c, Component::RigidBody(_)))
+}
+
+impl SystemProvider for PhysicsProvider {
+    fn name(&self) -> &str {
+        "physics"
+    }
+
+    fn systems(&self, bundle: &Bundle) -> Result<Vec<Box<dyn System>>, PlayerError> {
+        if !uses_physics(bundle) {
+            return Ok(Vec::new());
+        }
+        let mut system = PhysicsSystem::new(PhysicsSettings::default());
+        // Each design once, under the path the components use (a bundle may key it by stem).
+        let objects = bundle.game.scenes.iter().flat_map(|s| s.objects.iter()).chain(bundle.game.prefabs.iter().flat_map(|p| p.objects.iter()));
+        let mut designs: Vec<&str> = objects
+            .flat_map(|o| o.components.iter())
+            .filter_map(|c| if let Component::CadModel(CadModel { design, .. }) = c { Some(design.as_str()) } else { None })
+            .collect();
+        designs.sort_unstable();
+        designs.dedup();
+        let mut fed = 0usize;
+        for design in designs {
+            let Some(model) = bundle.model_for(design) else { continue };
+            let mut model = model.clone();
+            model.design = design.to_owned();
+            match system.add_model(model) {
+                Ok(()) => fed += 1,
+                // A model the bundle checked and physics refuses: its colliders are left out
+                // (physics warns when an object needs it), the game goes on.
+                Err(e) => log::warn!("physics: {design}: {e}"),
+            }
+        }
+        // Contact materials: each game material's friction and bounce (from its CAD material,
+        // unless the file sets its own), for colliders that set neither.
+        let mut warnings = Vec::new();
+        for (id, m) in crate::materials::definitions(bundle, &mut warnings) {
+            let p = m.physical();
+            if let Err(e) = system.add_contact_material(&id, p.dynamic_friction, p.restitution) {
+                log::warn!("physics: material {id}: {e}");
+            }
+        }
+        log::info!("physics on, with {fed} baked design(s)");
+        Ok(vec![Box::new(system)])
     }
 }
