@@ -15,6 +15,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+mod baked;
 mod component;
 mod error;
 mod input;
@@ -22,6 +23,7 @@ mod math;
 mod scene;
 mod world;
 
+pub use baked::{BakedJoint, BakedMesh, BakedModel, BakedPart};
 pub use component::{
     AudioSource, Behaviour, BehaviourSource, BodyKind, CadModel, Camera, Collider, ColliderShape, Component, Light, LightKind, MaterialRef,
     Projection, RigidBody, ScriptLanguage,

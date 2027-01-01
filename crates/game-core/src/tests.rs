@@ -85,3 +85,14 @@ fn input_actions_combine_keys_and_axes() {
     i.set_axis("key:W", f64::NAN);
     assert_eq!(i.action(&map, "throttle"), -1.0);
 }
+
+#[test]
+fn baked_meshes_refuse_bad_indices() {
+    let mut m = BakedMesh { positions: vec![[0.0; 3]; 3], normals: vec![[0.0, 0.0, 1.0]; 3], indices: vec![0, 1, 2], ..BakedMesh::default() };
+    assert!(m.validate().is_ok());
+    m.indices[2] = 7;
+    assert!(m.validate().is_err());
+    m.indices[2] = 2;
+    m.positions[0][0] = f32::NAN;
+    assert!(m.validate().is_err());
+}
