@@ -6,7 +6,7 @@ Workstream 2 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 ## Status
 
-In review: the data model, the 61-node library, the compiler and the interpreter are done and tested on branch `game/logic`. Next: merge into `feat/game-engine`.
+In review: the data model, the 69-node library, the compiler and the interpreter are done and tested on branch `game/logic`. Next: merge into `feat/game-engine`.
 
 ## Design
 
@@ -53,7 +53,7 @@ An input pin can also be:
 A number that comes out non-finite (NaN or infinity) reads as 0. A node that would place an
 object at a non-finite transform is refused with a runtime error.
 
-### Node library (61 kinds)
+### Node library (69 kinds)
 
 The list below is also `library_json()`. Titles and help text are English. Each descriptor
 carries `text_key` (`logic.node.<kind>`), which the editor can use to look up translations.
@@ -81,11 +81,33 @@ carries `text_key` (`logic.node.<kind>`), which the editor can use to look up tr
 - **Variables**: get or set a graph variable (typed by the variable's declaration), get or set
   an object variable (shared by every graph and script on the object).
 - **Debug**: show in log.
+- **Animation**: joint, set joint, drive joint, kept joint, play clip, stop clip, seek clip, clip
+  state (see "Joints and animation" below).
 
 Conventions: positions and rotations are relative to the object's parent. Rotation appears on
 pins as angles in radians about X, Y and Z, applied in that order about the parent's axes
 (`q = qz·qy·qx`). An object's front is its own +Y, and +Z is up. All trigonometry goes through
 `cad_geom::det`, so the native and web builds compute the same bits.
+
+### Joints and animation
+
+Eight nodes in the Animation category reach the joints an object kept from its CAD assembly and
+its animation clips (design on the [animation](animation.md) page). Each has an object input that
+defaults to the graph's own object.
+
+| Kind | Title | Pins |
+|---|---|---|
+| `joint.get` | Joint | joint → value, target (the value when not driven), speed, lower and upper limit (0 and 0 without limits), found |
+| `joint.set` | Set joint | flow; joint, value: places it now within its limits and ends a drive |
+| `joint.drive` | Drive joint | flow; joint, target, speed (default 1/s; 0: in one step) |
+| `joint.baked` | Kept joint | joint → kind, parent part, child part, position and axis in the parent part's frame, found |
+| `animation.play` | Play clip | flow; clip, fade seconds, speed (default 1) |
+| `animation.stop` | Stop clip | flow |
+| `animation.seek` | Seek clip | flow; time: shows that pose now, no events fire |
+| `animation.state` | Clip state | → clip, time, length, playing |
+
+A missing joint or clip is a runtime error of that node only. Clip events arrive as messages:
+catch them with *When a message arrives* named after the event (or `animation_finished`, `hud`).
 
 ### Compiler
 
@@ -202,6 +224,11 @@ The tests in `crates/game-logic/src/tests.rs` are working examples:
 
 ## Progress log
 
+- **2027-01-01** (branch `game/animation-api`): the eight Animation nodes above, run by
+  `LogicSystem` through `game_core::joint` and `game_core::animation`. Test
+  `joint_and_animation_nodes_drive_play_and_read`: a graph drives a joint to its limit, plays a
+  clip, hears the clip's event, reads the joint and the kept joint, and a missing joint is one
+  node's runtime error.
 - **2027-01-01**: The first complete version is on branch `game/logic`. It covers the value and
   pin type rules, the graph file format and its edits, the 61-node library with descriptors and
   `library_json`, the compiler (all the checks above, and blocks with registers), and

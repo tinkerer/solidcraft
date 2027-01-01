@@ -2,6 +2,8 @@
 //! them, as a [`System`] of the game world.
 use std::collections::{BTreeMap, BTreeSet};
 
+use solidcraft_game_core::animation::{self, PlayOptions};
+use solidcraft_game_core::joint;
 use solidcraft_game_core::{Behaviour, BehaviourSource, Component, GameError, GameEvent, MAX_COMPONENTS, ObjectId, System, Transform, Vec3, World};
 
 use crate::compile::{Instr, Src, Trigger};
@@ -707,6 +709,45 @@ impl Runner<'_> {
                 });
                 vec![v.unwrap_or_default()]
             }
+            Op::JointGet => {
+                let name = self.text(i, 1);
+                match self.obj(i, 0).map(|id| joint::joint(self.world, id, &name)) {
+                    Some(Ok(j)) => {
+                        let [lo, hi] = j.limits.unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
+                        vec![n(j.value), n(j.target.unwrap_or(j.value)), n(j.velocity), n(lo), n(hi), Value::Bool(true)]
+                    }
+                    _ => vec![n(0.0), n(0.0), n(0.0), n(0.0), n(0.0), Value::Bool(false)],
+                }
+            }
+            Op::JointBaked => {
+                let name = self.text(i, 1);
+                match self.obj(i, 0).map(|id| joint::joint(self.world, id, &name)) {
+                    Some(Ok(j)) => {
+                        let axis = j.frame.mul(&Transform::from_translation([0.0, 0.0, 1.0])).translation;
+                        let axis = sub(axis, j.frame.translation);
+                        vec![
+                            Value::Text(j.kind),
+                            Value::Text(j.parent),
+                            Value::Text(j.child),
+                            v3(j.frame.translation),
+                            v3(normalize(axis)),
+                            Value::Bool(true),
+                        ]
+                    }
+                    _ => vec![
+                        Value::Text(String::new()),
+                        Value::Text(String::new()),
+                        Value::Text(String::new()),
+                        v3([0.0; 3]),
+                        v3([0.0, 0.0, 1.0]),
+                        Value::Bool(false),
+                    ],
+                }
+            }
+            Op::ClipState => match self.obj(i, 0).map(|id| animation::state(self.world, id)) {
+                Some(Ok(s)) => vec![Value::Text(s.clip), n(s.time), n(s.length), Value::Bool(s.playing)],
+                _ => vec![Value::Text(String::new()), n(0.0), n(0.0), Value::Bool(false)],
+            },
             _ => Vec::new(),
         };
         for (k, v) in outs.into_iter().enumerate() {
@@ -916,6 +957,27 @@ impl Runner<'_> {
                     if let Some(m) = data.as_object_mut() {
                         m.insert(name, value.to_json());
                     }
+                }
+                Ok(then)
+            }
+            Op::JointSet | Op::JointDrive | Op::ClipPlay | Op::ClipStop | Op::ClipSeek => {
+                let Some(id) = self.obj(i, 0) else {
+                    self.soft(rt(node, "no object to animate".to_owned()));
+                    return Ok(then);
+                };
+                let (name, a, b) = (self.text(i, 1), self.num(i, 2), self.num(i, 3));
+                let result = match i.op {
+                    Op::JointSet => joint::set_joint(self.world, id, &name, a).map(|_| ()),
+                    Op::JointDrive => joint::drive_joint(self.world, id, &name, a, b),
+                    Op::ClipPlay => animation::play(self.world, id, &name, PlayOptions { fade: a.max(0.0), speed: b, from: 0.0 }),
+                    Op::ClipStop => animation::stop(self.world, id),
+                    _ => {
+                        let t = self.num(i, 1);
+                        animation::seek(self.world, id, t)
+                    }
+                };
+                if let Err(e) = result {
+                    self.soft(rt(node, e.to_string()));
                 }
                 Ok(then)
             }

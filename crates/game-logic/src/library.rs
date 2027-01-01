@@ -24,6 +24,8 @@ pub enum Category {
     Physics,
     Variables,
     Debug,
+    /// Joints kept from CAD assemblies and animation clips.
+    Animation,
 }
 
 /// The operation a node performs (one per node kind).
@@ -90,6 +92,14 @@ pub(crate) enum Op {
     GetObjectVariable,
     SetObjectVariable,
     Print,
+    JointGet,
+    JointSet,
+    JointDrive,
+    JointBaked,
+    ClipPlay,
+    ClipStop,
+    ClipSeek,
+    ClipState,
 }
 
 /// One pin of a node kind.
@@ -603,6 +613,71 @@ fn build() -> Vec<NodeDescriptor> {
             .done(),
         // debug
         node(Print, "debug.print", C::Debug, "Show in log", "Writes the value to the Game View's log.").flow_in("in", "").input("value", "Value", Any).flow_out("then", "").done(),
+        // joints and animation
+        node(JointGet, "joint.get", C::Animation, "Joint", "Where one of the object's joints is (radians or metres), where a drive is taking it, how fast it moved and its limits (both 0 when it has none).")
+            .target()
+            .input("joint", "Joint", Text)
+            .required()
+            .output("value", "Value", Number)
+            .output("target", "Target", Number)
+            .output("velocity", "Speed", Number)
+            .output("min", "Lower limit", Number)
+            .output("max", "Upper limit", Number)
+            .output("found", "Found", Bool)
+            .done(),
+        node(JointSet, "joint.set", C::Animation, "Set joint", "Places one of the object's joints now, within its limits, and ends any drive.")
+            .flow_in("in", "")
+            .target()
+            .input("joint", "Joint", Text)
+            .required()
+            .input("value", "Value", Number)
+            .flow_out("then", "")
+            .done(),
+        node(JointDrive, "joint.drive", C::Animation, "Drive joint", "Moves one of the object's joints toward a target at a speed per second (0: in one step), within its limits.")
+            .flow_in("in", "")
+            .target()
+            .input("joint", "Joint", Text)
+            .required()
+            .input("target", "Target", Number)
+            .input("speed", "Speed", Number)
+            .default(Value::Number(1.0))
+            .flow_out("then", "")
+            .done(),
+        node(JointBaked, "joint.baked", C::Animation, "Kept joint", "A joint as the build kept it from the design's assembly: its kind, the parts it joins, where it sits and its axis (in the parent part's frame).")
+            .target()
+            .input("joint", "Joint", Text)
+            .required()
+            .output("kind", "Kind", Text)
+            .output("parent", "Parent part", Text)
+            .output("child", "Child part", Text)
+            .output("position", "Position", Vector)
+            .output("axis", "Axis", Vector)
+            .output("found", "Found", Bool)
+            .done(),
+        node(ClipPlay, "animation.play", C::Animation, "Play clip", "Starts one of the object's animation clips, cross-fading from the clip playing over the given seconds.")
+            .flow_in("in", "")
+            .target()
+            .input("clip", "Clip", Text)
+            .required()
+            .input("fade", "Fade seconds", Number)
+            .input("speed", "Speed", Number)
+            .default(Value::Number(1.0))
+            .flow_out("then", "")
+            .done(),
+        node(ClipStop, "animation.stop", C::Animation, "Stop clip", "Stops the object's animation where it is.").flow_in("in", "").target().flow_out("then", "").done(),
+        node(ClipSeek, "animation.seek", C::Animation, "Seek clip", "Puts the object's clip at a time in seconds and shows that pose now; events in between do not fire.")
+            .flow_in("in", "")
+            .target()
+            .input("time", "Time", Number)
+            .flow_out("then", "")
+            .done(),
+        node(ClipState, "animation.state", C::Animation, "Clip state", "The clip the object plays, its time and length in seconds, and whether it is moving.")
+            .target()
+            .output("clip", "Clip", Text)
+            .output("time", "Time", Number)
+            .output("length", "Length", Number)
+            .output("playing", "Playing", Bool)
+            .done(),
     ]
 }
 
