@@ -1,0 +1,10 @@
+{
+  "commands": [
+    {"command":"play.start","params":{"shapes":"pieces","step":0.002}},
+    {"command":"play.step","params":{"steps":50}},
+    {"command":"play.state","params":{"contacts":true}},
+    {"command":"play.step","params":{"steps":950}},
+    {"command":"play.state","params":{"contacts":true}},
+    {"command":"play.stop","params":{}}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "ar": {
+    "ui.play.restore_world": "استعادة عالم الفيزياء المحفوظ"
+  },
+  "de": {
+    "ui.play.restore_world": "Gespeicherte Physikwelt wird geladen"
+  },
+  "en": {
+    "ui.play.restore_world": "Restoring saved physics world"
+  },
+  "he": {
+    "ui.play.restore_world": "משחזר את עולם הפיזיקה השמור"
+  },
+  "ja": {
+    "ui.play.restore_world": "保存した物理ワールドを復元中"
+  },
+  "ko": {
+    "ui.play.restore_world": "저장된 물리 월드 복원 중"
+  },
+  "vi": {
+    "ui.play.restore_world": "Đang khôi phục thế giới vật lý đã lưu"
+  },
+  "zh": {
+    "ui.play.restore_world": "正在恢复已保存的物理世界"
+  }
+}

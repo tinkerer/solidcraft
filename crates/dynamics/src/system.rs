@@ -30,8 +30,8 @@ use cad_geom::det::DetMath;
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
-use solidcraft_geom::prelude::*;
-use solidcraft_kernel_api::Vec3;
+use solidcraft_math::Vec3;
+use solidcraft_math::prelude::*;
 
 use crate::endstop::Bound;
 use crate::linalg::{Sym, solve_psd};

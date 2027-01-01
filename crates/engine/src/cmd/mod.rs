@@ -482,6 +482,7 @@ mod panels;
 mod parameter_sweep;
 mod parameters;
 mod plastic;
+pub(crate) mod play;
 mod print_face;
 mod remove_history;
 mod render;
@@ -1187,6 +1188,7 @@ fn gather_command_specs() -> Vec<&'static CommandSpec> {
     v.extend(tolerance_study::COMMANDS.iter());
     v.extend(motion::COMMANDS.iter());
     v.extend(motion_simulate::COMMANDS.iter());
+    v.extend(play::COMMANDS.iter());
     v.extend(motion_simulate::load_case::COMMANDS.iter());
     v.extend(motion_simulate::motor_check::COMMANDS.iter());
     v.extend(panels::COMMANDS.iter());

@@ -820,6 +820,7 @@ pub fn frame_with_slot(
         ao_samples: crate::view::AO_SAMPLES,
         occlusion: false,
         coarse_lod_px: None,
+        game_lod_px: None,
         edge_px: crate::view::EDGE_PX,
         sky: sky_uniform(cam.up),
         ssaa: 1.0,

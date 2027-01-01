@@ -364,7 +364,8 @@ pub(crate) fn execute(app: &mut SolveApp, id: &str, params: Value) -> Result<Val
     // below placed the world, the last step's shown moves included, before every step: about 50
     // ms a step on a large assembly, most of the time a script playing a study live took.
     // Nor does a reading.
-    let shows_only = (fit_id == "motion.play" && params.get("preview").and_then(Value::as_bool) == Some(true))
+    let shows_only = fit_id.starts_with("play.")
+        || (fit_id == "motion.play" && params.get("preview").and_then(Value::as_bool) == Some(true))
         || solidcraft_engine::control_pending::command_reads_only(fit_id);
     // Placement failure does not establish an empty model. Keep its camera and
     // let the existing placement diagnostic explain the unavailable world.
@@ -2096,6 +2097,7 @@ fn ui_inspect(app: &SolveApp) -> Outcome {
             })),
         }))),
         "adapter": app.viewport.adapter,
+        "play_preparation": crate::play_mode::preparation_status(app),
         "file_busy": app.file_load.busy(),
         "file_picker_busy": app.file_picker_busy(),
         "file_dialog_open": app.file_picker_busy(),

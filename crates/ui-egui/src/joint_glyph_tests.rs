@@ -42,6 +42,18 @@ fn glyph(plan: &[JointGlyph], id: u64) -> &JointGlyph {
 }
 
 #[test]
+fn switching_game_view_toggles_editor_joint_markers_during_play() {
+    let mut h = harness();
+    h.app.run("play.start", json!({"gravity":[0,0,0],"floor":false})).unwrap();
+    assert_eq!(plan_at(&mut h, 120.0).len(), 2);
+    h.app.run("play.view", json!({"game":true})).unwrap();
+    assert!(plan_at(&mut h, 120.0).is_empty());
+    assert!(h.app.viewport.quiet_motion.is_none());
+    h.app.run("play.view", json!({"game":false})).unwrap();
+    assert_eq!(plan_at(&mut h, 120.0).len(), 2);
+}
+
+#[test]
 fn a_rigid_joint_draws_a_square_and_a_moving_joint_its_axis() {
     let mut h = harness();
     let (hinge, glue) = (id(&h, "Hinge"), id(&h, "Glue"));

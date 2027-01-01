@@ -9,7 +9,7 @@
 
 use std::f64::consts::TAU;
 
-use solidcraft_geom::Vec3Geom;
+use solidcraft_math::Vec3Geom;
 
 use super::{CoordKind, Kin, RANK_TOL, STRIDE, System, v3};
 use crate::endstop::{Bound, StopLaw};
