@@ -33,7 +33,7 @@
 //! solidcraft-cli plugin test <folder|plugin.zip> [--json] [--out DIR] [--require-cases]  run the plugin's tests/*.json on the real host
 //! solidcraft-cli licences                                     SolidCraft's licence and the third-party licences
 //! solidcraft-cli icon --out F.png|F.ico [--size N]             the app icon (packaging; drawn, not a file)
-//! solidcraft-cli game build <folder> --target bundle|web|native --out <dir> | game bake <design.sc>  a game bundle and player folder (GameEngine.md)
+//! solidcraft-cli game build <folder> --target bundle|web|native --out <dir> | game export | game bake <design.sc>  a game bundle or a standalone native or web package (GameEngine.md)
 //!
 //! --plugin-limits FILE.json (local sessions only)              user plugin resource ceilings; connected desktops use their own preferences
 //! --plugins-dir DIR (local sessions only)                     installed plugins (default: the app's own)

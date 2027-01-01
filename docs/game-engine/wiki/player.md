@@ -134,6 +134,31 @@ The conventions match [rendering](rendering.md): +Z up, a camera looks along its
 - **[build](build.md)** writes the folder or `.scgame` described above. `solidcraft-player --headless --frames N GAME` is its smoke test. The web output is this crate's trunk `dist/` plus a `player.json` (or `game.scgame` with `{"bundle": "game.scgame"}`).
 - **[session](session.md)** and **[editor-integration](editor-integration.md)**: the editor's Game View can reuse `Player`, `FrameScene` and `Renderer` unchanged. Only the host loop differs.
 
+## Standalone packages
+
+Branch `game/native-packaging`. [build](build.md#standalone-packages) has the whole design. The player's side:
+
+- **Which game it plays.** `solidcraft-player [GAME]` plays GAME when one is given. Without one, it plays, in this order:
+  1. the game appended to its own executable (the one-file form);
+  2. the bundle that `player.json` beside it names, else `game.scgame` beside it;
+  3. the built-in demo.
+
+  So a package folder runs by double-clicking the player, and `play.sh`/`play.bat` pass `game.scgame` explicitly and forward options.
+- **One file.** `solidcraft-cli game build --target native --embed` writes `<name>-<version>-<os>-<arch>.run` (`.exe` on Windows): the player, then the `.scgame`, then a 16-byte trailer (the bundle's length as u64 little-endian, then `SCGAMEv1`). `Bundle::embedded_in(exe)` reads only the trailer and the bundle. A trailer whose length does not fit in the file is reported as an error ("the embedded game's length … does not fit"), and the player does not crash. The bundle is then checked like any `.scgame`. `bundle::EMBED_MAGIC` must equal `solidcraft_game_build::package::EMBED_MAGIC`, and a test checks that.
+- **macOS.** The package is `<Name>.app` with the player, `game.scgame` and `player.json` in `Contents/MacOS/`, so rule 2 above finds the game.
+- **Tests** (`tests/headless.rs`): the demo is packed as a `.scgame` by `solidcraft_game_build::package::package_native` (the test uses the real player binary), zipped, then unzipped in another folder. There it runs headless three ways: the player alone (it finds the game beside it), `play.sh` with `--hold` passed through, and the one-file form moved to a third folder. A player with a lying trailer fails with a message.
+
+Try it with the published binaries:
+
+```sh
+/home/azureuser/sc-bin/solidcraft-cli-game game build games/player-demo --target native --embed \
+  --player /home/azureuser/sc-bin/solidcraft-player --out /tmp/demo-pkg
+cd /tmp && unzip -o demo-pkg/*.zip && ./player-demo-*/play.sh --headless --frames 120
+/tmp/demo-pkg/*.run --headless --frames 120       # the one-file form
+```
+
+Downloads of the games: `/game/downloads/` (see [build](build.md#downloads)).
+
 ## API
 
 ```rust
@@ -208,6 +233,11 @@ $S/solidcraft-player /tmp/player-demo-web/game.scgame            # a window
 ```
 
 ## Progress log
+
+### 2027-01-01 (standalone packages, branch `game/native-packaging`)
+
+- The player plays a game appended to its own executable (`Bundle::embedded_in`), before looking beside itself.
+- `tests/headless.rs` runs a package headless after unzipping it: through the player, through `play.sh`, and as one file.
 
 ### 2027-01-01 (runtime, branch `game/runtime`)
 
