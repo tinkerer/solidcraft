@@ -1,0 +1,43 @@
+{
+ "title": "Foundry Front shell",
+ "generator": "games/tools/build_models.py (foundry_front.shell)",
+ "commands": [
+  {
+   "command": "solid.sphere",
+   "params": {
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "radius": 400,
+    "body_name": "Shell",
+    "name": "Shell"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Shell"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Shell"
+    ],
+    "color": "#ffb347",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.3,
+     "roughness": 0.4,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}
