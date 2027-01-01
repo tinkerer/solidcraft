@@ -235,9 +235,11 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     // a stake weld crosses its path's corners the way sheet metal routes them
     &["feature-sheet-metal", "feature-weld"],
     // a command family builds on the engine; engine-app installs every family
-    &["engine", "engine-cam", "engine-app"],
+    &["engine", "engine-cam", "game-build", "engine-app"],
     // the engine's integration tests install every family first (dev only: cargo refuses a normal cycle)
     &["engine-app", "engine"],
+    // game-build's tests bake with every family installed (dev only)
+    &["engine-app", "game-build"],
 ];
 
 fn intra_layer_allowed(from: &str, to: &str) -> bool {
