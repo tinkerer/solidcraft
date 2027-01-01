@@ -12,7 +12,8 @@
 // - The score (four digits), the lives (three balls) and the level (one digit) read out on CAD
 //   objects: a digit's segments switch between the `segment-lit` and `segment-dark` materials.
 // - Every change is announced as a `score` message ({score, lives, level, phase}) for the
-//   headless player's report and any HUD.
+//   headless player's report, and written to the player's HUD as `hud` messages (slot
+//   `score`: score, lives and level; slot `status`: what to press on the title and at the end).
 //
 // Properties: level (the scene's level, 1..3), mode ("title" or "play"), lives.
 
@@ -22,6 +23,12 @@ const SPEED_STEP = 0.012;
 const SPEED_MAX = 1.25;
 const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g"];
 const DIGITS = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
+
+const STATUS: { [phase: string]: string } = {
+  title: "Brickyard: Left/Right or A/D (or the mouse) moves, Space serves",
+  over: "Game over. Space plays again",
+  won: "All three levels cleared! Space plays again",
+};
 
 function num(v: Json | undefined, fallback: number): number {
   return typeof v === "number" && isFinite(v) ? v : fallback;
@@ -69,7 +76,10 @@ function show(self: Self) {
     }
   }
   showDigit("Level 0", level);
-  world.send("score", { score, lives, level, phase: self.state.phase as string });
+  const phase = self.state.phase as string;
+  world.send("score", { score, lives, level, phase });
+  world.send("hud", { slot: "score", text: "Score " + score + "   Lives " + lives + "   Level " + level });
+  world.send("hud", { slot: "status", text: STATUS[phase] ?? "" });
 }
 
 function clearBoard() {
