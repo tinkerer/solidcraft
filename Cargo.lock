@@ -7952,6 +7952,7 @@ name = "solidcraft-game-build"
 version = "0.79.0"
 dependencies = [
  "cad-geom",
+ "png",
  "schemars",
  "serde",
  "serde_json",
@@ -8387,6 +8388,7 @@ dependencies = [
  "serde",
  "serde_json",
  "solidcraft-game-audio",
+ "solidcraft-game-build",
  "solidcraft-game-core",
  "solidcraft-game-foundry",
  "solidcraft-game-logic",

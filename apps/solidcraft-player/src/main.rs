@@ -1,6 +1,7 @@
 //! `solidcraft-player [GAME] [--scene NAME] [--headless --frames N [--hold BINDING[@FROM..UNTIL]]…]`
 //!
-//! GAME is a game folder, a `.scgame` zip or a `game.json`; without one the built-in demo plays.
+//! GAME is a game folder, a `.scgame` zip or a `game.json`. Without one the player plays the game
+//! appended to its own executable, else `game.scgame` beside it, else the built-in demo.
 //! In a browser the page runs the player (see `web.rs`); `main` only starts it.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -41,9 +42,12 @@ fn native_main(args: Vec<String>) -> Result<(), solidcraft_player::PlayerError> 
     }
     let bundle = match &opts.game {
         Some(path) => Bundle::load_path(std::path::Path::new(path))?,
-        None => match beside_player() {
-            Some(path) => Bundle::load_path(&path)?,
-            None => solidcraft_player::demo::demo_bundle()?,
+        None => match embedded_game()? {
+            Some(bundle) => bundle,
+            None => match beside_player() {
+                Some(path) => Bundle::load_path(&path)?,
+                None => solidcraft_player::demo::demo_bundle()?,
+            },
         },
     };
     if opts.headless {
@@ -58,6 +62,15 @@ fn native_main(args: Vec<String>) -> Result<(), solidcraft_player::PlayerError> 
     }
     let player = solidcraft_player::player::Player::new(bundle, opts.scene.as_deref(), &solidcraft_player::player::default_providers())?;
     solidcraft_player::native::run(player, opts.renderer)
+}
+
+/// The game carried inside this very executable (`game build --embed` appends it).
+#[cfg(not(target_arch = "wasm32"))]
+fn embedded_game() -> Result<Option<solidcraft_player::bundle::Bundle>, solidcraft_player::PlayerError> {
+    match std::env::current_exe() {
+        Ok(exe) => solidcraft_player::bundle::Bundle::embedded_in(&exe),
+        Err(_) => Ok(None),
+    }
 }
 
 /// The game a built native player ships with: `player.json`'s bundle, or `game.scgame`, in the

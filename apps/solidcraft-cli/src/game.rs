@@ -1,11 +1,12 @@
 //! `solidcraft-cli game`: build a game folder into a playable bundle (the engine command
-//! `game.build`), or bake one design the way a build does (GameEngine.md,
+//! `game.build`) or a standalone native or web package (`game.export`), or bake one design the
+//! way a build does (GameEngine.md,
 //! docs/game-engine/wiki/build.md).
 use serde_json::{Value, json};
 use solidcraft_engine::Session;
 use solidcraft_game_build::{BakeOptions, HullMode};
 
-pub(crate) const USAGE: &str = "  solidcraft-cli game build <folder> [--target bundle|web|native] --out <dir> [--player PATH] [--tolerance MM] [--hulls none|single|pieces] [--rebake]\n      (bakes every CAD model of the game in <folder> (its game.json) and writes <dir>/game.scgame and <dir>/player.json; web adds\n       index.html and the web player's files, native the player executable; bakes are cached by design digest in <folder>/.scbuild)\n  solidcraft-cli game bake <design.sc> [--part PATH] [--configuration NAME] [--keep-joints] [--tolerance MM] [--hulls none|single|pieces] [--out FILE.json]\n      (one design baked as a game model: meshes in metres, mass, centre of mass, convex pieces and, with --keep-joints, its joints;\n       --out writes the whole model, the summary goes to stdout)\n";
+pub(crate) const USAGE: &str = "  solidcraft-cli game build <folder|game.scgame> --target native|web|bundle --out <dir> [--player PATH | --build-player] [--os linux|windows|macos] [--arch ARCH] [--embed] [--no-zip] [--icon PNG] [--tolerance MM] [--hulls none|single|pieces] [--rebake]\n      (native and web: a standalone package (the engine command game.export): <dir> gets the player, game.scgame, player.json,\n       icon.png and a launcher (play.sh, play.bat, or an .app on macOS) and <dir>/<name>-<version>-<os>-<arch>.zip of them; --embed\n       also writes <dir>/<name>-<version>-<os>-<arch>.run (.exe), one executable that carries the game; web: the web player,\n       index.html, env.js and the bundle, for any static host, and <name>-<version>-web.zip. bundle (the default): <dir>/game.scgame and player.json (game.build). Bakes are cached by design\n       digest in <folder>/.scbuild; --player takes the native player for --os, or the web player folder; scripts/package-game-cross.sh\n       builds Windows and macOS packages)\n  solidcraft-cli game export ...   the same as game build, with --target native by default\n  solidcraft-cli game bake <design.sc> [--part PATH] [--configuration NAME] [--keep-joints] [--tolerance MM] [--hulls none|single|pieces] [--out FILE.json]\n      (one design baked as a game model: meshes in metres, mass, centre of mass, convex pieces and, with --keep-joints, its joints;\n       --out writes the whole model, the summary goes to stdout)\n";
 
 fn value<'a>(args: &'a [String], i: &mut usize, flag: &str) -> Result<&'a str, String> {
     *i += 1;
@@ -25,26 +26,26 @@ fn hulls(text: &str) -> Result<HullMode, String> {
 
 pub(crate) fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
-        Some("build") => build(&args[1..]),
+        Some("build") => build(&args[1..], "bundle"),
+        Some("export") => build(&args[1..], "native"),
         Some("bake") => bake(&args[1..]),
         _ => Err(format!("usage:\n{USAGE}")),
     }
 }
 
-fn build(args: &[String]) -> Result<(), String> {
+/// `game build` and `game export`: a bundle through `game.build`, a native or web package through
+/// `game.export`.
+fn build(args: &[String], default_target: &str) -> Result<(), String> {
     let mut params = serde_json::Map::new();
+    let mut target = default_target.to_owned();
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
         match a {
-            "--target" => {
-                params.insert("target".into(), json!(value(args, &mut i, a)?));
-            }
-            "--out" => {
-                params.insert("out".into(), json!(value(args, &mut i, a)?));
-            }
-            "--player" => {
-                params.insert("player".into(), json!(value(args, &mut i, a)?));
+            "--target" => target = value(args, &mut i, a)?.to_owned(),
+            "--out" | "--player" | "--os" | "--arch" | "--icon" => {
+                let key = a.trim_start_matches("--");
+                params.insert(key.into(), json!(value(args, &mut i, a)?));
             }
             "--tolerance" => {
                 params.insert("default_tolerance_mm".into(), json!(tolerance(value(args, &mut i, a)?)?));
@@ -52,8 +53,11 @@ fn build(args: &[String]) -> Result<(), String> {
             "--hulls" => {
                 params.insert("hulls".into(), json!(hulls(value(args, &mut i, a)?)?));
             }
-            "--rebake" => {
-                params.insert("rebake".into(), json!(true));
+            "--rebake" | "--embed" | "--build-player" => {
+                params.insert(a.trim_start_matches("--").replace('-', "_"), json!(true));
+            }
+            "--no-zip" => {
+                params.insert("zip".into(), json!(false));
             }
             flag if flag.starts_with("--") => return Err(format!("game build: unknown option {flag}\nusage:\n{USAGE}")),
             folder if !params.contains_key("folder") => {
@@ -66,9 +70,28 @@ fn build(args: &[String]) -> Result<(), String> {
     if !params.contains_key("folder") || !params.contains_key("out") {
         return Err(format!("game build needs a game folder and --out\nusage:\n{USAGE}"));
     }
+    let command = match target.as_str() {
+        "bundle" => {
+            for only in ["os", "arch", "icon", "embed", "zip", "build_player"] {
+                if params.contains_key(only) {
+                    return Err(format!("game build: --{} is for --target native or web", only.replace('_', "-")));
+                }
+            }
+            params.insert("target".into(), json!("bundle"));
+            "game.build"
+        }
+        "native" | "web" => {
+            if let Some(folder) = params.remove("folder") {
+                params.insert("source".into(), folder);
+            }
+            params.insert("target".into(), json!(target));
+            "game.export"
+        }
+        other => return Err(format!("game build: --target {other}: native, web or bundle")),
+    };
     // The engine command, as MCP, scripts and the editor run it.
     let mut s = Session::new_design("Untitled");
-    let report = s.execute("game.build", &Value::Object(params)).map_err(|e| e.to_string())?;
+    let report = s.execute(command, &Value::Object(params)).map_err(|e| e.to_string())?;
     for w in report.get("warnings").and_then(Value::as_array).into_iter().flatten() {
         solidcraft_engine::note!("warning: {}", w.as_str().unwrap_or_default());
     }

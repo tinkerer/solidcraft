@@ -24,7 +24,6 @@ pub enum BuildError {
 }
 
 impl BuildError {
-    #[cfg(feature = "bake")]
     pub(crate) fn io(path: impl AsRef<std::path::Path>, e: impl std::fmt::Display) -> BuildError {
         BuildError::Io { path: path.as_ref().display().to_string(), message: e.to_string() }
     }

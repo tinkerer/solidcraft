@@ -8,7 +8,9 @@
 //! - `bake` (feature `bake`): a design opened through the engine and baked to a
 //!   [`solidcraft_game_core::BakedModel`].
 //! - `build` (feature `bake`): a game folder built into a bundle and a player folder.
-//! - `COMMANDS` (feature `bake`): the engine commands `game.bake` and `game.build`.
+//! - [`package`]: standalone packages: the bundle beside the native or web player, with an icon,
+//!   a launcher, a zip and a one-file form. Needs no kernel.
+//! - `COMMANDS` (feature `bake`): the engine commands `game.bake`, `game.build` and `game.export`.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
@@ -21,13 +23,17 @@ pub mod bundle;
 mod commands;
 mod error;
 pub mod hull;
+pub mod package;
 
 #[cfg(feature = "bake")]
 pub use bake::{
     BAKER_VERSION, BakeOptions, Baked, HullMode, MAX_TOLERANCE_MM, MIN_TOLERANCE_MM, ROOT_PART, bake_design_bytes, bake_session, digest, open_design,
 };
 #[cfg(feature = "bake")]
-pub use build::{BuildOptions, BuildReport, BuiltModel, NATIVE_PLAYER, Target, WEB_PLAYER_FILES, build_game, bundle_game, cad_models};
+pub use build::{
+    BuildOptions, BuildReport, BuiltModel, ExportOptions, ExportReport, NATIVE_PLAYER, Target, WEB_PLAYER_FILES, build_game, bundle_game, cad_models,
+    export_game,
+};
 pub use bundle::{BakedEntry, Bundle, BundleManifest, PlayerManifest};
 #[cfg(feature = "bake")]
 pub use commands::COMMANDS;

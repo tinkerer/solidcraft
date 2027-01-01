@@ -6,7 +6,7 @@ Workstream 8 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 ## Status
 
-In review (branch `game/build`): designs bake to `BakedModel`s with a digest cache, the `.scgame` bundle and web/native/bundle folders build, `game.bake`/`game.build` commands and `solidcraft-cli game build|bake` work; the player itself comes from [player](player.md).
+Designs bake to `BakedModel`s with a digest cache, the `.scgame` bundle and web/native/bundle folders build, and the `game.bake`/`game.build` commands and `solidcraft-cli game build|bake` work (merged). **Standalone packages** (branch `game/native-packaging`, in review): `game build --target native|web` and the `game.export` command ("Export Game") write a runnable package with the player, the bundle, an icon and a launcher, zipped as `<name>-<version>-<os>-<arch>.zip`, and, with `--embed`, one executable that carries the game. `scripts/package-game-cross.sh` builds packages for other systems. The player itself comes from [player](player.md).
 
 ## Design
 
@@ -42,6 +42,46 @@ Everything is hostile input:
 - Bundle entry names are checked when writing and when reading. Only `manifest.json`, `game.json`, `baked/…` and the asset folders are allowed; `..`, absolute paths, backslashes, colons and control characters are refused.
 - Sizes a zip declares are not trusted: each entry is read up to one byte past its limit.
 
+## Standalone packages
+
+`solidcraft-cli game build <game> --target native|web --out <dir>` runs the engine command `game.export` ("Export Game", in the `game` family, so the editor, MCP and scripts reach the same code). `<game>` is a game folder or an already built `.scgame`. `--target bundle` (the default) is the old `game.build`: a bare `game.scgame` and `player.json`.
+
+`<dir>` becomes the package folder. It runs as it is, so the same command deploys a web game to a static host. The zip holds the same files under one top folder of its name. The folder is written into and never emptied first.
+
+| System | In `<dir>` | Launcher |
+|---|---|---|
+| linux | `solidcraft-player`, `game.scgame`, `player.json`, `icon.png`, `play.sh`, `<slug>.desktop`, `README.txt` | `play.sh` (or the player itself) |
+| windows | `solidcraft-player.exe`, `game.scgame`, `player.json`, `icon.png`, `icon.ico`, `play.bat`, `README.txt` | `play.bat` (or the player itself) |
+| macos | `<Name>.app/` (`Contents/MacOS/` holds the player, `game.scgame` and `player.json`; `Info.plist`; `Resources/icon.icns`), `icon.png`, `README.txt` | the app |
+| web | the web player's files (`solidcraft_player.js`, `solidcraft_player_bg.wasm`, `index.html`, `env.js`), `game.scgame`, `player.json`, `icon.png`, `README.txt` | `index.html` over HTTP |
+
+Then `<dir>/<slug>-<version>-<os>-<arch>.zip` (or `<slug>-<version>-web.zip`). `<slug>` is the game's name in lower case with `-` between words; the version is `game.json`'s.
+
+- **The player.** `--player PATH` is the native player built for `--os`/`--arch`, or the web player folder that `scripts/build-player-web.sh` makes. Without it, the export looks at `SOLIDCRAFT_PLAYER_NATIVE`/`SOLIDCRAFT_PLAYER_WEB` and then next to the CLI, but only for this very system. `--build-player` builds one from the SolidCraft checkout around the current folder: `cargo build --release -p solidcraft-player [--target <triple>]` or `scripts/build-player-web.sh`. With no player, the export fails and says what to give. It does not write a half package.
+- **The icon.** `--icon PNG`, else the game folder's `icon.png`, else one drawn from the game's name: a rounded tile in a colour hashed from the name, with a shaded isometric cube. It is original and made in code. Windows also gets `icon.ico` (the PNG in an ICO container) and macOS `icon.icns` (the PNG as `ic08`).
+- **The launcher.** `play.sh` and `play.bat` change to their own folder and run `solidcraft-player game.scgame`, passing options through (`./play.sh --headless --frames 600`). The player started with no game also finds `game.scgame` (through `player.json`) beside itself, so double-clicking the player works too. The `.desktop` entry runs `play.sh` from its own folder.
+- **One file (`--embed`).** `<dir>/<pkg>.run` on Linux, `<pkg>.exe` on Windows and `<pkg>-player` on macOS is the player executable followed by the `.scgame` bytes and a 16-byte trailer: the bundle's length (u64, little-endian) and `SCGAMEv1`. The player started without a game reads the last 16 bytes of its own file. When it finds the trailer, it reads just the bundle and plays it. A trailer that does not fit is an error, not a crash. ELF and PE loaders ignore data after the image, so the file runs anywhere. On macOS, appended data invalidates a code signature, so re-sign it (`codesign --force -s -`) or ship the `.app`. A player that already carries a game is refused as `--player`.
+- **Web.** The player's `index.html` is kept, with its `<title>` set to the game's name. A folder without one gets a page of ours with the same import map (`env` → `./env.js`) and `<canvas id="player">`. Each of these is added only when missing. The player's `README.md` is left out. The folder needs HTTP (browsers do not run wasm modules from `file://`), and any static host works.
+
+### Other systems
+
+`scripts/package-game-cross.sh GAME OUT [linux-x86_64 linux-aarch64 windows-x86_64 windows-aarch64 macos-x86_64 macos-aarch64 web]` cross-builds the player per system and packs each into `OUT/<os>-<arch>/` (`EMBED=1` adds the one-file forms). What each needs on a Linux machine:
+
+| Target | Needs |
+|---|---|
+| linux-x86_64 | nothing more on an x86_64 host |
+| linux-aarch64 | `rustup target add aarch64-unknown-linux-gnu`, `apt install gcc-aarch64-linux-gnu` |
+| windows-x86_64 | `rustup target add x86_64-pc-windows-gnu`, `apt install gcc-mingw-w64-x86-64` (wgpu uses DX12 and Vulkan there; GL is off on Windows, see the player's Cargo.toml) |
+| windows-aarch64 | a Windows machine with MSVC: build the player there and pass `--player` |
+| macos-x86_64 and aarch64 | a Mac (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`), or osxcross with a macOS SDK you are licensed to use (`o64-clang`/`oa64-clang`). We cannot ship Apple's SDK. The `.app` is unsigned: users right-click and choose Open, or run `xattr -dr com.apple.quarantine`. Notarising needs an Apple developer account. |
+| web | `rustup target add wasm32-unknown-unknown` and a matching `wasm-bindgen` CLI (`scripts/build-player-web.sh`) |
+
+The packing itself runs on any system: `--os windows --arch x86_64 --player solidcraft-player.exe` packs a Windows game on Linux.
+
+### Downloads
+
+`/game/downloads/` on this VM's site lists the games in `games/` as Linux x86_64 packages (zip and one-file) and web zips. They are made from the build manager's published binaries (`/home/azureuser/sc-bin/`) by `scripts/package-game-downloads.sh`.
+
 ## API
 
 Rust (`solidcraft-game-build`):
@@ -53,12 +93,16 @@ Rust (`solidcraft-game-build`):
 | `bake_design_bytes(design, bytes, path, &BakeOptions) -> Baked` | Bakes one design file (feature `bake`, the default). |
 | `bake_session(&mut Session, design, digest, &BakeOptions)` | Bakes an open session. |
 | `build_game(folder, &BuildOptions) -> BuildReport`, `bundle_game`, `cad_models` | Builds a folder. |
-| `COMMANDS` | `game.bake`, `game.build`. engine-app installs them as the `game` family. |
+| `package::{package_native, package_web, PackageOptions, PackageReport, Os, embed, embedded, icon}` | Standalone packages from built bytes. Needs no kernel: the player's tests use it with `default-features = false`. |
+| `export_game(source, &ExportOptions) -> ExportReport` | A game folder or `.scgame` exported as a package (feature `bake`). |
+| `COMMANDS` | `game.bake`, `game.build` and `game.export`. engine-app installs them as the `game` family. |
 
 Engine commands (input and output schemas through `TypedContract` and `output_schema_for`):
 
 - `game.bake {tolerance_mm?, part?, keep_joints?, hulls?: none|single|pieces, include_model?}` → `{design, parts: [{path, vertices, triangles, faces, mass_kg?, center_of_mass_m?, convex_pieces, material?}], joints, warnings, model?}`. It bakes the open design as it is now and only reads.
 - `game.build {folder, out, target?: bundle|web|native, player?, default_tolerance_mm?, hulls?, rebake?}` → `BuildReport {name, target, bundle, bundle_bytes, models: [{design, part, file, cached, parts, joints, triangles, mass_kg}], assets, written, warnings}`. It works on desktop and in the CLI; the browser build refuses it.
+
+- `game.export {source, out, target?: native|web, os?: linux|windows|macos, arch?, player?, build_player?, zip? (true), embed? (false), icon?, default_tolerance_mm?, hulls?, rebake?}` → `{target, name, version, os, arch, folder, files, launcher, zip?, zip_bytes?, single_file?, single_file_bytes?, player, player_built, bundle_bytes, models, warnings}`. It works on desktop and in the CLI; the browser build refuses it.
 
 For the player ([player](player.md)): read `player.json` with `PlayerManifest::from_json`, fetch or read `bundle`, and call `Bundle::from_bytes`. For each object's `CadModel`, call `bundle.baked_for(model)`, which matches design, part, configuration, joints and tolerance. A zero tolerance means `manifest.default_tolerance_mm`.
 
@@ -68,8 +112,15 @@ For the player ([player](player.md)): read `player.json` with `PlayerManifest::f
 export CARGO_TARGET_DIR=/home/azureuser/sc-targets/engine
 cargo run -p solidcraft-cli -- game bake path/to/design.sc --keep-joints --out /tmp/design.baked.json
 cargo run -p solidcraft-cli -- game build games/brickyard --target web --out /tmp/brickyard-web --player <web player folder>
+# A Linux package (folder + zip + one file) with the published binaries:
+/home/azureuser/sc-bin/solidcraft-cli-game game build games/player-demo --target native --embed \
+  --player /home/azureuser/sc-bin/solidcraft-player --out /tmp/demo-pkg
+/tmp/demo-pkg/play.sh --headless --frames 120        # or ./player-demo-*.run, or double-click
+# Windows from Linux (needs mingw-w64; see "Other systems")
+scripts/package-game-cross.sh games/player-demo /tmp/cross windows-x86_64
 cargo run -p solidcraft-cli -- exec game.bake '{"tolerance_mm": 0.5}' --in path/to/design.sc
 cargo test -p solidcraft-game-build
+cargo test -p solidcraft-player --test headless package     # a package unzipped and run headless
 ```
 
 ## Progress log
@@ -83,6 +134,13 @@ cargo test -p solidcraft-game-build
   - `solidcraft-cli game build|bake`.
 
   Tests cover the `examples/material-card.json` box (exact 0.8 g, 12 triangles, 6 named faces, one 8-point hull), a plate and knob on a revolute joint kept as two parts and a joint, building web and native folders, cache hits and misses, a bundle round trip, and hostile bundles and game folders.
+
+- **2027-01-01, standalone packages** (`game/native-packaging`):
+  - `game.export` and `game build --target native|web` write the package folder, its zip and, with `--embed`, the one-file form. They work for Linux, Windows and macOS layouts, from a game folder or from a built `.scgame`.
+  - The player plays a game appended to its own executable.
+  - The fallback web page uses the player's `<canvas id="player">` and import map, and `env.js` is written when the player folder has none. Before, the fallback page's canvas id did not match the player's.
+  - `scripts/package-game-cross.sh` builds for the other systems.
+  - Tests: the package layout per system, zip modes, icons, embed round trip and bad trailers, export from a folder and from a bundle, command parameter checks. In the player's `tests/headless.rs`, a package is zipped, unzipped elsewhere and run headless through the player, `play.sh` and the one-file form.
 
 ## Needs from others
 

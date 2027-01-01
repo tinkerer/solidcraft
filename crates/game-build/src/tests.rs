@@ -228,6 +228,171 @@ fn player_manifest_names_a_bundle_beside_it() {
     }
 }
 
+/// A small built bundle for packaging tests.
+fn small_bundle(name: &str, version: &str) -> Vec<u8> {
+    let mut game = game_with(&[]);
+    game.name = name.into();
+    game.version = version.into();
+    Bundle { manifest: BundleManifest { name: name.into(), version: version.into(), ..BundleManifest::default() }, game, baked: BTreeMap::new(), files: BTreeMap::new() }
+        .to_bytes()
+        .unwrap()
+}
+
+fn zip_names(path: &std::path::Path) -> Vec<(String, Option<u32>)> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(std::fs::read(path).unwrap())).unwrap();
+    (0..z.len()).map(|i| z.by_index(i).map(|f| (f.name().unwrap().into_owned(), f.unix_mode())).unwrap()).collect()
+}
+
+#[test]
+fn embedded_bundles_round_trip_and_bad_trailers_are_ignored() {
+    use crate::package::{EMBED_MAGIC, embed, embedded};
+    let bundle = small_bundle("Embedded", "1");
+    let exe = b"\x7fELF pretend player".to_vec();
+    let one = embed(&exe, &bundle);
+    assert_eq!(embedded(&one), Some(&bundle[..]));
+    assert_eq!(Bundle::from_bytes(embedded(&one).unwrap()).unwrap().game.name, "Embedded");
+    assert_eq!(embedded(&exe), None);
+    assert_eq!(embedded(b""), None);
+    assert_eq!(embedded(EMBED_MAGIC), None);
+    // A length past the start of the file, or past the limit, is no bundle.
+    for len in [u64::MAX, one.len() as u64, crate::bundle::MAX_TOTAL_BYTES + 1] {
+        let mut bad = exe.clone();
+        bad.extend_from_slice(&len.to_le_bytes());
+        bad.extend_from_slice(EMBED_MAGIC);
+        assert_eq!(embedded(&bad), None, "{len}");
+    }
+}
+
+#[test]
+fn package_names_are_plain_and_icons_are_real_pngs() {
+    use crate::package::{Os, check_arch, icon, package_name, slug, web_package_name};
+    assert_eq!(package_name("Iron Tread", "0.3.1", Os::Linux, "x86_64"), "iron-tread-0.3.1-linux-x86_64");
+    assert_eq!(package_name("../../etc/passwd", "", Os::Windows, "aarch64"), "etc-passwd-0-windows-aarch64");
+    assert_eq!(web_package_name("Brick Yard!", "1.0 beta"), "brick-yard-1.0-beta-web");
+    assert_eq!(slug("", "game"), "game");
+    assert_eq!(slug("...", "game"), "game");
+    assert_eq!(slug(&"x".repeat(500), "game").len(), 48);
+    assert_eq!(Os::parse("Darwin").unwrap(), Os::Macos);
+    assert!(Os::parse("amiga").is_err());
+    assert!(check_arch("x86_64").is_ok() && check_arch("../x").is_err() && check_arch("").is_err());
+    assert_eq!(Os::Windows.player_name(), "solidcraft-player.exe");
+    assert_eq!(Os::Macos.triple("aarch64"), "aarch64-apple-darwin");
+
+    let png = icon::default_icon("Brickyard").unwrap();
+    let decoder = png::Decoder::new(std::io::Cursor::new(&png));
+    let mut reader = decoder.read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!((info.width, info.height), (256, 256));
+    // Transparent corners, an opaque middle, and another name gives another colour.
+    assert_eq!(pixels[3], 0);
+    let mid = (128 * 256 + 128) * 4;
+    assert_eq!(pixels[mid + 3], 255);
+    assert_ne!(icon::default_icon("Iron Tread").unwrap(), png);
+    let ico = icon::ico_from_png(&png).unwrap();
+    assert_eq!(&ico[..6], &[0, 0, 1, 0, 1, 0]);
+    assert_eq!(&ico[22..], &png[..]);
+    let icns = icon::icns_from_png(&png);
+    assert_eq!(&icns[..4], b"icns");
+    assert_eq!(u32::from_be_bytes(icns[4..8].try_into().unwrap()) as usize, icns.len());
+    assert!(icon::ico_from_png(b"nope").is_err());
+}
+
+#[test]
+fn native_packages_have_the_player_bundle_icon_and_launcher_for_each_system() {
+    use crate::package::{Os, PackageOptions, package_native};
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = small_bundle("Iron Tread", "0.3.1");
+    let player = b"pretend player".to_vec();
+    for (os, launcher, expect) in [
+        (Os::Linux, "play.sh", &["solidcraft-player", "game.scgame", "player.json", "icon.png", "play.sh", "iron-tread.desktop", "README.txt"][..]),
+        (Os::Windows, "play.bat", &["solidcraft-player.exe", "game.scgame", "player.json", "icon.png", "icon.ico", "play.bat", "README.txt"][..]),
+        (
+            Os::Macos,
+            "Iron Tread.app",
+            &[
+                "Iron Tread.app/Contents/MacOS/solidcraft-player",
+                "Iron Tread.app/Contents/MacOS/game.scgame",
+                "Iron Tread.app/Contents/MacOS/player.json",
+                "Iron Tread.app/Contents/Info.plist",
+                "Iron Tread.app/Contents/Resources/icon.icns",
+                "icon.png",
+                "README.txt",
+            ][..],
+        ),
+    ] {
+        let out = dir.path().join(os.name());
+        let options = PackageOptions { os, arch: "x86_64".into(), zip: true, embed: true, icon_png: None };
+        let r = package_native(&out, "Iron Tread", "0.3.1", &bundle, &player, &options).unwrap();
+        assert_eq!(r.launcher, launcher);
+        let mut want: Vec<String> = expect.iter().map(|s| s.to_string()).collect();
+        want.sort();
+        assert_eq!(r.files, want, "{os:?}");
+        for f in &r.files {
+            assert!(out.join(f).is_file(), "{f}");
+        }
+        let pkg = format!("iron-tread-0.3.1-{}-x86_64", os.name());
+        // The zip holds the same files under one top folder, and the programs stay runnable.
+        let names = zip_names(&out.join(format!("{pkg}.zip")));
+        assert_eq!(names.len(), want.len());
+        for (name, mode) in &names {
+            let rel = name.strip_prefix(&format!("{pkg}/")).unwrap();
+            assert!(want.iter().any(|w| w == rel), "{name}");
+            let runs = rel.ends_with("solidcraft-player") || rel.ends_with(".exe") || rel == "play.sh" || rel.ends_with(".desktop");
+            assert_eq!(mode.map(|m| m & 0o111 != 0), Some(runs), "{name}");
+        }
+        // The one-file form is the player with the bundle after it.
+        let single = std::fs::read(r.single_file.as_ref().unwrap()).unwrap();
+        assert!(single.starts_with(&player));
+        assert_eq!(crate::package::embedded(&single), Some(&bundle[..]));
+        let manifest = PlayerManifest::from_json(&std::fs::read_to_string(if os == Os::Macos {
+            out.join("Iron Tread.app/Contents/MacOS/player.json")
+        } else {
+            out.join("player.json")
+        })
+        .unwrap())
+        .unwrap();
+        assert_eq!((manifest.target.as_str(), manifest.name.as_str(), manifest.version.as_str()), ("native", "Iron Tread", "0.3.1"));
+    }
+    let bat = std::fs::read_to_string(dir.path().join("windows/play.bat")).unwrap();
+    assert!(bat.contains("solidcraft-player.exe\" \"%~dp0game.scgame\" %*"), "{bat}");
+    let plist = std::fs::read_to_string(dir.path().join("macos/Iron Tread.app/Contents/Info.plist")).unwrap();
+    assert!(plist.contains("<string>org.solidcraft.game.iron-tread</string>"), "{plist}");
+    // A bad icon or architecture is refused, not packed.
+    let options = PackageOptions { icon_png: Some(b"not a png".to_vec()), ..PackageOptions::default() };
+    assert!(package_native(&dir.path().join("bad"), "X", "1", &bundle, &player, &options).is_err());
+    let options = PackageOptions { arch: "x86/64".into(), ..PackageOptions::default() };
+    assert!(package_native(&dir.path().join("bad"), "X", "1", &bundle, &player, &options).is_err());
+}
+
+#[test]
+fn web_packages_run_from_a_static_folder() {
+    use crate::package::package_web;
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = small_bundle("Brickyard", "1.0");
+    let player = dir.path().join("player-web");
+    std::fs::create_dir_all(&player).unwrap();
+    for f in ["solidcraft_player.js", "solidcraft_player_bg.wasm", "README.md"] {
+        std::fs::write(player.join(f), f).unwrap();
+    }
+    let out = dir.path().join("web");
+    let r = package_web(&out, "Brickyard", "1.0", &bundle, &player, true, None).unwrap();
+    assert_eq!(
+        r.files,
+        ["README.txt", "env.js", "game.scgame", "icon.png", "index.html", "player.json", "solidcraft_player.js", "solidcraft_player_bg.wasm"]
+    );
+    let page = std::fs::read_to_string(out.join("index.html")).unwrap();
+    assert!(page.contains("<canvas id=\"player\"") && page.contains("\"env\": \"./env.js\"") && page.contains("<title>Brickyard</title>"), "{page}");
+    assert_eq!(zip_names(&out.join("brickyard-1.0-web.zip")).len(), 8);
+    // The player's own page is kept, titled for the game.
+    std::fs::write(player.join("index.html"), "<title>SolidCraft game</title><canvas id=\"player\">").unwrap();
+    package_web(&out, "Brickyard", "1.0", &bundle, &player, false, None).unwrap();
+    assert_eq!(std::fs::read_to_string(out.join("index.html")).unwrap(), "<title>Brickyard</title><canvas id=\"player\">");
+    // A folder without the player's wasm is refused.
+    std::fs::remove_file(player.join("solidcraft_player_bg.wasm")).unwrap();
+    assert!(package_web(&dir.path().join("web2"), "Brickyard", "1.0", &bundle, &player, true, None).is_err());
+}
+
 #[cfg(feature = "bake")]
 mod baking {
     use std::path::{Path, PathBuf};
@@ -237,7 +402,7 @@ mod baking {
     use solidcraft_game_core::CadModel;
 
     use super::game_with;
-    use crate::{BakeOptions, BuildError, BuildOptions, Bundle, HullMode, Target, bake_design_bytes, build_game};
+    use crate::{BakeOptions, BuildError, BuildOptions, Bundle, ExportOptions, HullMode, Target, bake_design_bytes, build_game, export_game};
 
     fn run(s: &mut Session, id: &str, p: Value) -> Value {
         s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"))
@@ -555,6 +720,91 @@ mod baking {
             [json!({"folder": "", "out": "x"}), json!({"folder": game.to_str().unwrap()}), json!({"folder": "a", "out": "b", "target": "console"})]
         {
             assert!(s.execute("game.build", &bad).is_err(), "{bad}");
+        }
+    }
+    #[test]
+    fn exports_a_game_folder_as_native_and_web_packages() {
+        // Links engine-app, whose load-time install then has run; calling it again is a no-op.
+        solidcraft_engine_app::install();
+        let root = tempfile::tempdir().unwrap();
+        let game = game_folder(root.path());
+        let exe = root.path().join("player-linux");
+        std::fs::write(&exe, b"pretend player").unwrap();
+        let out = root.path().join("native");
+        let mut options = ExportOptions::new(Target::Native, &out);
+        options.player = Some(exe.clone());
+        options.package.os = crate::package::Os::Linux;
+        options.package.arch = "x86_64".into();
+        options.package.embed = true;
+        let r = export_game(&game, &options).unwrap();
+        assert_eq!(r.models.len(), 2);
+        assert_eq!(r.package.zip.as_deref(), Some(out.join("test-0.1.0-linux-x86_64.zip").to_str().unwrap()));
+        assert!(out.join("play.sh").is_file() && out.join("solidcraft-player").is_file() && out.join("test-0.1.0-linux-x86_64.run").is_file());
+        let bundle = Bundle::from_bytes(&std::fs::read(out.join("game.scgame")).unwrap()).unwrap();
+        assert_eq!(bundle.baked.len(), 2);
+        // The game folder's own icon wins over the drawn one.
+        let icon = crate::package::icon::default_icon("a different icon").unwrap();
+        std::fs::write(game.join("icon.png"), &icon).unwrap();
+        // A built .scgame exports too, without baking.
+        let from_bundle = root.path().join("from-bundle");
+        let mut again = options.clone();
+        again.out = from_bundle.clone();
+        let r = export_game(&out.join("game.scgame"), &again).unwrap();
+        assert!(r.models.is_empty());
+        assert_eq!(std::fs::read(from_bundle.join("game.scgame")).unwrap(), std::fs::read(out.join("game.scgame")).unwrap());
+        let r = export_game(&game, &options).unwrap();
+        assert!(r.models.iter().all(|m| m.cached));
+        assert_eq!(std::fs::read(out.join("icon.png")).unwrap(), icon);
+        // A player that already carries a game is refused, and so is no player at all.
+        options.player = Some(out.join("test-0.1.0-linux-x86_64.run"));
+        assert!(export_game(&game, &options).is_err());
+        options.player = None;
+        options.package.os = crate::package::Os::Windows;
+        let e = export_game(&game, &options).unwrap_err().to_string();
+        assert!(e.contains("no player for windows-x86_64"), "{e}");
+
+        let web_player = root.path().join("player-web");
+        std::fs::create_dir_all(&web_player).unwrap();
+        for f in ["solidcraft_player.js", "solidcraft_player_bg.wasm", "env.js"] {
+            std::fs::write(web_player.join(f), f).unwrap();
+        }
+        let web = root.path().join("web");
+        let mut options = ExportOptions::new(Target::Web, &web);
+        options.player = Some(web_player);
+        let r = export_game(&game, &options).unwrap();
+        assert_eq!(r.package.launcher, "index.html");
+        assert!(web.join("test-0.1.0-web.zip").is_file() && web.join("env.js").is_file() && web.join("index.html").is_file());
+    }
+
+    #[test]
+    fn the_export_command_checks_its_parameters() {
+        solidcraft_engine_app::install();
+        let dir = tempfile::tempdir().unwrap();
+        let game = game_folder(dir.path());
+        let exe = dir.path().join("player");
+        std::fs::write(&exe, b"pretend player").unwrap();
+        let mut s = Session::new_design("Untitled");
+        let out = dir.path().join("cmd-export");
+        let r = run(
+            &mut s,
+            "game.export",
+            json!({"source": game.to_str().unwrap(), "out": out.to_str().unwrap(), "player": exe.to_str().unwrap(), "os": "linux", "arch": "x86_64"}),
+        );
+        assert_eq!(r["target"], "native");
+        assert_eq!(r["os"], "linux");
+        assert_eq!(r["launcher"], "play.sh");
+        assert!(out.join("test-0.1.0-linux-x86_64.zip").is_file());
+        let g = game.to_str().unwrap();
+        for bad in [
+            json!({"source": g, "out": "x", "target": "bundle"}),
+            json!({"source": g, "out": "x", "os": "amiga"}),
+            json!({"source": g, "out": "x", "arch": "../../x"}),
+            json!({"source": g, "out": "x", "icon": "/no/such/icon.png"}),
+            json!({"source": "", "out": "x"}),
+            json!({"source": g, "out": "x", "zip": "yes"}),
+            json!({"source": g, "out": "x", "surprise": 1}),
+        ] {
+            assert!(s.execute("game.export", &bad).is_err(), "{bad}");
         }
     }
 }

@@ -23,6 +23,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # The design digest a baked model is cached by.
 sha2 = { workspace = true }
+# The icon a package carries when the game brings none.
+png = { workspace = true }
 solidcraft-engine = { workspace = true, optional = true }
 solidcraft-game-core = { workspace = true }
 thiserror = { workspace = true }
