@@ -1,0 +1,22 @@
+{
+  "id": "energy-field",
+  "name": "Energy field",
+  "description": "A glowing shield: hand-written WGSL with a rim glow and bands that scroll with time.",
+  "physical": {
+    "density": 1.0,
+    "static_friction": 0.0,
+    "dynamic_friction": 0.0,
+    "restitution": 1.0,
+    "hardness": 0.0
+  },
+  "surface": {
+    "alpha_mode": {
+      "mode": "blend"
+    },
+    "double_sided": true
+  },
+  "shader": {
+    "kind": "wgsl",
+    "source": "fn sc_material(input: ScSurfaceIn) -> ScSurfaceOut {\n    var out: ScSurfaceOut;\n    let rim = scm_fresnel(input.normal, input.view_dir, 3.0);\n    let bands = 0.5 + 0.5 * sin(input.world_position.y * 20.0 - input.time * 4.0);\n    let cells = scm_value_noise(input.uv * 24.0 + vec2<f32>(0.0, input.time));\n    let glow = rim + 0.25 * bands * cells;\n    out.base_color = vec3<f32>(0.0);\n    out.alpha = clamp(0.15 + glow, 0.0, 1.0);\n    out.metallic = 0.0;\n    out.roughness = 0.2;\n    out.normal = input.normal;\n    out.emission = vec3<f32>(0.2, 0.7, 1.0) * glow * 3.0;\n    out.occlusion = 1.0;\n    out.clearcoat = 0.0;\n    out.clearcoat_roughness = 0.0;\n    return out;\n}\n"
+  }
+}

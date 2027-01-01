@@ -7597,6 +7597,14 @@ dependencies = [
 [[package]]
 name = "solidcraft-game-material"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "naga",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "solidcraft-game-physics"

@@ -9,3 +9,11 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+# det: the same transcendental bits on every platform, so baked UVs and textures agree
+cad-geom = { workspace = true }
+# parse and validate generated and hand-written WGSL
+naga = { workspace = true, features = ["wgsl-in"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+solidcraft-game-core = { workspace = true }
+thiserror = { workspace = true }
