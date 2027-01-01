@@ -122,6 +122,7 @@ pub use cmd::drawing_export::{PrintedPdf, print_pdf};
 pub use cmd::extrude_reach;
 pub use cmd::feature_to_object_target;
 pub use cmd::find_command;
+pub use cmd::game::{GameWork, STARTER_ROLL_GRAPH, STARTER_SPIN_TS};
 pub use cmd::gusset_largest_sizes;
 pub use cmd::joinable_body;
 pub use cmd::marked_body;
@@ -2056,6 +2057,9 @@ pub struct Session {
     pub(crate) play: Option<Box<cmd::play::Running>>,
     /// Play being prepared a little a call (`play.prepare`), for the `play.start` that follows.
     pub(crate) play_setup: Option<Box<cmd::play::Setup>>,
+    /// The game edited next to the design (`game.*`, `cmd/game.rs`): no part of the design, its
+    /// history or its file.
+    pub(crate) game: Option<Box<cmd::game::GameWork>>,
     /// Sketch temporarily shown while editing a feature that consumes it. View state only.
     pub feature_edit_sketch: Option<u64>,
     pub selection: Vec<Sel>,
@@ -3684,6 +3688,7 @@ impl Session {
             mode: None,
             play: None,
             play_setup: None,
+            game: None,
             feature_edit_sketch: None,
             selection: Vec::new(),
             selection_all_bodies: false,
@@ -8730,6 +8735,7 @@ impl Session {
             mode: self.mode.clone(),
             play: None,
             play_setup: None,
+            game: None,
             feature_edit_sketch: self.feature_edit_sketch,
             selection: self.selection.clone(),
             selection_all_bodies: self.selection_all_bodies,
@@ -9056,6 +9062,7 @@ impl Session {
             mode: None,
             play: None,
             play_setup: None,
+            game: None,
             feature_edit_sketch: None,
             selection: Vec::new(),
             selection_all_bodies: false,

@@ -120,6 +120,8 @@ pub const DOCUMENTED: &[&str] = &[
     "frame.plate",
     "frame.rotate_member",
     "frame.trim",
+    "game.from_design",
+    "game.new",
     "gear.edit",
     "gear.insert",
     "generator.insert",

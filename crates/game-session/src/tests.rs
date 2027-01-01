@@ -580,3 +580,49 @@ fn a_huge_selection_is_checked_quickly() {
     assert_eq!(host.session().selection.objects.len(), 19_999);
     assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
 }
+
+// ---- the queue transport the engine keeps its peer on ----
+
+/// Carries every queued frame to every other queue, as a broadcast channel would.
+fn relay(peers: &mut [&mut Peer<QueueTransport>]) {
+    let sent: Vec<(usize, Vec<String>)> = peers.iter_mut().enumerate().map(|(i, p)| (i, p.transport_mut().take_outgoing())).collect();
+    for (from, frames) in sent {
+        for (i, p) in peers.iter_mut().enumerate() {
+            if i != from {
+                for f in &frames {
+                    p.transport_mut().push_incoming(f.clone());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn queue_transports_carried_by_hand_share_a_session() {
+    let mut host = Peer::host(SID, WindowId(1), WindowRole::Scene, game(), QueueTransport::new()).unwrap();
+    let mut view = Peer::join(SID, WindowId(2), WindowRole::Game, QueueTransport::new()).unwrap();
+    for _ in 0..8 {
+        relay(&mut [&mut host, &mut view]);
+        host.poll();
+        view.poll();
+    }
+    assert!(view.is_synced());
+    view.edit(EditOp::SetName { target: level(), id: ObjectId(1), name: "Floor".into() }).unwrap();
+    for _ in 0..8 {
+        relay(&mut [&mut host, &mut view]);
+        host.poll();
+        view.poll();
+    }
+    assert_eq!(host.session().game.scenes[0].objects[0].name, "Floor");
+    assert_eq!(host.session(), view.session());
+}
+
+#[test]
+fn a_full_queue_drops_its_oldest_frames() {
+    let mut q = QueueTransport::new();
+    for i in 0..MAX_QUEUED_FRAMES + 3 {
+        q.push_incoming(i.to_string());
+    }
+    assert_eq!(q.dropped(), 3);
+    assert_eq!(q.try_recv().as_deref(), Some("3"));
+}

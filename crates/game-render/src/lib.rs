@@ -30,6 +30,7 @@ pub use offscreen::{OFFSCREEN_FORMAT, Offscreen};
 pub use renderer::{DEPTH_FORMAT, FrameStats, GameRenderer, INSTANCE_BYTES, MAX_LIGHTS, RendererSettings, Target};
 pub use scene::{
     DAYLIGHT_EXPOSURE, DrawInstance, Environment, Fog, RenderCamera, RenderLight, RenderScene, SceneAssets, Sky, Tonemap, build_render_scene,
+    world_transforms,
 };
 pub use shader::CUSTOM_SHADER_CONTRACT;
 
