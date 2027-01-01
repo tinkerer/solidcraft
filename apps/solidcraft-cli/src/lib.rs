@@ -33,6 +33,7 @@
 //! solidcraft-cli plugin test <folder|plugin.zip> [--json] [--out DIR] [--require-cases]  run the plugin's tests/*.json on the real host
 //! solidcraft-cli licences                                     SolidCraft's licence and the third-party licences
 //! solidcraft-cli icon --out F.png|F.ico [--size N]             the app icon (packaging; drawn, not a file)
+//! solidcraft-cli game build <folder> --target bundle|web|native --out <dir> | game bake <design.sc>  a game bundle and player folder (GameEngine.md)
 //!
 //! --plugin-limits FILE.json (local sessions only)              user plugin resource ceilings; connected desktops use their own preferences
 //! --plugins-dir DIR (local sessions only)                     installed plugins (default: the app's own)
@@ -55,6 +56,7 @@ mod evaluation_source_script;
 #[cfg(test)]
 mod evaluation_source_tests;
 mod fuzz;
+mod game;
 // The kernel rig's cases and the STEP oracle run and trace the kernel's own calls: a build with no
 // kernel (`kernel-stub`) has none to run, and answers both commands with that.
 #[cfg(feature = "solidcore")]
@@ -210,6 +212,7 @@ const COMMANDS: &[Command] = &[
     Command { name: "licenses", usage: USAGE_LICENCES, listed: false },
     Command { name: "gpu", usage: USAGE_GPU, listed: true },
     Command { name: "icon", usage: USAGE_ICON, listed: true },
+    Command { name: "game", usage: game::USAGE, listed: true },
     Command { name: "bench-edit", usage: USAGE_BENCH_EDIT, listed: false },
     Command { name: "save-stress", usage: USAGE_SAVE_STRESS, listed: false },
 ];
@@ -585,6 +588,7 @@ fn run_command(args: &[String]) -> Result<(), String> {
             result
         }
         Some("plugin") => plugin::run(&args[1..]),
+        Some("game") => game::run(&args[1..]),
         Some("crashes") => crashes::run(&args[1..]),
         Some("icon") => cmd_icon(&args[1..]),
         Some("licences" | "licenses") => {

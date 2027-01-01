@@ -7141,6 +7141,7 @@ dependencies = [
  "solidcraft-engine",
  "solidcraft-engine-app",
  "solidcraft-exchange",
+ "solidcraft-game-build",
  "solidcraft-gpu",
  "solidcraft-kernel",
  "solidcraft-kernel-probe",
@@ -7327,6 +7328,7 @@ dependencies = [
  "serde_json",
  "solidcraft-engine",
  "solidcraft-engine-cam",
+ "solidcraft-game-build",
 ]
 
 [[package]]
@@ -7553,6 +7555,19 @@ dependencies = [
 [[package]]
 name = "solidcraft-game-build"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "solidcraft-engine",
+ "solidcraft-engine-app",
+ "solidcraft-game-core",
+ "tempfile",
+ "thiserror 2.0.21",
+ "zip",
+]
 
 [[package]]
 name = "solidcraft-game-core"
