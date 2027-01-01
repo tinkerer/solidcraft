@@ -160,6 +160,7 @@ mod paste_job;
 pub use solidcraft_ui_kit::frame;
 pub mod frame_rate;
 pub mod frame_section_picker;
+pub mod game_workspace;
 pub mod gizmo;
 pub mod gpu;
 pub mod help;
@@ -1192,6 +1193,8 @@ pub struct SolveApp {
     pub(crate) insert_remeasure: Option<dialogs_insert_drawing::Remeasure>,
     pub viewport: viewport::ViewportState,
     pub render_workspace: render_workspace::State,
+    /// The Game workspace's views, windows and Game View run (`game_workspace.rs`).
+    pub game_ws: game_workspace::State,
     pub drawing_workspace: drawing_workspace::State,
     pub tool: Option<tools::Tool>,
     pub(crate) ink_color: Option<[u8; 3]>,
@@ -1839,6 +1842,7 @@ impl SolveApp {
             insert_remeasure: None,
             viewport: viewport::ViewportState::default(),
             render_workspace,
+            game_ws: game_workspace::State::default(),
             drawing_workspace: Default::default(),
             tool: None,
             ink_color: None,
@@ -2214,6 +2218,7 @@ impl SolveApp {
         if safe_graphics::blur(self) {
             self.blur.install(rs, built.blur);
         }
+        self.game_ws.adopt(rs);
         #[cfg(not(target_arch = "wasm32"))]
         self.plugin_shaders.install(rs);
         #[cfg(not(target_arch = "wasm32"))]
@@ -7491,6 +7496,7 @@ impl SolveApp {
         let host = self.view_windows.current_window();
         let opening_host = self.view_windows.opening_host(Some(host));
         plugins::tick(self, ui.ctx(), false);
+        game_workspace::tick(self, ui.ctx());
         // The folders the user allowed linked files to be read from (Preferences, General): an importer
         // plugin's link outside its design's folder is read only from one of them. The user's own
         // setting, never the design's.
@@ -7802,6 +7808,11 @@ impl SolveApp {
     fn show_workspace(&mut self, ui: &mut egui::Ui) {
         if self.session.play_view().game {
             viewport::show(self, ui);
+            return;
+        }
+        if game_workspace::active(self) {
+            dim_view::set_model_drawn(Vec::new());
+            game_workspace::show(self, ui);
             return;
         }
         // Form mode's jobs run first, whichever views draw the cage: a Finish or preview started

@@ -24,6 +24,7 @@ mod intent;
 pub mod json_edit;
 pub mod material;
 pub mod scene_camera;
+pub mod script;
 mod style;
 mod text;
 
@@ -38,6 +39,7 @@ pub use material::{
     AlphaMode, MaterialFields, MaterialPanel, MaterialPanelState, MaterialPreview, PhysicalFields, TextureSlot, TextureSlotKind, UvProjection,
 };
 pub use scene_camera::{CameraProjection, NavigationMode, SceneCameraPanel, SceneCameraSettings, SnapSettings, ViewPreset};
+pub use script::{MAX_SCRIPT_LEN, ScriptEditor, ScriptEditorState, api_lines};
 
 #[cfg(test)]
 mod tests;

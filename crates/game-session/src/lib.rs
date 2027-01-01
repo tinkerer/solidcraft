@@ -34,7 +34,7 @@ pub use session::{
 };
 #[cfg(target_arch = "wasm32")]
 pub use transport::{BroadcastTransport, launch_from_location, random_u64};
-pub use transport::{LocalBus, LocalTransport, MAX_QUEUED_FRAMES, Transport};
+pub use transport::{LocalBus, LocalTransport, MAX_QUEUED_FRAMES, QueueTransport, Transport};
 pub use view::{MAX_DISTANCE, MAX_PITCH, MIN_DISTANCE, Navigation, SceneCamera};
 
 use solidcraft_game_core::GameError;
