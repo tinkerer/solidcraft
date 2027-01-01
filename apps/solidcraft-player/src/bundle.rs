@@ -225,6 +225,9 @@ pub struct WebManifest {
     pub baked: Vec<String>,
     /// The scene to start in, if not the game's start scene.
     pub scene: Option<String>,
+    /// With an unpacked game: its other files the systems read (`scripts/mover.ts`,
+    /// `graphs/spin.json`, `materials/steel.json`), relative to `player.json`.
+    pub files: Vec<String>,
 }
 
 impl WebManifest {

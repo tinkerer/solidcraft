@@ -107,6 +107,17 @@ fn ts_entry_resolves_without_folder_or_extension() {
     assert!(close(position(&w, 1)[0], 0.1));
 }
 
+#[test]
+fn typescript_only_leaves_rust_behaviours_to_another_system() {
+    let mut w = world(vec![GameObject::new(ObjectId(1), "Paddle").with(rs("spin")).with(ts("mover", json!({})))]);
+    let mut sys = ScriptSystem::new(BehaviourRegistry::new()).typescript_only();
+    sys.add_script("scripts/mover.ts", MOVER);
+    step(&mut w, &mut sys, 1);
+    // No "no Rust behaviour is registered" error: the Rust component is someone else's.
+    assert!(sys.errors().is_empty(), "{:?}", sys.errors());
+    assert!(close(position(&w, 1)[0], 0.1));
+}
+
 const SPAWNER: &str = r#"
 export function onStep(self: Self, dt: number) {
   const n = (self.state.n as number | undefined) ?? 0;

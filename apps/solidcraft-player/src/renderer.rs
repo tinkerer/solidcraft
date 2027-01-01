@@ -375,3 +375,65 @@ impl Renderer for FlatRenderer {
 pub fn pick_format(formats: &[wgpu::TextureFormat]) -> Option<wgpu::TextureFormat> {
     formats.iter().copied().find(wgpu::TextureFormat::is_srgb).or_else(|| formats.first().copied())
 }
+
+/// Draws with `primary` until it fails once, then with `fallback` for good (the game renderer
+/// first, the flat renderer when the device cannot do something it needs).
+pub struct Fallback {
+    primary: Option<Box<dyn Renderer>>,
+    fallback: Box<dyn Renderer>,
+}
+
+impl Fallback {
+    pub fn new(primary: Box<dyn Renderer>, fallback: Box<dyn Renderer>) -> Fallback {
+        Fallback { primary: Some(primary), fallback }
+    }
+}
+
+impl Renderer for Fallback {
+    fn name(&self) -> &str {
+        self.primary.as_ref().map_or_else(|| self.fallback.name(), |p| p.name())
+    }
+
+    fn render(&mut self, target: &RenderTarget<'_>, player: &Player) -> Result<RenderStats, PlayerError> {
+        if let Some(p) = &mut self.primary {
+            match p.render(target, player) {
+                Ok(stats) => return Ok(stats),
+                Err(e) => {
+                    log::warn!("the {} renderer failed ({e}); drawing with the {} renderer from now on", p.name(), self.fallback.name());
+                    self.primary = None;
+                }
+            }
+        }
+        self.fallback.render(target, player)
+    }
+}
+
+/// Which renderer a host makes: `pbr` (the game renderer, falling back to flat) or `flat`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RendererChoice {
+    #[default]
+    Pbr,
+    Flat,
+}
+
+impl RendererChoice {
+    pub fn parse(s: &str) -> Option<RendererChoice> {
+        match s {
+            "pbr" | "game" => Some(RendererChoice::Pbr),
+            "flat" => Some(RendererChoice::Flat),
+            _ => None,
+        }
+    }
+
+    /// The renderer for a device and surface format.
+    pub fn make(self, device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, bundle: &Bundle) -> Box<dyn Renderer> {
+        let flat = Box::new(FlatRenderer::new(device, format));
+        match self {
+            RendererChoice::Flat => flat,
+            RendererChoice::Pbr => {
+                let pbr = crate::gpu::PbrRenderer::new(device, queue, bundle, crate::gpu::PbrRenderer::web_settings());
+                Box::new(Fallback::new(Box::new(pbr), flat))
+            }
+        }
+    }
+}
