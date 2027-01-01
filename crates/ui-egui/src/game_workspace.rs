@@ -402,11 +402,28 @@ fn show_windows(_app: &mut SolveApp, _ctx: &egui::Context) {}
 /// view.
 pub fn show(app: &mut SolveApp, ui: &mut Ui) {
     let t = solidcraft_theme::Tokens::get();
-    let rect = ui.max_rect();
-    ui.painter().rect_filled(rect, 0.0, t.panel);
-    ui.scope_builder(egui::UiBuilder::new().max_rect(rect.shrink(6.0)), |ui| {
+    // The workspace is drawn under the whole window's content, with the ribbon, the Browser and
+    // the status bar over it: its views go in the part nothing covers.
+    let mut rect = crate::drawing_sheet_page::free_area(app, ui.max_rect());
+    if let Some(bar) = app.shell.status_bar.filter(|b| crate::status_bar::shown(app) && b.intersects(rect)) {
+        rect.max.y = rect.max.y.min(bar.top()).max(rect.min.y);
+    }
+    ui.painter().rect_filled(ui.max_rect(), 0.0, t.panel);
+    let inner = rect.shrink(6.0);
+    if !inner.is_positive() {
+        return;
+    }
+    // The bar and the view each get a rect of their own, clipped to it, so neither can push the
+    // other past the window's edge.
+    let bar_height = 30.0_f32.min(inner.height());
+    let bar_rect = Rect::from_min_max(inner.min, Pos2::new(inner.max.x, inner.min.y + bar_height));
+    let view_rect = Rect::from_min_max(Pos2::new(inner.min.x, (bar_rect.max.y + 4.0).min(inner.max.y)), inner.max);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(bar_rect), |ui| {
+        ui.set_clip_rect(bar_rect);
         bar(app, ui);
-        ui.add_space(4.0);
+    });
+    ui.scope_builder(egui::UiBuilder::new().max_rect(view_rect), |ui| {
+        ui.set_clip_rect(view_rect);
         let main = app.game_ws.main;
         show_view(app, ui, main);
     });
@@ -420,7 +437,7 @@ fn bar(app: &mut SolveApp, ui: &mut Ui) {
         let labels = View::ALL.map(|v| view_label(app, v));
         let mut selected = app.game_ws.main.index();
         let targets = ["game.view.scene", "game.view.object", "game.view.game"];
-        if ui_kit::segmented(ui, &mut selected, &labels, ui_kit::Segments { targets: &targets, ..Default::default() }) {
+        if ui_kit::segmented(ui, &mut selected, &labels, ui_kit::Segments { targets: &targets, intrinsic: true, ..Default::default() }) {
             app.game_ws.main = View::ALL.get(selected).copied().unwrap_or_default();
         }
         let main = app.game_ws.main;
@@ -655,8 +672,10 @@ fn scene_viewport(
     }
     // Input: the gizmo first, then picking, then the camera.
     let pointer = response.interact_pointer_pos().or(response.hover_pos());
+    // A drag starts once the pointer has moved a little: the axis is the one under the press.
+    let pressed = ui.input(|i| i.pointer.press_origin()).or(pointer);
     if response.drag_started_by(egui::PointerButton::Primary)
-        && let (Some(p), Some((id, origin, axes))) = (pointer, &gizmo)
+        && let (Some(p), Some((id, origin, axes))) = (pressed, &gizmo)
     {
         for (axis, dir, ppm) in axes {
             let end = *origin + *dir * GIZMO_LEN;
@@ -971,7 +990,7 @@ fn object_view(app: &mut SolveApp, ui: &mut Ui) {
         let pages = [ObjectPage::Components, ObjectPage::Graph, ObjectPage::Script];
         let mut selected = pages.iter().position(|p| *p == app.game_ws.object_page).unwrap_or(0);
         let targets = ["game.object.page.components", "game.object.page.graph", "game.object.page.script"];
-        if ui_kit::segmented(ui, &mut selected, &labels, ui_kit::Segments { targets: &targets, ..Default::default() }) {
+        if ui_kit::segmented(ui, &mut selected, &labels, ui_kit::Segments { targets: &targets, intrinsic: true, ..Default::default() }) {
             app.game_ws.object_page = pages.get(selected).copied().unwrap_or_default();
         }
         let active = selection.last().and_then(|id| scene.get(*id)).cloned();

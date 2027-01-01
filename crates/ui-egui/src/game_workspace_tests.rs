@@ -55,7 +55,14 @@ fn each_view_draws_and_a_selection_in_one_shows_in_another() {
     // The GameObject Editor's inspector shows what the Scene Editor selected.
     click(&mut h, "game.view.object");
     assert_eq!(h.app.game_ws.main, View::Object);
-    assert!(crate::scenario::handles("game_editor.inspector").iter().any(|(n, _)| n.contains("name")), "the inspector shows the selected object");
+    assert!(
+        crate::scenario::handles("game_editor.inspector").iter().any(|(n, _)| n.contains("name")),
+        "the inspector shows the selected object: selection {:?}, page {:?}, handles {:?}, message {:?}",
+        h.app.session.game().unwrap().session().selection,
+        h.app.game_ws.object_page,
+        crate::scenario::handles("game"),
+        h.app.game_ws.message
+    );
     // Its Logic Graph page shows the ball's graph; its TypeScript page the block's module.
     click(&mut h, "game.object.page.graph");
     assert_eq!(h.app.game_ws.graph_file, "graphs/roll.json");
@@ -199,8 +206,18 @@ fn a_saved_script_reaches_the_next_run() {
     h.frames(2);
     let faster = solidcraft_engine::STARTER_SPIN_TS.replace("?? 1;", "?? 1;\n  self.state.edited = true;");
     h.app.game_ws.script.buffer = faster.clone();
+    let at = crate::scenario::handle_at("game_editor.script.save");
     click(&mut h, "game_editor.script.save");
-    assert_eq!(h.app.session.game().unwrap().files.get("scripts/spin.ts"), Some(&faster));
+    assert_eq!(
+        h.app.session.game().unwrap().files.get("scripts/spin.ts"),
+        Some(&faster),
+        "save at {at:?} (layer {:?}), path {:?}, dirty {}, saved is the edit {}, message {:?}",
+        at.and_then(|p| h.ctx.layer_id_at(p)),
+        h.app.game_ws.script.path,
+        h.app.game_ws.script.dirty(),
+        h.app.game_ws.script.saved == faster,
+        h.app.game_ws.message
+    );
     h.app.run("game.play", json!({})).unwrap();
     h.app.run("game.pause", json!({})).unwrap();
     h.app.run("game.step", json!({})).unwrap();

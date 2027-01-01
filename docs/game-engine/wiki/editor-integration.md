@@ -6,10 +6,21 @@ The Game workspace in `ui-egui`, the three windows on desktop and in the browser
 
 ## Status
 
-In review on branch `game/editor-app`. The Game workspace runs in the desktop app and in the
-browser with its three views: the Scene Editor, the GameObject Editor and the Game View. Each view
-can open in a window of its own. All windows share one session. 29 `game.*` commands have input
-and output schemas.
+On branch `game/editor-app` (pushed to the fork; not merged into `feat/game-engine` yet). The Game
+workspace runs in the desktop app with its three views: the Scene Editor, the GameObject Editor
+and the Game View. Each view can open in a window of its own, and all windows share one session.
+29 `game.*` commands have input and output schemas.
+
+Verified (2027-01-01):
+
+- `cargo test -p solidcraft-engine cmd::game` and `hostile_params_never_panic`: 15 passed.
+- `cargo test -p solidcraft-game-session` (26) and `-p solidcraft-game-editor` (24): passed.
+- `cargo test -p solidcraft-ui-egui game_workspace`: see the progress log for which pass.
+- `cargo clippy -D warnings` on engine, ui-egui, game-editor, game-session and game-render: clean.
+- `cargo xtask layers`: no violations.
+
+Not verified yet: the browser build (`?window=…&session=…` over BroadcastChannel) has not been
+built or deployed to `/game/editor/`, so there are no browser screenshots yet.
 
 ## Design
 
