@@ -34,6 +34,9 @@ pub struct InputState {
     axes: BTreeMap<String, f64>,
     /// Pointer position in the Game View, 0..1 from the top left.
     pub pointer: [f64; 2],
+    /// The Game View's size in pixels, `[width, height]` (zero until the host says), so a game
+    /// can turn the pointer into a ray through its camera.
+    pub viewport: [f64; 2],
 }
 
 impl InputState {

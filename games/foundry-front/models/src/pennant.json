@@ -1,0 +1,82 @@
+{
+ "title": "Foundry Front pennant",
+ "generator": "games/tools/build_models.py (foundry_front.pennant)",
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 120,
+    "height": 3200,
+    "base": [
+     0,
+     0,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Pole",
+    "name": "Pole"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1400,
+    "width": 60,
+    "height": 800,
+    "operation": "new",
+    "corner": [
+     60,
+     -30,
+     2300
+    ],
+    "body_name": "Flag",
+    "name": "Flag"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Pole",
+     "Flag"
+    ],
+    "material": "Aluminum"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Pole"
+    ],
+    "color": "#d8d8d8",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.6,
+     "roughness": 0.4,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Flag"
+    ],
+    "color": "#ffffff",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

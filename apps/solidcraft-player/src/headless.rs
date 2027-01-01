@@ -73,6 +73,10 @@ pub struct Report {
     pub errors: Vec<String>,
     /// The first objects of the scene (at most 32), in scene order.
     pub final_objects: Vec<ObjectReport>,
+    /// The text of the game's published HUD panel at the end (see [`crate::hud::of_world`]), if it
+    /// has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hud_panel: Option<String>,
 }
 
 /// Plays `frames` frames of one fixed step each.
@@ -81,6 +85,8 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         return Err(PlayerError::Usage(format!("--frames {frames}: at most {MAX_FRAMES}")));
     }
     let mut player = Player::new(bundle, scene, &default_providers())?;
+    // A 720p view, so games that pick with the pointer behave as in a window.
+    player.world.input.viewport = [1280.0, 720.0];
     player.start()?;
     let mut steps = 0u64;
     for f in 0..frames {
@@ -122,6 +128,7 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         hud: player.hud.slots.values().cloned().collect::<Vec<_>>().join("\n"),
         errors: player.hud.log.iter().filter(|(e, _)| *e).map(|(_, t)| t.clone()).collect(),
         final_objects,
+        hud_panel: crate::hud::of_world(&player.world).map(|h| h.text),
     })
 }
 

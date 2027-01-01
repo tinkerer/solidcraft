@@ -17,11 +17,19 @@
       border-radius: 6px; background: rgba(20, 23, 30, 0.9); max-width: 80vw; text-align: center; }
     #status.hidden { display: none; }
     #status.error { color: #ffb4a8; }
+    /* A game's HUD text and selection box (src/hud.rs); hidden until a game publishes one. */
+    #hud { position: fixed; left: 10px; top: 10px; margin: 0; padding: 8px 10px; max-width: 46vw; max-height: 70vh;
+      overflow: hidden; border-radius: 4px; background: rgba(12, 14, 20, 0.72); color: #e6e9ef;
+      font: 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: pre-wrap; pointer-events: none; }
+    #hud-box { position: fixed; border: 1px solid #f4e04d; background: rgba(244, 224, 77, 0.12); pointer-events: none; }
+    #hud.hidden, #hud-box.hidden { display: none; }
   </style>
 </head>
 <body>
   <canvas id="player" tabindex="0"></canvas>
   <div id="status">Loading…</div>
+  <pre id="hud" class="hidden"></pre>
+  <div id="hud-box" class="hidden"></div>
   <noscript>The SolidCraft Player needs JavaScript and WebAssembly.</noscript>
 </body>
 </html>

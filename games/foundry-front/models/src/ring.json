@@ -1,0 +1,71 @@
+{
+ "title": "Foundry Front selection ring",
+ "generator": "games/tools/build_models.py (foundry_front.ring)",
+ "commands": [
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "name": "Ring sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     0,
+     0
+    ],
+    "radius": 5000
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     0,
+     0
+    ],
+    "radius": 4500
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 150,
+    "operation": "new",
+    "sketch": "Ring sketch",
+    "body_name": "Ring",
+    "name": "Ring"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Ring"
+    ],
+    "material": "ABS Plastic"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Ring"
+    ],
+    "color": "#f4e04d",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

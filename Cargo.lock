@@ -7840,6 +7840,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "solidcraft-game-foundry"
+version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "solidcraft-game-erp",
+]
+
+[[package]]
 name = "solidcraft-game-logic"
 version = "0.79.0"
 dependencies = [
@@ -8216,6 +8227,7 @@ dependencies = [
  "serde",
  "serde_json",
  "solidcraft-game-core",
+ "solidcraft-game-foundry",
  "solidcraft-game-logic",
  "solidcraft-game-material",
  "solidcraft-game-render",

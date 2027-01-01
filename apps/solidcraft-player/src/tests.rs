@@ -218,7 +218,7 @@ fn hostile_behaviour_properties_switch_the_behaviour_off() {
 #[test]
 fn registry_names_its_builtins_and_can_be_empty() {
     let r = RustBehaviourRegistry::default();
-    assert_eq!(r.names().collect::<Vec<_>>(), vec!["emit", "lifetime", "move", "spin"]);
+    assert_eq!(r.names().collect::<Vec<_>>(), vec!["emit", "foundry_camera", "foundry_front", "lifetime", "move", "spin"]);
     let empty = RustBehaviourRegistry::empty();
     assert!(!empty.handles(&BehaviourSource::Script { language: ScriptLanguage::Rust, entry: "spin".into() }));
     let providers: Vec<Box<dyn SystemProvider>> = vec![Box::new(empty)];
@@ -802,6 +802,7 @@ fn renderer_choice_and_headless_options() {
     let o = Options::parse(&["--renderer".into(), "flat".into(), "g.scgame".into()]).unwrap();
     assert_eq!(o.renderer, RendererChoice::Flat);
     assert!(Options::parse(&["--renderer".into(), "nope".into()]).is_err());
+}
 
 // --- Iron Tread (games/iron-tread), played headless through its TypeScript behaviours ----------
 
@@ -940,4 +941,26 @@ fn iron_tread_enemies_hunt_and_fire_with_lead() {
         _ => None,
     });
     assert!(armour.is_some_and(|a| a < 300.0), "armour {armour:?}");
+}
+
+#[test]
+fn a_games_hud_component_is_read_and_checked() {
+    use game_core::{Component, GameObject, ObjectId, World};
+    let mut game = demo_bundle().unwrap().game;
+    let hud = |data: serde_json::Value| GameObject::new(ObjectId(900), "Hud").with(Component::Custom { kind: "hud".into(), data });
+    let scene = game.scenes.first_mut().unwrap();
+    scene.objects.push(hud(serde_json::json!({ "text": "Power 14/18 MW", "box": [0.1, 0.2, 0.5, 2.0] })));
+    let world = World::new(game.clone(), None).unwrap();
+    let h = crate::hud::of_world(&world).unwrap();
+    assert_eq!(h.text, "Power 14/18 MW");
+    assert_eq!(h.rect, Some([0.1, 0.2, 0.5, 1.0]), "clamped to the view");
+    // Hostile data: a huge text is cut, a bad box is dropped, no component means no HUD.
+    let scene = game.scenes.first_mut().unwrap();
+    scene.objects.retain(|o| o.name != "Hud");
+    scene.objects.push(hud(serde_json::json!({ "text": "é".repeat(10_000), "box": [0, "x", 1, 1] })));
+    let world = World::new(game.clone(), None).unwrap();
+    let h = crate::hud::of_world(&world).unwrap();
+    assert!(h.text.len() <= crate::hud::MAX_PANEL_TEXT && h.rect.is_none());
+    game.scenes.first_mut().unwrap().objects.retain(|o| o.name != "Hud");
+    assert!(crate::hud::of_world(&World::new(game, None).unwrap()).is_none());
 }

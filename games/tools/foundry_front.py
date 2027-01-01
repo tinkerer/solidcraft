@@ -244,6 +244,48 @@ def resource_node():
     return s
 
 
+def ground():
+    s = Script("Foundry Front ground")
+    # The battlefield: a 480 x 320 m slab whose top is the ground plane (Z 0).
+    s.box("Ground", 480000, 320000, 200, corner=[-240000, -160000, -200])
+    s.material(["Ground"], "Concrete")
+    s.colour(["Ground"], "#5d6b45", 0.0, 1.0)
+    return s
+
+
+def shell():
+    s = Script("Foundry Front shell")
+    # A tank round, drawn large enough to see from the command camera (0.8 m across).
+    s.sphere("Shell", 400, [0, 0, 0])
+    s.material(["Shell"], "Steel")
+    s.colour(["Shell"], "#ffb347", 0.3, 0.4)
+    return s
+
+
+def ring():
+    s = Script("Foundry Front selection ring")
+    # A flat ring, 10 m across, that lies on the ground under a selected unit.
+    s.sketch("Ring sketch", "XY")
+    s.circle([0, 0], 10000)
+    s.circle([0, 0], 9000)
+    s.finish()
+    s.extrude("Ring", 150, sketch="Ring sketch")
+    s.material(["Ring"], "ABS Plastic")
+    s.colour(["Ring"], "#f4e04d", 0.0, 0.6)
+    return s
+
+
+def pennant():
+    s = Script("Foundry Front pennant")
+    # A pole with a flag: every unit and building carries one in its side's colour.
+    s.cylinder("Pole", 120, 3200, [0, 0, 0])
+    s.box("Flag", 1400, 60, 800, corner=[60, -30, 2300])
+    s.material(["Pole", "Flag"], "Aluminum")
+    s.colour(["Pole"], "#d8d8d8", 0.6, 0.4)
+    s.colour(["Flag"], "#ffffff", 0.0, 0.8)
+    return s
+
+
 DESIGNS = {
     "harvester": harvester,
     "light-tank": light_tank,
@@ -251,4 +293,8 @@ DESIGNS = {
     "refinery": refinery,
     "power-plant": power_plant,
     "resource-node": resource_node,
+    "ground": ground,
+    "shell": shell,
+    "ring": ring,
+    "pennant": pennant,
 }

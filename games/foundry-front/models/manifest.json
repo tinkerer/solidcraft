@@ -184,6 +184,42 @@
     }
    }
   },
+  "ground": {
+   "title": "Foundry Front ground",
+   "file": "models/ground.sc",
+   "source": "models/src/ground.json",
+   "thumbnail": "models/thumbs/ground.png",
+   "mass_kg": 73728000.0,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    -100.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -240000.0,
+     -160000.0,
+     -200.0
+    ],
+    "max": [
+     240000.0,
+     160000.0,
+     0.0
+    ]
+   },
+   "size_mm": [
+    480000.0,
+    320000.0,
+    200.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Concrete": 73728000.0
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
   "harvester": {
    "title": "Foundry Front harvester",
    "file": "models/harvester.sc",
@@ -1069,6 +1105,42 @@
     }
    }
   },
+  "pennant": {
+   "title": "Foundry Front pennant",
+   "file": "models/pennant.sc",
+   "source": "models/src/pennant.json",
+   "thumbnail": "models/thumbs/pennant.png",
+   "mass_kg": 279.156,
+   "center_of_mass_mm": [
+    494.0,
+    0.0,
+    2315.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -60.0,
+     -60.0,
+     0.0
+    ],
+    "max": [
+     1460.0,
+     60.0,
+     3200.0
+    ]
+   },
+   "size_mm": [
+    1520.0,
+    120.0,
+    3200.0
+   ],
+   "bodies": 2,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Aluminum": 279.2
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
   "power-plant": {
    "title": "Foundry Front power plant",
    "file": "models/power-plant.sc",
@@ -1176,6 +1248,78 @@
    "mass_by_material_kg": {
     "Glass": 2002.9,
     "Granite": 16789.7
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "ring": {
+   "title": "Foundry Front selection ring",
+   "file": "models/ring.sc",
+   "source": "models/src/ring.json",
+   "thumbnail": "models/thumbs/ring.png",
+   "mass_kg": 2372.688,
+   "center_of_mass_mm": [
+    -0.0,
+    -0.0,
+    75.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -5000.0,
+     -5000.0,
+     -0.0
+    ],
+    "max": [
+     5000.0,
+     5000.0,
+     150.0
+    ]
+   },
+   "size_mm": [
+    10000.0,
+    10000.0,
+    150.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "ABS Plastic": 2372.7
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "shell": {
+   "title": "Foundry Front shell",
+   "file": "models/shell.sc",
+   "source": "models/src/shell.json",
+   "thumbnail": "models/thumbs/shell.png",
+   "mass_kg": 2104.448,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -400.0,
+     -400.0,
+     -400.0
+    ],
+    "max": [
+     400.0,
+     400.0,
+     400.0
+    ]
+   },
+   "size_mm": [
+    800.0,
+    800.0,
+    800.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Steel": 2104.4
    },
    "interferences": 0,
    "interference_check_complete": true

@@ -21,10 +21,12 @@
 //!   the fallback when the game renderer cannot start.
 //! - [`gpu`] and [`materials`]: the PBR game renderer (`crates/game-render`) behind the same
 //!   trait, with the game's `materials/*.json` (`crates/game-material`) turned into its materials.
+//! - [`hud`] also reads the text panel and selection box a game publishes in a `hud` component.
 //! - `native` (winit window) and `web` (canvas and `requestAnimationFrame`) hosts.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 extern crate solidcraft_game_core as game_core;
+extern crate solidcraft_game_foundry as game_foundry;
 extern crate solidcraft_game_logic as game_logic;
 extern crate solidcraft_game_material as game_material;
 extern crate solidcraft_game_render as game_render;

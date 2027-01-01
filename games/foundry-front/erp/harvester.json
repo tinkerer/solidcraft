@@ -1,0 +1,91 @@
+{
+ "name": "Harvester",
+ "count": 1,
+ "material": null,
+ "mass_g": 0,
+ "purchased": false,
+ "children": [
+  {
+   "name": "Chassis",
+   "count": 1,
+   "material": null,
+   "mass_g": 0,
+   "purchased": false,
+   "children": [
+    {
+     "name": "Arm",
+     "count": 2,
+     "material": "Steel",
+     "mass_g": 264938,
+     "purchased": false,
+     "children": []
+    },
+    {
+     "name": "Cab",
+     "count": 1,
+     "material": "Aluminum",
+     "mass_g": 296212,
+     "purchased": false,
+     "children": []
+    },
+    {
+     "name": "Chassis body",
+     "count": 1,
+     "material": "Steel",
+     "mass_g": 1768753,
+     "purchased": false,
+     "children": []
+    },
+    {
+     "name": "Glass",
+     "count": 1,
+     "material": "Glass",
+     "mass_g": 154375,
+     "purchased": false,
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Collector drum",
+   "count": 1,
+   "material": "Steel",
+   "mass_g": 1686030,
+   "purchased": false,
+   "children": []
+  },
+  {
+   "name": "Harvester wheel",
+   "count": 6,
+   "material": null,
+   "mass_g": 0,
+   "purchased": false,
+   "children": [
+    {
+     "name": "Harvester tyre",
+     "count": 1,
+     "material": "Rubber",
+     "mass_g": 364173,
+     "purchased": false,
+     "children": []
+    },
+    {
+     "name": "Hub",
+     "count": 1,
+     "material": "Steel",
+     "mass_g": 653727,
+     "purchased": false,
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Hopper",
+   "count": 1,
+   "material": "Steel",
+   "mass_g": 3615073,
+   "purchased": false,
+   "children": []
+  }
+ ]
+}

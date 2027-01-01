@@ -158,6 +158,7 @@ struct State {
     frames: u64,
     steps: u64,
     failed: bool,
+    last_panel: Option<crate::hud::Panel>,
 }
 
 async fn run() -> Result<(), PlayerError> {
@@ -228,6 +229,7 @@ async fn run() -> Result<(), PlayerError> {
         frames: 0,
         steps: 0,
         failed: false,
+        last_panel: None,
     }));
     listen(&window, &canvas, &state)?;
     let tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> = Rc::new(RefCell::new(None));
@@ -353,6 +355,21 @@ fn listen(window: &web_sys::Window, canvas: &web_sys::HtmlCanvasElement, state: 
     });
     on(canvas, "pointermove", moved.as_ref())?;
     moved.forget();
+    // A wheel notch is a press and release of `mouse:wheel_up` / `mouse:wheel_down` (one step sees it).
+    let s = Rc::clone(state);
+    let wheel = Closure::<dyn FnMut(web_sys::WheelEvent)>::new(move |e: web_sys::WheelEvent| {
+        e.prevent_default();
+        let dy = e.delta_y();
+        if !(dy.is_finite() && dy != 0.0) {
+            return;
+        }
+        let Ok(mut st) = s.try_borrow_mut() else { return };
+        let binding = if dy < 0.0 { "mouse:wheel_up" } else { "mouse:wheel_down" };
+        st.player.world.input.press(binding);
+        st.player.world.input.release(binding);
+    });
+    on(canvas, "wheel", wheel.as_ref())?;
+    wheel.forget();
     let menu = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| e.prevent_default());
     on(canvas, "contextmenu", menu.as_ref())?;
     menu.forget();
@@ -383,6 +400,7 @@ impl State {
     fn frame(&mut self, now: f64) {
         let elapsed = self.last.map_or(0.0, |l| (now - l) / 1000.0);
         self.last = Some(now);
+        self.player.world.input.viewport = [f64::from(self.canvas.client_width().max(1)), f64::from(self.canvas.client_height().max(1))];
         let pad = first_pad();
         self.pads.apply(pad.as_ref(), &mut self.player.world.input);
         if !self.failed {
@@ -436,19 +454,40 @@ impl State {
         let _ = c.set_attribute("data-renderer", self.renderer.name());
         let _ = c.set_attribute("data-time-scale", &self.player.time_scale().to_string());
         let _ = c.set_attribute("data-paused", if self.player.paused { "true" } else { "false" });
+        let panel = crate::hud::of_world(&self.player.world);
         let revision = self.player.hud.revision.wrapping_add(u64::from(self.player.paused)).wrapping_add(self.player.time_scale().to_bits());
-        if revision != self.hud_seen {
+        if revision != self.hud_seen || panel != self.last_panel {
             self.hud_seen = revision;
             let mut text = self.player.hud.text();
             let clock = self.player.clock_status();
             if !clock.is_empty() {
                 text = if text.is_empty() { clock } else { format!("{text}\n{clock}") };
             }
+            if let Some(p) = panel.as_ref().filter(|p| !p.text.is_empty()) {
+                text = if text.is_empty() { p.text.clone() } else { format!("{text}\n{}", p.text) };
+            }
             let _ = c.set_attribute("data-hud", &text);
             if let Some(h) = &self.hud {
                 h.set_inner_text(&text);
                 let _ = h.style().set_property("display", if text.is_empty() { "none" } else { "block" });
             }
+            show_selection_box(panel.as_ref().and_then(|p| p.rect));
+            self.last_panel = panel;
+        }
+    }
+}
+
+/// Outlines a game's selection box (see [`crate::hud::Panel`]) in the page's `#hud-box`.
+fn show_selection_box(rect: Option<[f64; 4]>) {
+    let Some(el) = web_sys::window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id("hud-box")) else { return };
+    match rect {
+        Some([x0, y0, x1, y1]) => {
+            let style = format!("left:{:.3}%;top:{:.3}%;width:{:.3}%;height:{:.3}%", x0 * 100.0, y0 * 100.0, (x1 - x0) * 100.0, (y1 - y0) * 100.0);
+            let _ = el.set_attribute("style", &style);
+            let _ = el.set_attribute("class", "");
+        }
+        None => {
+            let _ = el.set_attribute("class", "hidden");
         }
     }
 }

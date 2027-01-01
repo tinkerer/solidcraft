@@ -14,9 +14,14 @@
 //! Behaviour errors (`logic.error`, `script.error`, `behaviour_error`) go to the log too,
 //! marked as errors. Hosts draw [`Hud::text`]: the web page in an overlay, the native window in
 //! its title and on stdout.
+//!
+//! A game can also publish a text panel as a `custom` component of kind `hud` on any object:
+//! `{"text": "...", "box": [x0, y0, x1, y1]}`, where `box` (optional) is a rectangle to outline in
+//! view fractions from the top left (a selection box). [`of_world`] reads it; the web host draws
+//! it below the message slots, and the headless report includes its text.
 use std::collections::{BTreeMap, VecDeque};
 
-use game_core::GameEvent;
+use game_core::{Component, GameEvent, World};
 use serde_json::Value;
 
 /// The message that sets a slot.
@@ -105,4 +110,43 @@ impl Hud {
     pub fn is_empty(&self) -> bool {
         self.slots.is_empty() && self.log.is_empty()
     }
+}
+
+/// The component kind of a published panel.
+pub const PANEL_KIND: &str = "hud";
+/// The most panel text shown (a hostile game cannot flood the page).
+pub const MAX_PANEL_TEXT: usize = 8 * 1024;
+
+/// A text panel (and optional selection box) a game publishes in a `hud` component.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Panel {
+    pub text: String,
+    /// `[x0, y0, x1, y1]`, 0..1 from the top left.
+    pub rect: Option<[f64; 4]>,
+}
+
+/// The first active object's `hud` component, checked.
+pub fn of_world(world: &World) -> Option<Panel> {
+    let data = world.scene.objects.iter().filter(|o| o.active).find_map(|o| {
+        o.components.iter().find_map(|c| match c {
+            Component::Custom { kind, data } if kind == PANEL_KIND => Some(data),
+            _ => None,
+        })
+    })?;
+    let mut text: String = data.get("text").and_then(|t| t.as_str()).unwrap_or("").to_owned();
+    if text.len() > MAX_PANEL_TEXT {
+        let mut cut = MAX_PANEL_TEXT;
+        while !text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        text.truncate(cut);
+    }
+    let rect = data.get("box").and_then(|b| b.as_array()).filter(|a| a.len() == 4).and_then(|a| {
+        let mut r = [0.0; 4];
+        for (o, v) in r.iter_mut().zip(a) {
+            *o = v.as_f64().filter(|x| x.is_finite())?.clamp(0.0, 1.0);
+        }
+        Some(r)
+    });
+    Some(Panel { text, rect })
 }
