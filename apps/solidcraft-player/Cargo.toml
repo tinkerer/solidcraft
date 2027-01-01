@@ -1,0 +1,55 @@
+[package]
+name = "solidcraft-player"
+description = "The standalone SolidCraft game player: runs a built game (game.json and baked CAD) natively with winit and wgpu, and in the browser as wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+default-run = "solidcraft-player"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "solidcraft-player"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+solidcraft-game-core = { workspace = true }
+# det: the same transcendental bits on every platform (clippy.toml)
+cad-geom = { workspace = true }
+log = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+# A `.scgame` bundle is a zip of the game folder.
+zip = { workspace = true }
+wgpu = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = { workspace = true }
+winit = { workspace = true, default-features = false, features = ["rwh_06", "wayland", "x11"] }
+# Native backends (the browser build picks WebGPU or WebGL2 below).
+wgpu = { workspace = true, features = ["metal", "vulkan", "dx12"] }
+
+# wgpu's GL backend statically imports opengl32.dll on Windows (see crates/viewport-gpu); keep
+# GL for the other platforms.
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "windows")))'.dependencies]
+wgpu = { workspace = true, features = ["gles"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { workspace = true, features = ["webgpu", "webgl"] }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = [
+    "console", "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Location", "Navigator", "Performance",
+    "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "FocusEvent", "Response", "RequestInit", "Headers",
+    "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url",
+] }
+
+[dev-dependencies]
+tempfile = { workspace = true }

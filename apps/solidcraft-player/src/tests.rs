@@ -1,0 +1,513 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::io::Write;
+
+use game_core::{
+    Behaviour, BehaviourSource, CadModel, Camera, Component, Game, GameObject, InputState, ObjectId, Projection, Scene, ScriptLanguage, Transform,
+};
+use serde_json::json;
+
+use crate::PlayerError;
+use crate::bundle::{Bundle, WebManifest, stem};
+use crate::demo::{CUBE_DESIGN, cube_mesh, cube_model, demo_bundle, demo_game};
+use crate::frame::{FrameScene, look_rotation, mat4_apply, parse_hex, world_transforms};
+use crate::headless::{Hold, Options, run};
+use crate::input::{HeldKeys, PadSnapshot, PadTracker, key_binding, mouse_binding};
+use crate::player::{Player, default_providers};
+use crate::renderer::{frame_bytes, instance_bytes, pick_format};
+use crate::systems::{BEHAVIOUR_ERROR, RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
+
+fn object<'a>(p: &'a Player, name: &str) -> &'a GameObject {
+    match p.world.scene.find(name) {
+        Some(o) => o,
+        None => panic!("no object {name}"),
+    }
+}
+
+fn angle_about_z(q: [f64; 4]) -> f64 {
+    // The rotation's yaw, for spins about +Z composed onto a fixed tilt.
+    let fwd = Transform { rotation: q, ..Transform::IDENTITY }.apply([1.0, 0.0, 0.0]);
+    cad_geom::det::atan2(fwd[1], fwd[0])
+}
+
+#[test]
+fn demo_plays_headless() {
+    let report = run(demo_bundle().unwrap(), None, 120, &[]).unwrap();
+    assert_eq!(report.frames, 120);
+    assert_eq!(report.steps, 120);
+    assert!((report.time - 2.0).abs() < 1e-9, "{}", report.time);
+    assert_eq!(report.draws, 3, "floor, cube and moon");
+    assert!(report.missing_models.is_empty());
+    assert!(report.unhandled_behaviours.is_empty(), "{:?}", report.unhandled_behaviours);
+    assert_eq!(report.systems, vec!["rust-behaviours".to_owned()]);
+    let cube = report.final_objects.iter().find(|o| o.name == "Cube").unwrap();
+    let start = demo_game().scenes[0].find("Cube").unwrap().transform.rotation;
+    assert_ne!(cube.rotation, start, "the cube spins");
+    assert!(report.events.is_empty(), "{:?}", report.events);
+}
+
+#[test]
+fn demo_spins_at_its_speed() {
+    let mut p = Player::new(demo_bundle().unwrap(), None, &default_providers()).unwrap();
+    let before = p.world.scene.find("Cube").unwrap().transform;
+    for _ in 0..30 {
+        p.step_once().unwrap();
+    }
+    let after = object(&p, "Cube").transform;
+    // spin composes about the object's own +Z: local rotation after = before * Rz(1.2 * 0.5).
+    let expected = before.mul(&Transform::from_axis_angle([0.0, 0.0, 1.0], 1.2 * 0.5));
+    for k in 0..4 {
+        assert!((after.rotation[k] - expected.rotation[k]).abs() < 1e-9, "{after:?} vs {expected:?}");
+    }
+}
+
+#[test]
+fn holding_boost_spins_faster_and_throws_one_spark() {
+    let plain = run(demo_bundle().unwrap(), None, 10, &[]).unwrap();
+    let held = run(demo_bundle().unwrap(), None, 10, &[Hold::parse("key:Space").unwrap()]).unwrap();
+    let yaw = |r: &crate::headless::Report| angle_about_z(r.final_objects.iter().find(|o| o.name == "Cube").unwrap().rotation);
+    let start = angle_about_z(demo_game().scenes[0].find("Cube").unwrap().transform.rotation);
+    let d_plain = (yaw(&plain) - start).abs();
+    let d_held = (yaw(&held) - start).abs();
+    assert!(d_held > 3.0 * d_plain, "plain {d_plain}, held {d_held}");
+    // Pressed once (edges last one step), so one spark, which is gone after half a second.
+    assert_eq!(held.events.get("spawned"), Some(&1));
+    assert_eq!(held.objects, 6);
+    let later = run(demo_bundle().unwrap(), None, 40, &[Hold::parse("key:Space@0..40").unwrap()]).unwrap();
+    assert_eq!(later.events.get("spawned"), Some(&1));
+    assert_eq!(later.events.get("despawned"), Some(&1));
+    assert_eq!(later.objects, 5);
+    // Pressing twice throws two.
+    let twice = run(demo_bundle().unwrap(), None, 20, &[Hold::parse("mouse:left@0..2").unwrap(), Hold::parse("mouse:left@5..6").unwrap()]).unwrap();
+    assert_eq!(twice.events.get("spawned"), Some(&2));
+}
+
+#[test]
+fn move_follows_the_input_map_and_stays_in_its_limit() {
+    let r = run(demo_bundle().unwrap(), None, 60, &[Hold::parse("key:D").unwrap()]).unwrap();
+    let x = r.final_objects.iter().find(|o| o.name == "Cube").unwrap().translation[0];
+    assert!((x - 1.5).abs() < 1e-9, "1.5 m/s for a second: {x}");
+    let r = run(demo_bundle().unwrap(), None, 240, &[Hold::parse("key:Left").unwrap(), Hold::parse("key:W@0..30").unwrap()]).unwrap();
+    let t = r.final_objects.iter().find(|o| o.name == "Cube").unwrap().translation;
+    assert!((t[0] + 2.0).abs() < 1e-9, "clamped to the 2 m limit: {t:?}");
+    assert!((t[1] - 0.75).abs() < 1e-9, "half a second up: {t:?}");
+}
+
+#[test]
+fn advance_takes_fixed_steps_and_pauses() {
+    let mut p = Player::new(demo_bundle().unwrap(), None, &default_providers()).unwrap();
+    assert_eq!(p.advance(0.0).unwrap(), 0);
+    assert_eq!(p.advance(1.0 / 120.0).unwrap(), 0);
+    assert_eq!(p.advance(1.0 / 120.0 + 1e-9).unwrap(), 1);
+    // A stalled tab: at most 8 steps, and the rest is dropped.
+    assert_eq!(p.advance(10.0).unwrap(), 8);
+    assert_eq!(p.advance(0.0).unwrap(), 0);
+    assert_eq!(p.advance(f64::NAN).unwrap(), 0);
+    p.paused = true;
+    assert_eq!(p.advance(1.0).unwrap(), 0);
+    p.step_once().unwrap();
+    assert_eq!(p.world.frame, 10);
+    p.paused = false;
+    p.set_time_scale(0.5);
+    assert_eq!(p.advance(1.0 / 60.0).unwrap(), 0);
+    assert_eq!(p.advance(1.0 / 60.0).unwrap(), 1);
+    p.set_time_scale(f64::INFINITY);
+    assert!((p.time_scale() - 0.5).abs() < 1e-12);
+    assert!(p.alpha() >= 0.0 && p.alpha() <= 1.0);
+}
+
+#[test]
+fn a_press_between_frames_is_seen_by_one_step() {
+    let mut p = Player::new(demo_bundle().unwrap(), None, &default_providers()).unwrap();
+    p.world.input.press("key:Space");
+    // No step this frame: the press waits for the next one.
+    assert_eq!(p.advance(0.001).unwrap(), 0);
+    assert_eq!(p.advance(1.0 / 20.0).unwrap(), 3);
+    assert_eq!(p.event_counts.get("spawned"), Some(&1));
+}
+
+#[test]
+fn unhandled_behaviours_are_reported_not_fatal() {
+    let mut game = demo_game();
+    let beh = |source| Component::Behaviour(Behaviour { source, properties: Default::default(), enabled: true });
+    let o = GameObject::new(ObjectId(50), "Brain")
+        .with(beh(BehaviourSource::Graph { graph: "graphs/brain.json".into() }))
+        .with(beh(BehaviourSource::Script { language: ScriptLanguage::TypeScript, entry: "scripts/brain.ts".into() }))
+        .with(beh(BehaviourSource::Script { language: ScriptLanguage::Rust, entry: "no_such".into() }));
+    game.scenes[0].add(o).unwrap();
+    let bundle = Bundle::new(game, vec![cube_model()], "test").unwrap();
+    let un = unhandled_behaviours(&bundle, &default_providers());
+    assert_eq!(un.len(), 3, "{un:?}");
+    assert!(un.iter().any(|u| u.contains("Logic Graph graphs/brain.json")));
+    assert!(un.iter().any(|u| u.contains("TypeScript scripts/brain.ts")));
+    let r = run(bundle, None, 5, &[]).unwrap();
+    assert_eq!(r.unhandled_behaviours.len(), 3);
+    // The unknown Rust entry is switched off once, with a message.
+    assert_eq!(r.events.get(&format!("message:{BEHAVIOUR_ERROR}")), Some(&1));
+}
+
+#[test]
+fn hostile_behaviour_properties_switch_the_behaviour_off() {
+    let mut game = demo_game();
+    let bad = |entry: &str, props: serde_json::Value| {
+        Component::Behaviour(Behaviour {
+            source: BehaviourSource::Script { language: ScriptLanguage::Rust, entry: entry.into() },
+            properties: props.as_object().cloned().unwrap_or_default(),
+            enabled: true,
+        })
+    };
+    let o = GameObject::new(ObjectId(60), "Bad")
+        .with(bad("spin", json!({ "speed": "fast" })))
+        .with(bad("spin", json!({ "axis": [1, 2] })))
+        .with(bad("move", json!({ "x_action": 7 })))
+        .with(bad("emit", json!({})))
+        .with(bad("lifetime", json!({ "seconds": null })))
+        .with(bad("spin", json!({ "axis": [0, 0, 0], "speed": 1e308 })));
+    game.scenes[0].add(o).unwrap();
+    let r = run(Bundle::new(game, vec![cube_model()], "test").unwrap(), None, 90, &[]).unwrap();
+    assert_eq!(r.events.get(&format!("message:{BEHAVIOUR_ERROR}")), Some(&4), "{:?}", r.events);
+    // The lifetime (default 1 s) took its object away; the game went on.
+    assert_eq!(r.events.get("despawned"), Some(&1));
+    assert!(r.final_objects.iter().all(|o| o.name != "Bad"));
+    for o in &r.final_objects {
+        assert!(o.translation.iter().chain(o.rotation.iter()).all(|v| v.is_finite()), "{o:?}");
+    }
+}
+
+#[test]
+fn registry_names_its_builtins_and_can_be_empty() {
+    let r = RustBehaviourRegistry::default();
+    assert_eq!(r.names().collect::<Vec<_>>(), vec!["emit", "lifetime", "move", "spin"]);
+    let empty = RustBehaviourRegistry::empty();
+    assert!(!empty.handles(&BehaviourSource::Script { language: ScriptLanguage::Rust, entry: "spin".into() }));
+    let providers: Vec<Box<dyn SystemProvider>> = vec![Box::new(empty)];
+    let p = Player::new(demo_bundle().unwrap(), None, &providers).unwrap();
+    assert_eq!(p.unhandled.len(), 5, "one line per object and behaviour: {:?}", p.unhandled);
+}
+
+#[test]
+fn key_and_button_names() {
+    assert_eq!(key_binding("KeyW").as_deref(), Some("key:W"));
+    assert_eq!(key_binding("Digit7").as_deref(), Some("key:7"));
+    assert_eq!(key_binding("ArrowUp").as_deref(), Some("key:Up"));
+    assert_eq!(key_binding("Space").as_deref(), Some("key:Space"));
+    assert_eq!(key_binding("ShiftLeft").as_deref(), Some("key:LeftShift"));
+    assert_eq!(key_binding("ControlRight").as_deref(), Some("key:RightControl"));
+    assert_eq!(key_binding("SuperLeft").as_deref(), Some("key:LeftMeta"));
+    assert_eq!(key_binding("F1").as_deref(), Some("key:F1"));
+    assert_eq!(key_binding("Numpad5").as_deref(), Some("key:Numpad5"));
+    assert_eq!(key_binding(""), None);
+    assert_eq!(key_binding(&"K".repeat(100)), None);
+    assert_eq!(key_binding("Kéy"), None);
+    assert_eq!(mouse_binding(0), Some("mouse:left"));
+    assert_eq!(mouse_binding(2), Some("mouse:right"));
+    assert_eq!(mouse_binding(9), None);
+}
+
+#[test]
+fn gamepad_edges_deadzone_and_y_up() {
+    let mut input = InputState::default();
+    let mut pads = PadTracker::default();
+    let mut pad = PadSnapshot { buttons: vec![0.0; 17], axes: vec![0.1, -0.8, f64::NAN, 2.0] };
+    pad.buttons[0] = 1.0;
+    pads.apply(Some(&pad), &mut input);
+    assert!(input.is_held("pad:south"));
+    let map = demo_game().input;
+    assert!(input.action_pressed(&map, "boost"));
+    assert_eq!(input.action(&map, "move_x"), 0.0, "inside the deadzone");
+    assert!((input.action(&map, "move_y") - 0.8).abs() < 1e-12, "stick up is +Y");
+    input.begin_frame();
+    pads.apply(Some(&pad), &mut input);
+    assert!(!input.action_pressed(&map, "boost"), "held, not pressed again");
+    pads.apply(None, &mut input);
+    assert!(!input.is_held("pad:south"), "a pad unplugged releases its buttons");
+}
+
+#[test]
+fn focus_loss_releases_held_keys() {
+    let mut input = InputState::default();
+    let mut held = HeldKeys::default();
+    held.press(&mut input, "key:W");
+    held.press(&mut input, "mouse:left");
+    held.release_all(&mut input);
+    assert!(!input.is_held("key:W") && !input.is_held("mouse:left"));
+}
+
+fn demo_files(prefix: &str) -> Vec<(String, Vec<u8>)> {
+    let game = demo_game().to_json().unwrap();
+    let model = serde_json::to_vec(&cube_model()).unwrap();
+    vec![
+        (format!("{prefix}game.json"), game.into_bytes()),
+        (format!("{prefix}baked/cube.json"), model),
+        (format!("{prefix}scripts/readme.ts"), b"export {}".to_vec()),
+        (format!("{prefix}models/cube.sc"), b"not read".to_vec()),
+    ]
+}
+
+#[test]
+fn bundle_from_files_finds_its_root() {
+    for prefix in ["", "my-game/"] {
+        let b = Bundle::from_files(demo_files(prefix), "test").unwrap();
+        assert_eq!(b.game.name, "Spinning cube");
+        assert!(b.model_for(CUBE_DESIGN).is_some());
+        assert!(b.model_for("models/elsewhere/cube.sc").is_some(), "found by stem");
+        assert!(b.model_for("models/tank.sc").is_none());
+        assert_eq!(b.files.keys().collect::<Vec<_>>(), vec!["scripts/readme.ts"]);
+    }
+    let Err(PlayerError::Bundle(m)) = Bundle::from_files(vec![("baked/x.json".into(), b"{}".to_vec())], "t") else { panic!() };
+    assert!(m.contains("no game.json"), "{m}");
+}
+
+#[test]
+fn bundle_refuses_bad_files() {
+    let mut files = demo_files("");
+    files[0].1 = b"{\"format\": \"something-else\"}".to_vec();
+    assert!(Bundle::from_files(files, "t").is_err());
+    let mut files = demo_files("");
+    files[1].1 = b"[1,2,3]".to_vec();
+    assert!(Bundle::from_files(files, "t").is_err());
+    let mut bad = cube_model();
+    bad.parts[0].mesh.indices.push(999);
+    let mut files = demo_files("");
+    files[1].1 = serde_json::to_vec(&bad).unwrap();
+    let Err(PlayerError::Bundle(m)) = Bundle::from_files(files, "t") else { panic!() };
+    assert!(m.contains("out of range"), "{m}");
+    let mut files = demo_files("");
+    files[0].1 = vec![0xff, 0xfe, 0x00];
+    assert!(Bundle::from_files(files, "t").is_err());
+    assert!(Bundle::from_zip(b"PK\x03\x04 not really", "t").is_err());
+    assert!(Bundle::from_zip(&[], "t").is_err());
+}
+
+fn zip_of(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    {
+        let mut z = zip::ZipWriter::new(&mut out);
+        let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        for (name, data) in files {
+            z.start_file(name.as_str(), opts).unwrap();
+            z.write_all(data).unwrap();
+        }
+        z.finish().unwrap();
+    }
+    out.into_inner()
+}
+
+#[test]
+fn scgame_zip_plays() {
+    let bytes = zip_of(&demo_files("spinning-cube/"));
+    let b = Bundle::from_zip(&bytes, "spinning-cube.scgame").unwrap();
+    let r = run(b, None, 10, &[]).unwrap();
+    assert_eq!(r.draws, 3);
+    assert_eq!(r.source, "spinning-cube.scgame");
+}
+
+#[test]
+fn bundle_folder_on_disk_plays() {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, data) in demo_files("") {
+        let path = dir.path().join(&name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, data).unwrap();
+    }
+    let b = Bundle::load_path(dir.path()).unwrap();
+    assert!(b.files.contains_key("scripts/readme.ts"));
+    assert_eq!(run(b, None, 1, &[]).unwrap().draws, 3);
+    let b = Bundle::load_path(&dir.path().join("game.json")).unwrap();
+    assert_eq!(b.game.name, "Spinning cube");
+    let zip = dir.path().join("g.scgame");
+    std::fs::write(&zip, zip_of(&demo_files(""))).unwrap();
+    assert_eq!(Bundle::load_path(&zip).unwrap().game.name, "Spinning cube");
+    assert!(matches!(Bundle::load_path(&dir.path().join("missing")), Err(PlayerError::Read { .. })));
+}
+
+#[test]
+fn parts_for_picks_a_part_and_its_children() {
+    let mut model = cube_model();
+    model.design = "models/tank.sc".into();
+    let part = |path: &str| game_core::BakedPart { path: path.into(), mesh: cube_mesh(0.5), ..Default::default() };
+    model.parts = vec![part("Hull"), part("Turret"), part("Turret/Barrel"), part("TurretBase")];
+    let b = Bundle::new(Game::default(), vec![model], "t").unwrap();
+    let names = |p: &str| {
+        let cad = CadModel { design: "models/tank.sc".into(), part: p.into(), ..Default::default() };
+        b.parts_for(&cad).map(|(i, p)| (i, p.path.clone())).collect::<Vec<_>>()
+    };
+    assert_eq!(names("").len(), 4);
+    assert_eq!(names("Turret"), vec![(1, "Turret".to_owned()), (2, "Turret/Barrel".to_owned())]);
+    assert_eq!(names("/Turret/Barrel/"), vec![(2, "Turret/Barrel".to_owned())]);
+    assert!(names("Nope").is_empty());
+}
+
+#[test]
+fn stems() {
+    assert_eq!(stem("models/tank.sc"), "tank");
+    assert_eq!(stem("tank.json"), "tank");
+    assert_eq!(stem("a\\b\\c.v2.sc"), "c");
+    assert_eq!(stem("plain"), "plain");
+}
+
+#[test]
+fn web_manifest() {
+    let m = WebManifest::from_json(r#"{"bundle": "game.scgame"}"#).unwrap();
+    assert_eq!(m.bundle.as_deref(), Some("game.scgame"));
+    let m = WebManifest::from_json(r#"{"game": "g/game.json", "baked": ["g/baked/a.json"], "scene": "level1"}"#).unwrap();
+    assert_eq!(m.baked.len(), 1);
+    assert!(WebManifest::from_json("{}").is_err());
+    assert!(WebManifest::from_json("nope").is_err());
+}
+
+#[test]
+fn world_transforms_follow_parents_and_active() {
+    let mut s = Scene::new("t");
+    s.add(GameObject::new(ObjectId(1), "a").at(Transform::from_translation([1.0, 0.0, 0.0]))).unwrap();
+    let mut b = GameObject::new(ObjectId(2), "b").at(Transform::from_translation([0.0, 2.0, 0.0]));
+    b.parent = Some(ObjectId(1));
+    s.add(b).unwrap();
+    let mut c = GameObject::new(ObjectId(3), "c").at(Transform::from_translation([0.0, 0.0, 3.0]));
+    c.parent = Some(ObjectId(2));
+    s.add(c).unwrap();
+    let w = world_transforms(&s);
+    assert_eq!(w[&ObjectId(3)].0.translation, [1.0, 2.0, 3.0]);
+    assert!(w[&ObjectId(3)].1);
+    s.get_mut(ObjectId(2)).unwrap().active = false;
+    let w = world_transforms(&s);
+    assert!(w[&ObjectId(1)].1 && !w[&ObjectId(2)].1 && !w[&ObjectId(3)].1);
+    // Children listed before parents still resolve.
+    s.objects.reverse();
+    let w = world_transforms(&s);
+    assert_eq!(w[&ObjectId(3)].0.translation, [1.0, 2.0, 3.0]);
+}
+
+#[test]
+fn frame_uses_the_highest_priority_camera() {
+    let mut game = demo_game();
+    let eye = [10.0, 0.0, 0.0];
+    let cam = GameObject::new(ObjectId(70), "Top")
+        .at(Transform { translation: eye, rotation: look_rotation(eye, [0.0; 3]), scale: [1.0; 3] })
+        .with(Component::Camera(Camera { priority: 5, projection: Projection::Orthographic { half_height: 3.0 }, ..Camera::default() }));
+    game.scenes[0].add(cam).unwrap();
+    let b = Bundle::new(game.clone(), vec![cube_model()], "t").unwrap();
+    let f = FrameScene::extract(&b.game.scenes[0], &b);
+    assert_eq!(f.camera.object, Some(ObjectId(70)));
+    // The origin is in front of the camera, centred, with depth in 0..1.
+    let clip = mat4_apply(&f.camera.view_projection(16.0 / 9.0), [0.0, 0.0, 0.0]);
+    let ndc = [clip[0] / clip[3], clip[1] / clip[3], clip[2] / clip[3]];
+    assert!(ndc[0].abs() < 1e-5 && ndc[1].abs() < 1e-5 && ndc[2] > 0.0 && ndc[2] < 1.0, "{ndc:?}");
+    // Remove every camera: the player frames the scene itself.
+    for s in &mut game.scenes {
+        for o in &mut s.objects {
+            o.components.retain(|c| c.kind() != "camera");
+        }
+    }
+    let b = Bundle::new(game, vec![cube_model()], "t").unwrap();
+    let f = FrameScene::extract(&b.game.scenes[0], &b);
+    assert_eq!(f.camera.object, None);
+    let clip = mat4_apply(&f.camera.view_projection(1.0), [0.0, 0.0, 0.0]);
+    assert!(clip[3] > 0.0 && (clip[2] / clip[3]) > 0.0 && (clip[2] / clip[3]) < 1.0, "{clip:?}");
+}
+
+#[test]
+fn demo_camera_sees_the_cube_and_the_light_points_down() {
+    let b = demo_bundle().unwrap();
+    let f = FrameScene::extract(&b.game.scenes[0], &b);
+    assert_eq!(f.camera.object, Some(ObjectId(1)));
+    let clip = mat4_apply(&f.camera.view_projection(16.0 / 9.0), [0.0, 0.0, 0.0]);
+    let ndc = [clip[0] / clip[3], clip[1] / clip[3], clip[2] / clip[3]];
+    assert!(ndc.iter().all(|v| v.abs() < 1.0) && ndc[2] > 0.0, "{ndc:?}");
+    assert!(f.light.direction[2] < -0.5, "{:?}", f.light);
+    assert!(f.light.color.iter().all(|c| (*c - 1.0).abs() < 1e-6));
+}
+
+#[test]
+fn missing_models_are_listed_not_drawn() {
+    let mut game = demo_game();
+    let o = GameObject::new(ObjectId(80), "Tank").with(Component::CadModel(CadModel { design: "models/tank.sc".into(), ..Default::default() }));
+    game.scenes[0].add(o).unwrap();
+    let r = run(Bundle::new(game, vec![cube_model()], "t").unwrap(), None, 1, &[]).unwrap();
+    assert_eq!(r.missing_models, vec!["models/tank.sc".to_owned()]);
+    assert_eq!(r.draws, 3);
+}
+
+#[test]
+fn colours() {
+    assert_eq!(parse_hex("#ff0000"), Some([1.0, 0.0, 0.0, 1.0]));
+    assert_eq!(parse_hex("#ff00"), None);
+    assert_eq!(parse_hex("steel"), None);
+    assert_eq!(parse_hex("#ééé"), None);
+    let o = GameObject::new(ObjectId(1), "x").with(Component::Material(game_core::MaterialRef { id: "steel".into(), face_overrides: vec![] }));
+    let a = crate::frame::object_color(&o);
+    assert_eq!(a, crate::frame::object_color(&o), "stable");
+    assert_eq!(a[3], 1.0);
+}
+
+#[test]
+fn gpu_bytes_have_the_shader_layout() {
+    let b = demo_bundle().unwrap();
+    let f = FrameScene::extract(&b.game.scenes[0], &b);
+    assert_eq!(instance_bytes(&f).len(), f.draws.len() * 128);
+    assert_eq!(frame_bytes(&f, 1.5, true).len(), 112);
+    assert_eq!(pick_format(&[wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Bgra8UnormSrgb]), Some(wgpu::TextureFormat::Bgra8UnormSrgb));
+    assert_eq!(pick_format(&[wgpu::TextureFormat::Rgba8Unorm]), Some(wgpu::TextureFormat::Rgba8Unorm));
+    assert_eq!(pick_format(&[]), None);
+}
+
+#[test]
+fn cube_mesh_is_valid_and_faces_outward() {
+    let m = cube_mesh(2.0);
+    m.validate().unwrap();
+    assert_eq!(m.positions.len(), 24);
+    assert_eq!(m.indices.len(), 36);
+    for tri in m.indices.chunks(3) {
+        let p = |i: u32| m.positions[i as usize];
+        let (a, b, c) = (p(tri[0]), p(tri[1]), p(tri[2]));
+        let e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        let centre = [(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, (a[2] + b[2] + c[2]) / 3.0];
+        let outward = n[0] * centre[0] + n[1] * centre[1] + n[2] * centre[2];
+        assert!(outward > 0.0, "counter-clockwise from outside");
+    }
+}
+
+#[test]
+fn look_rotation_points_minus_z_at_the_target() {
+    for (eye, target) in [([0.0, -5.0, 2.0], [0.0, 0.0, 0.0]), ([3.0, 3.0, 3.0], [0.0, 0.0, 1.0]), ([0.0, 0.0, 9.0], [0.0, 0.0, 0.0])] {
+        let q = look_rotation(eye, target);
+        let fwd = Transform { rotation: q, ..Transform::IDENTITY }.apply([0.0, 0.0, -1.0]);
+        let d = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
+        let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        for k in 0..3 {
+            assert!((fwd[k] - d[k] / n).abs() < 1e-9, "{fwd:?} vs {d:?}");
+        }
+    }
+}
+
+#[test]
+fn command_line() {
+    let a = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    let o = Options::parse(&a(&["g.scgame", "--headless", "--frames", "10", "--hold", "key:W@2..4", "--scene", "lvl"])).unwrap();
+    assert_eq!(o.game.as_deref(), Some("g.scgame"));
+    assert_eq!(o.frames, 10);
+    assert_eq!(o.holds, vec![Hold { binding: "key:W".into(), from: 2, until: 4 }]);
+    assert_eq!(o.scene.as_deref(), Some("lvl"));
+    assert_eq!(Options::parse(&[]).unwrap().frames, 60);
+    assert!(Options::parse(&a(&["--frames", "10"])).is_err(), "frames without headless");
+    assert!(Options::parse(&a(&["--headless", "--frames", "-1"])).is_err());
+    assert!(Options::parse(&a(&["--headless", "--frames"])).is_err());
+    assert!(Options::parse(&a(&["--bogus"])).is_err());
+    assert!(Options::parse(&a(&["a", "b"])).is_err());
+    assert!(Hold::parse("").is_err());
+    assert!(Hold::parse("key:W@3").is_err());
+    assert!(Hold::parse("key:W@x..4").is_err());
+    assert!(run(demo_bundle().unwrap(), None, u64::MAX, &[]).is_err());
+    assert!(run(demo_bundle().unwrap(), Some("no-such-scene"), 1, &[]).is_err());
+}
+
+#[test]
+fn log_levels() {
+    use log::Level;
+    assert_eq!(crate::logger::level_from(None), Level::Warn);
+    assert_eq!(crate::logger::level_from(Some(" INFO ")), Level::Info);
+    assert_eq!(crate::logger::level_from(Some("wgpu=trace")), Level::Warn);
+    assert_eq!(crate::logger::level_from(Some("debug")), Level::Debug);
+}
