@@ -1,0 +1,134 @@
+{
+  "format": "solidcraft-game/1",
+  "name": "Core example",
+  "version": "0.1.0",
+  "start_scene": "main",
+  "input": {
+    "actions": [
+      { "name": "move", "positive": ["key:D", "key:Right"], "negative": ["key:A", "key:Left"] },
+      { "name": "launch", "positive": ["key:Space", "mouse:left"] }
+    ]
+  },
+  "prefabs": [
+    {
+      "name": "Brick",
+      "objects": [
+        {
+          "id": 1,
+          "name": "Brick",
+          "tags": ["brick"],
+          "components": [
+            { "type": "cad_model", "design": "models/brick.sc" },
+            { "type": "collider", "shape": { "shape": "from_cad" } },
+            { "type": "rigid_body", "kind": "static" },
+            { "type": "custom", "kind": "brick", "data": { "hits": 2 } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Wall",
+      "objects": [
+        { "id": 1, "name": "Wall" },
+        {
+          "id": 2,
+          "name": "Left brick",
+          "parent": 1,
+          "transform": { "translation": [-0.2, 0.0, 0.0] },
+          "components": [{ "type": "custom", "kind": "prefab_instance", "data": { "prefab": "Brick" } }]
+        },
+        {
+          "id": 3,
+          "name": "Right brick",
+          "parent": 1,
+          "transform": { "translation": [0.2, 0.0, 0.0] },
+          "components": [
+            {
+              "type": "custom",
+              "kind": "prefab_instance",
+              "data": {
+                "prefab": "Brick",
+                "overrides": [{ "object": "1", "change": { "field": "tags", "tags": ["brick", "gold"] } }]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "main",
+      "settings": { "gravity": [0.0, 0.0, -9.81], "fixed_dt": 0.016666666666666666 },
+      "objects": [
+        {
+          "id": 1,
+          "name": "Camera",
+          "transform": { "translation": [0.0, -6.0, 2.0] },
+          "components": [{ "type": "camera", "projection": { "perspective": { "fov_y": 1.0 } }, "priority": 1 }]
+        },
+        { "id": 2, "name": "Sun", "components": [{ "type": "light", "kind": "directional", "intensity": 20000.0 }] },
+        {
+          "id": 3,
+          "name": "Paddle",
+          "tags": ["player"],
+          "components": [
+            { "type": "cad_model", "design": "models/paddle.sc" },
+            { "type": "rigid_body", "kind": "kinematic" },
+            { "type": "behaviour", "source": "script", "language": "type_script", "entry": "scripts/paddle.ts", "properties": { "speed": 4.0 } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "level1",
+      "objects": [
+        {
+          "id": 1,
+          "name": "Wall",
+          "prefab": "Wall",
+          "transform": { "translation": [0.0, 0.0, 3.0] },
+          "components": [
+            {
+              "type": "custom",
+              "kind": "prefab_instance",
+              "data": {
+                "prefab": "Wall",
+                "objects": { "1": 1, "2": 2, "3": 3 },
+                "overrides": [{ "object": "2", "change": { "field": "name", "name": "Cracked brick" } }]
+              }
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "Cracked brick",
+          "parent": 1,
+          "prefab": "Wall",
+          "tags": ["brick"],
+          "transform": { "translation": [-0.2, 0.0, 0.0] },
+          "components": [
+            { "type": "cad_model", "design": "models/brick.sc" },
+            { "type": "collider", "shape": { "shape": "from_cad" } },
+            { "type": "rigid_body", "kind": "static" },
+            { "type": "custom", "kind": "brick", "data": { "hits": 2 } }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "Right brick",
+          "parent": 1,
+          "prefab": "Wall",
+          "tags": ["brick", "gold"],
+          "transform": { "translation": [0.2, 0.0, 0.0] },
+          "components": [
+            { "type": "cad_model", "design": "models/brick.sc" },
+            { "type": "collider", "shape": { "shape": "from_cad" } },
+            { "type": "rigid_body", "kind": "static" },
+            { "type": "custom", "kind": "brick", "data": { "hits": 2 } }
+          ]
+        }
+      ]
+    }
+  ]
+}
