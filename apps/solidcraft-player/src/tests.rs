@@ -707,6 +707,28 @@ fn iron_tread_sounds_its_engines_cannon_and_shells() {
     );
 }
 
+/// Writes what eight seconds of Iron Tread sound like (drive, turn, fire twice) to a WAV file, to
+/// listen to: `SOLIDCRAFT_AUDIO_WAV=/tmp/it.wav cargo test -p solidcraft-player iron_tread_mix -- --ignored`.
+#[test]
+#[ignore = "writes a WAV file to listen to"]
+fn iron_tread_mix_to_wav() {
+    let mut p = iron_tread(|_| {});
+    let mut audio = crate::audio::OfflineAudio::new(true);
+    let dt = p.world.scene.settings.fixed_dt;
+    let plan: [(f64, &[&str]); 6] =
+        [(1.0, &[]), (2.0, &["key:W"]), (0.1, &["key:Space"]), (1.5, &["key:W", "key:A"]), (0.1, &["key:Space"]), (3.0, &[])];
+    for (seconds, hold) in plan {
+        for _ in 0..secs(&p, seconds) {
+            steps(&mut p, 1, hold);
+            let sounds = p.audio_commands(dt);
+            audio.frame(&p.audio, &sounds, dt);
+        }
+    }
+    let path = std::env::var("SOLIDCRAFT_AUDIO_WAV").unwrap_or_else(|_| std::env::temp_dir().join("iron-tread.wav").to_string_lossy().into_owned());
+    std::fs::write(&path, audio.wav().unwrap()).unwrap();
+    println!("{path}: {:?}", audio.report(&p.audio));
+}
+
 #[test]
 fn iron_tread_player_knocks_out_a_tank_and_scores() {
     // An enemy with no engine, parked in the player's sights 25 m ahead.
