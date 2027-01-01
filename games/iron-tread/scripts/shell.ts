@@ -6,6 +6,10 @@
 // shell cannot skip through a thin target). On a tank of the other side it sends that tank
 // "hit" {damage, team, shooter}; whatever it hits, it broadcasts "shell_hit" and leaves a blast.
 //
+// With props.physics (the default the game generator writes), the shell is a physics body
+// instead: the physics bridge flies it under gravity (the tank sets its starting velocity) and
+// reports the first thing it touches as a collision (onCollision), and the same rules apply.
+//
 // kind "blast": grows to props.size metres across over props.life seconds, then goes.
 
 type V3 = [number, number, number];
@@ -91,7 +95,58 @@ export function onStep(self: Self, dt: number) {
     if ((s.age as number) >= life) self.despawn();
     return;
   }
+  if (self.props.physics) {
+    readShell(self);
+    if ((s.age as number) > num(self.props.life, 4)) self.despawn();
+    return;
+  }
   flyShell(self, dt);
+}
+
+function readShell(self: Self) {
+  const s = self.state;
+  if (s.team !== undefined) return;
+  s.shooter = num(self.getProperty("shooter"), -1);
+  s.team = (self.getProperty("team") as string) || "";
+  s.damage = num(self.getProperty("damage"), 40);
+}
+
+// The tank an object belongs to: the tank itself, or one whose prefab link lists the object
+// (its hull collider, turret, gun).
+function tankOf(id: number): GameObject | null {
+  for (const t of world.findAll("tank")) {
+    if (t.id === id) return t;
+    const link = t.getComponent("prefab_instance") as any;
+    const objects = link && link.data && link.data.objects;
+    if (!objects) continue;
+    for (const key in objects) {
+      if (objects[key] === id) return t;
+    }
+  }
+  return null;
+}
+
+// Physics mode: the shell has touched something.
+export function onCollision(self: Self, other: GameObject, impulse: number) {
+  const s = self.state;
+  if (self.props.kind !== "shell" || !self.props.physics || s.done) return;
+  readShell(self);
+  const tank = tankOf(other.id);
+  // Its own gun, as it leaves the muzzle: not a hit.
+  if (tank && tank.id === s.shooter) return;
+  s.done = true;
+  const p = self.position;
+  const at: V3 = [p[0], p[1], Math.max(0.2, p[2])];
+  const blast = world.spawn("Blast", { translation: at, rotation: [0, 0, 0, 1], scale: [0.5, 0.5, 0.5] });
+  blast.setProperty("size", tank ? 4.5 : 3);
+  blast.setProperty("life", tank ? 0.7 : 0.5);
+  let target: number | null = null;
+  if (tank && tank.getProperty("team") !== s.team && tank.getProperty("dead") !== true) {
+    target = tank.id;
+    world.send("hit", { damage: s.damage, team: s.team, shooter: s.shooter }, tank);
+  }
+  world.send("shell_hit", { target, team: s.team, shooter: s.shooter, at, object: other.id, impulse });
+  self.despawn();
 }
 
 function flyShell(self: Self, dt: number) {

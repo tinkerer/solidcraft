@@ -8,6 +8,12 @@ sprocket), read from games/iron-tread/models/manifest.json. Move a joint in the 
     python3 games/tools/iron_tread_game.py           # write game.json and materials/
     python3 games/tools/iron_tread_game.py --check   # fail if they are stale
 
+Physics (docs/game-engine/wiki/physics.md): each tank is a dynamic body driven by the physics
+bridge's vehicle helper. Its turret pivot, gun pivot and every running-gear pivot is a body of
+its own on a scene joint (the CAD joint's axis and limits), turned by joint motors; shells are
+physics bodies that report collisions; the arena and obstacles are static colliders; supply
+crates are loose dynamic bodies that tanks push and shells knock about.
+
 Standard library only. Units: metres in the game (the manifest is in millimetres), +X forward,
 +Y left, +Z up, the ground at Z = 0.
 """
@@ -58,6 +64,15 @@ ARENA_HALF = 80.0  # inside of the perimeter wall
 FIXED_HZ = 30
 WAVE_SPAWNS = [[55.0, 40.0, 3.6], [60.0, -35.0, 2.6], [20.0, 65.0, -1.9], [25.0, -65.0, 1.9], [65.0, 5.0, 3.14], [-10.0, 68.0, -1.3]]
 PLAYER_START = [-55.0, 0.0, 0.0]
+
+# Physics tuning. Vehicle push per kilogram of tank (N/kg): ground friction (0.6 g) plus about
+# 4 m/s2 to spare; yaw torque per kilogram (N m/kg) for the turn rate against track scrub.
+PUSH_PER_KG = 10.0
+TURN_PER_KG = 20.0
+# Loose supply crates: (x, y, layers) of small stacks near the start and mid-field.
+CRATE_STACKS = [(-42.0, 9.0, 3), (-42.0, -9.0, 2), (-20.0, 0.0, 2), (5.0, 45.0, 3), (5.0, -45.0, 3)]
+CRATE_SIZE = 1.2  # metres, the crate design's edge
+CRATE_MASS = 250.0  # kg: a crate of spares and ammunition
 
 # Obstacles: (design, tag, x, y, yaw in degrees). Placed by hand so lanes stay open and each
 # approach to the player's start has cover.
@@ -186,12 +201,42 @@ def tank_prefab(designs, design, name, control, team, paint):
     hull_box = {"min": rnd([lo[0], lo[1], 0.35]), "max": rnd([hi[0] - (hi[0] - gun_o[0]) + 0.3, hi[1], turret_o[2]])}
     turret_box = {"min": rnd([turret_o[0] - 1.6, -1.2, turret_o[2]]), "max": rnd([gun_o[0] + 0.4, 1.2, hi[2]])}
 
+    masses = {c["name"]: c["mass_kg"] for c in info["components"]}
+
+    def body(kg):
+        return {"type": "rigid_body", "kind": "dynamic", "mass": rnd(kg, 1)}
+
+    def hinge(jname, axis, limits=None):
+        data = {"name": jname, "kind": "revolute", "axis": axis}
+        if limits is not None:
+            data["limits"] = rnd(limits, 5)
+        return {"type": "custom", "kind": "joint", "data": data}
+
+    def block(name_, parent, centre, half):
+        """A box collider, placed in the tank's frame (centre) under a pivot at `parent_at`."""
+        return add(name_, parent[0], tf([c - p for c, p in zip(centre, parent[1])]), [{"type": "collider", "shape": {"shape": "box", "half_extents": rnd(half, 3)}}], tags=["armour"])
+
+    gun_lim = [math.radians(lim[0]), math.radians(lim[1])]
     root = add(name, 0, tf(), tags=["tank", team])
     hull = add("Hull", root, tf(), [cad(design, "Hull:1"), mat(paint)])
-    tp = add("Turret pivot", root, tf(turret_o))
+    # The hull and its tracks as one box: what rests on the ground and what others bump into.
+    front = max(-lo[0], max(j["origin_mm"][0] / MM for j in info["joints"] if j["name"].startswith("Idler")) + 0.35)
+    add(
+        "Hull collider",
+        root,
+        tf([(lo[0] + front) / 2, 0.0, turret_o[2] / 2]),
+        [{"type": "collider", "shape": {"shape": "box", "half_extents": rnd([(front - lo[0]) / 2, hi[1], turret_o[2] / 2], 3)}}],
+        tags=["armour"],
+    )
+    tp = add("Turret pivot", root, tf(turret_o), [body(masses["Turret:1"]), hinge("Turret yaw", [0.0, 0.0, 1.0])])
     turret = add("Turret", tp, tf([-v for v in turret_o]), [cad(design, "Turret:1"), mat(paint)])
-    gp = add("Gun pivot", tp, tf([g - t for g, t in zip(gun_o, turret_o)]))
+    # The turret and gun as boxes (the same boxes the kinematic hit test uses): solid without a
+    # bake, and cheap for shells to test against.
+    block("Turret collider", (tp, turret_o), [(turret_box["min"][i] + turret_box["max"][i]) / 2 for i in range(3)], [(turret_box["max"][i] - turret_box["min"][i]) / 2 for i in range(3)])
+    gp = add("Gun pivot", tp, tf([g - t for g, t in zip(gun_o, turret_o)]), [body(masses["Gun:1"]), hinge("Gun pitch", [0.0, -1.0, 0.0], gun_lim)])
     gun = add("Gun", gp, tf([-v for v in gun_o]), [cad(design, "Gun:1", 1.0), mat("gun-steel")])
+    # The barrel, from just ahead of the mantlet to the muzzle.
+    block("Barrel collider", (gp, gun_o), [gun_o[0] + 0.4 + (muzzle[0] - 0.4) / 2, 0.0, gun_o[2]], [(muzzle[0] - 0.4) / 2, 0.12, 0.12])
     mz = add("Muzzle", gp, tf(muzzle))
 
     # The track bands are rigid to the hull: drawn with it, never turned.
@@ -200,6 +245,7 @@ def tank_prefab(designs, design, name, control, team, paint):
             add(j["b"].split(":")[0], root, tf(), [cad(design, j["b"], 1.0), mat("track-steel")])
 
     wheels = []
+    wheel_names = []
     for j in info["joints"]:
         n = j["name"]
         if j["type"] != "revolute" or n in ("Turret yaw", "Gun pitch"):
@@ -219,13 +265,35 @@ def tank_prefab(designs, design, name, control, team, paint):
                 road_ratio = next(lk["ratio"] for lk in info["motion_links"] if lk["driven"] == road["name"])
                 radius = r_road * road_ratio
         part = j["b"]
-        piv = add(f"{n} pivot", root, tf(o))
+        # Each wheel turns on its own joint motor (the vehicle helper runs a side's joints
+        # together). Wheels sit inside the track bands, so they carry no collider of their own.
+        piv = add(f"{n} pivot", root, tf(o), [body(masses.get(part, 300.0)), hinge(n, [0.0, 1.0, 0.0])])
         add(n, piv, tf([-v for v in o]), [cad(design, part, 1.5), mat("tyre-rubber" if n.startswith("Road wheel") else "track-steel")])
         side = "L" if o[1] > 0 else "R"
         wheels.append({"key": str(piv), "side": side, "radius": rnd(radius, 4)})
+        wheel_names.append(n)
 
+    left = [w for w in wheel_names if w.endswith("L") or " L" in w]
+    right = [w for w in wheel_names if w not in left]
+    total = info["mass_kg"]
+    hull_mass = masses["Hull:1"] + sum(m for k, m in masses.items() if k.startswith("Track "))
+    road_r = min(w["radius"] for w in wheels)
+    vehicle = {
+        "kind": "tracked",
+        "left": left,
+        "right": right,
+        "max_rate": rnd(tune["max_speed"] / road_r, 3),
+        "max_force": 4000.0,
+        "force": rnd(PUSH_PER_KG * total, 0),
+        "torque": rnd(TURN_PER_KG * total, 0),
+        "max_speed": tune["max_speed"],
+        "reverse_speed": tune["reverse_speed"],
+        "max_turn_rate": tune["turn_rate"],
+        "grip": 0.8,
+    }
     props = {
         "control": control,
+        "physics": True,
         "team": team,
         "rig": {"turret": str(tp), "gun": str(gp), "muzzle": str(mz), "meshes": [str(hull), str(turret), str(gun)], "wheels": wheels},
         "track_half": rnd(abs(origin("Sprocket L")[1]), 4),
@@ -242,8 +310,8 @@ def tank_prefab(designs, design, name, control, team, paint):
         props.update({"sight": 90.0, "engage": 70.0, "standoff": 35.0, "aim_tolerance": 0.025, "accuracy": 0.03, "first_shot": 3.0})
     objs[0]["components"] = [
         script("tank", props),
-        {"type": "rigid_body", "kind": "kinematic"},
-        {"type": "collider", "shape": {"shape": "box", "half_extents": rnd([(hi[0] - lo[0]) / 2, hi[1], hi[2] / 2], 3)}},
+        {"type": "rigid_body", "kind": "dynamic", "mass": rnd(hull_mass, 1), "angular_damping": 0.5},
+        {"type": "custom", "kind": "vehicle", "data": vehicle},
     ]
     return {"name": name, "objects": objs}
 
@@ -283,7 +351,15 @@ def build_game():
                     "name": "Shell",
                     "tags": ["shell"],
                     "transform": tf(scale=[4, 4, 4]),
-                    "components": [cad("shell", "", 1.0), mat("shell-brass"), script("shell", {"life": 4.0, "gravity": 9.81, "arena_half": ARENA_HALF, "obstacles": obstacles})],
+                    "components": [
+                        cad("shell", "", 1.0),
+                        mat("shell-brass"),
+                        script("shell", {"life": 4.0, "gravity": 9.81, "arena_half": ARENA_HALF, "obstacles": obstacles, "physics": True}),
+                        # A 20 kg round as a ball (the object's scale of 4 makes it 0.24 m): it
+                        # flies under the scene's gravity, with continuous collision detection.
+                        {"type": "rigid_body", "kind": "dynamic", "mass": 20.0},
+                        {"type": "collider", "shape": {"shape": "sphere", "radius": 0.06}, "restitution": 0.1},
+                    ],
                 }
             ],
         },
@@ -335,7 +411,17 @@ def build_game():
         return ids["1"]
 
     add("Sun", tf([0, 0, 50], [0.2, 0.35, 0.3, 0.86]), [{"type": "light", "kind": "directional", "color": [1.0, 0.96, 0.88], "intensity": 60000.0, "shadows": True}])
-    add("Arena", tf(), [cad("arena"), mat("arena-concrete"), {"type": "rigid_body", "kind": "static"}, {"type": "collider", "shape": {"shape": "from_cad"}}], ["ground"])
+    arena = add("Arena", tf(), [cad("arena"), mat("arena-concrete"), {"type": "rigid_body", "kind": "static"}], ["ground"])
+    # The arena's slab and walls are boxes, so they are its exact colliders.
+    h, wall, wall_h, slab = ARENA_HALF, 1.0, 2.0, 0.5
+    for cname, centre, half in (
+        ("Ground collider", [0.0, 0.0, -slab / 2], [h + wall, h + wall, slab / 2]),
+        ("Wall N collider", [0.0, h + wall / 2, wall_h / 2], [h + wall, wall / 2, wall_h / 2]),
+        ("Wall S collider", [0.0, -h - wall / 2, wall_h / 2], [h + wall, wall / 2, wall_h / 2]),
+        ("Wall E collider", [h + wall / 2, 0.0, wall_h / 2], [wall / 2, h, wall_h / 2]),
+        ("Wall W collider", [-h - wall / 2, 0.0, wall_h / 2], [wall / 2, h, wall_h / 2]),
+    ):
+        add(cname, tf(centre), [{"type": "collider", "shape": {"shape": "box", "half_extents": rnd(half, 3)}}], ["ground"], parent=arena)
     for i, (design, tag, x, y, yaw) in enumerate(OBSTACLES, start=1):
         paint = {"bunker": "bunker-concrete", "boulder": "granite", "trap": "trap-steel"}[tag]
         add(
@@ -344,6 +430,26 @@ def build_game():
             [cad(design), mat(paint), {"type": "rigid_body", "kind": "static"}, {"type": "collider", "shape": {"shape": "from_cad"}}],
             ["obstacle", tag],
         )
+
+    # Supply crates, stacked loose: tanks shove them and shells knock them about.
+    n = 0
+    for x, y, layers in CRATE_STACKS:
+        for layer in range(layers):
+            count = layers - layer
+            for k in range(count):
+                n += 1
+                off = (k - (count - 1) / 2) * (CRATE_SIZE + 0.05)
+                add(
+                    f"Crate {n}",
+                    tf([x, y + off, CRATE_SIZE / 2 + layer * CRATE_SIZE + 0.01]),
+                    [
+                        cad("crate"),
+                        mat("crate-pine"),
+                        {"type": "rigid_body", "kind": "dynamic", "mass": CRATE_MASS},
+                        {"type": "collider", "shape": {"shape": "box", "half_extents": [CRATE_SIZE / 2] * 3}, "friction": 0.5},
+                    ],
+                    ["crate"],
+                )
 
     cam = add("Camera", tf([-70, 0, 6]), [{"type": "camera", "projection": {"perspective": {"fov_y": 1.0}}, "near": 0.05, "far": 1000.0, "priority": 10, "clear_color": [0.55, 0.66, 0.78, 1.0]}])
     # Gauges in front of the lens (camera looks along its -Z, +Y up): armour, reload, score.
@@ -466,6 +572,15 @@ def materials():
             "surface": {"base_color": "#ffffff", "base_color_map": "soot", "metallic": 0.3, "roughness": 0.95},
             "textures": {"soot": {"source": noise(31, "#141210", "#3b3430", 6)}},
             "uv": box(2.0),
+        },
+        {
+            "id": "crate-pine",
+            "name": "Crate pine",
+            "description": "Supply crates: planed pine boards with dark seams (CAD material Pine).",
+            "cad_material": "Pine",
+            "surface": {"base_color": "#ffffff", "base_color_map": "grain", "roughness": 0.8},
+            "textures": {"grain": {"source": noise(37, "#8a6a3e", "#b58d55", 14)}},
+            "uv": box(1.2),
         },
         {
             "id": "arena-concrete",

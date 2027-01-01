@@ -126,94 +126,95 @@
        "properties": {
         "kind": "tank",
         "control": "player",
+        "physics": true,
         "team": "player",
         "rig": {
-         "turret": "3",
-         "gun": "5",
-         "muzzle": "7",
+         "turret": "4",
+         "gun": "7",
+         "muzzle": "10",
          "meshes": [
           "2",
-          "4",
-          "6"
+          "5",
+          "8"
          ],
          "wheels": [
           {
-           "key": "10",
+           "key": "13",
            "side": "L",
            "radius": 0.3234
           },
           {
-           "key": "12",
+           "key": "15",
            "side": "L",
            "radius": 0.3032
           },
           {
-           "key": "14",
+           "key": "17",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "16",
+           "key": "19",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "18",
+           "key": "21",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "20",
+           "key": "23",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "22",
+           "key": "25",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "24",
+           "key": "27",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "26",
+           "key": "29",
            "side": "R",
            "radius": 0.3234
           },
           {
-           "key": "28",
+           "key": "31",
            "side": "R",
            "radius": 0.3032
           },
           {
-           "key": "30",
+           "key": "33",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "32",
+           "key": "35",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "34",
+           "key": "37",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "36",
+           "key": "39",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "38",
+           "key": "41",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "40",
+           "key": "43",
            "side": "R",
            "radius": 0.3638
           }
@@ -305,17 +306,43 @@
       },
       {
        "type": "rigid_body",
-       "kind": "kinematic"
+       "kind": "dynamic",
+       "mass": 30196.9,
+       "angular_damping": 0.5
       },
       {
-       "type": "collider",
-       "shape": {
-        "shape": "box",
-        "half_extents": [
-         5.079,
-         1.83,
-         1.26
-        ]
+       "type": "custom",
+       "kind": "vehicle",
+       "data": {
+        "kind": "tracked",
+        "left": [
+         "Sprocket L",
+         "Idler L",
+         "Road wheel L1",
+         "Road wheel L2",
+         "Road wheel L3",
+         "Road wheel L4",
+         "Road wheel L5",
+         "Road wheel L6"
+        ],
+        "right": [
+         "Sprocket R",
+         "Idler R",
+         "Road wheel R1",
+         "Road wheel R2",
+         "Road wheel R3",
+         "Road wheel R4",
+         "Road wheel R5",
+         "Road wheel R6"
+        ],
+        "max_rate": 29.683,
+        "max_force": 4000.0,
+        "force": 469201.0,
+        "torque": 938403.0,
+        "max_speed": 9.0,
+        "reverse_speed": 4.0,
+        "max_turn_rate": 0.55,
+        "grip": 0.8
        }
       }
      ],
@@ -350,6 +377,34 @@
     },
     {
      "id": 3,
+     "name": "Hull collider",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.81
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         3.627,
+         1.83,
+         0.81
+        ]
+       }
+      }
+     ],
+     "parent": 1,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 4,
      "name": "Turret pivot",
      "transform": {
       "translation": [
@@ -358,11 +413,30 @@
        1.62
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 6996.0
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Turret yaw",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 4,
+     "id": 5,
      "name": "Turret",
      "transform": {
       "translation": [
@@ -383,10 +457,38 @@
        "id": "camo-forest"
       }
      ],
-     "parent": 3
+     "parent": 4
     },
     {
-     "id": 5,
+     "id": 6,
+     "name": "Turret collider",
+     "transform": {
+      "translation": [
+       0.14,
+       0.0,
+       0.45
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.74,
+         1.2,
+         0.45
+        ]
+       }
+      }
+     ],
+     "parent": 4,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 7,
      "name": "Gun pivot",
      "transform": {
       "translation": [
@@ -395,11 +497,34 @@
        0.33
       ]
      },
-     "components": [],
-     "parent": 3
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 2309.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Gun pitch",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.13963,
+         0.34907
+        ]
+       }
+      }
+     ],
+     "parent": 4
     },
     {
-     "id": 6,
+     "id": 8,
      "name": "Gun",
      "transform": {
       "translation": [
@@ -421,10 +546,38 @@
        "id": "gun-steel"
       }
      ],
-     "parent": 5
+     "parent": 7
     },
     {
-     "id": 7,
+     "id": 9,
+     "name": "Barrel collider",
+     "transform": {
+      "translation": [
+       2.85,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         2.45,
+         0.12,
+         0.12
+        ]
+       }
+      }
+     ],
+     "parent": 7,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 10,
      "name": "Muzzle",
      "transform": {
       "translation": [
@@ -434,10 +587,10 @@
       ]
      },
      "components": [],
-     "parent": 5
+     "parent": 7
     },
     {
-     "id": 8,
+     "id": 11,
      "name": "Track L",
      "transform": {
       "translation": [
@@ -462,7 +615,7 @@
      "parent": 1
     },
     {
-     "id": 9,
+     "id": 12,
      "name": "Track R",
      "transform": {
       "translation": [
@@ -487,7 +640,7 @@
      "parent": 1
     },
     {
-     "id": 10,
+     "id": 13,
      "name": "Sprocket L pivot",
      "transform": {
       "translation": [
@@ -496,11 +649,30 @@
        0.6678
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 429.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 11,
+     "id": 14,
      "name": "Sprocket L",
      "transform": {
       "translation": [
@@ -522,10 +694,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 10
+     "parent": 13
     },
     {
-     "id": 12,
+     "id": 15,
      "name": "Idler L pivot",
      "transform": {
       "translation": [
@@ -534,11 +706,30 @@
        0.6238
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 443.9
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 13,
+     "id": 16,
      "name": "Idler L",
      "transform": {
       "translation": [
@@ -560,10 +751,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 12
+     "parent": 15
     },
     {
-     "id": 14,
+     "id": 17,
      "name": "Road wheel L1 pivot",
      "transform": {
       "translation": [
@@ -572,11 +763,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 15,
+     "id": 18,
      "name": "Road wheel L1",
      "transform": {
       "translation": [
@@ -598,10 +808,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 14
+     "parent": 17
     },
     {
-     "id": 16,
+     "id": 19,
      "name": "Road wheel L2 pivot",
      "transform": {
       "translation": [
@@ -610,11 +820,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 17,
+     "id": 20,
      "name": "Road wheel L2",
      "transform": {
       "translation": [
@@ -636,10 +865,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 16
+     "parent": 19
     },
     {
-     "id": 18,
+     "id": 21,
      "name": "Road wheel L3 pivot",
      "transform": {
       "translation": [
@@ -648,11 +877,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 19,
+     "id": 22,
      "name": "Road wheel L3",
      "transform": {
       "translation": [
@@ -674,10 +922,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 18
+     "parent": 21
     },
     {
-     "id": 20,
+     "id": 23,
      "name": "Road wheel L4 pivot",
      "transform": {
       "translation": [
@@ -686,11 +934,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 21,
+     "id": 24,
      "name": "Road wheel L4",
      "transform": {
       "translation": [
@@ -712,10 +979,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 20
+     "parent": 23
     },
     {
-     "id": 22,
+     "id": 25,
      "name": "Road wheel L5 pivot",
      "transform": {
       "translation": [
@@ -724,11 +991,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 23,
+     "id": 26,
      "name": "Road wheel L5",
      "transform": {
       "translation": [
@@ -750,10 +1036,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 22
+     "parent": 25
     },
     {
-     "id": 24,
+     "id": 27,
      "name": "Road wheel L6 pivot",
      "transform": {
       "translation": [
@@ -762,11 +1048,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L6",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 25,
+     "id": 28,
      "name": "Road wheel L6",
      "transform": {
       "translation": [
@@ -788,10 +1093,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 24
+     "parent": 27
     },
     {
-     "id": 26,
+     "id": 29,
      "name": "Sprocket R pivot",
      "transform": {
       "translation": [
@@ -800,11 +1105,30 @@
        0.6678
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 429.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 27,
+     "id": 30,
      "name": "Sprocket R",
      "transform": {
       "translation": [
@@ -826,10 +1150,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 26
+     "parent": 29
     },
     {
-     "id": 28,
+     "id": 31,
      "name": "Idler R pivot",
      "transform": {
       "translation": [
@@ -838,11 +1162,30 @@
        0.6238
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 443.9
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 29,
+     "id": 32,
      "name": "Idler R",
      "transform": {
       "translation": [
@@ -864,10 +1207,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 28
+     "parent": 31
     },
     {
-     "id": 30,
+     "id": 33,
      "name": "Road wheel R1 pivot",
      "transform": {
       "translation": [
@@ -876,11 +1219,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 31,
+     "id": 34,
      "name": "Road wheel R1",
      "transform": {
       "translation": [
@@ -902,10 +1264,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 30
+     "parent": 33
     },
     {
-     "id": 32,
+     "id": 35,
      "name": "Road wheel R2 pivot",
      "transform": {
       "translation": [
@@ -914,11 +1276,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 33,
+     "id": 36,
      "name": "Road wheel R2",
      "transform": {
       "translation": [
@@ -940,10 +1321,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 32
+     "parent": 35
     },
     {
-     "id": 34,
+     "id": 37,
      "name": "Road wheel R3 pivot",
      "transform": {
       "translation": [
@@ -952,11 +1333,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 35,
+     "id": 38,
      "name": "Road wheel R3",
      "transform": {
       "translation": [
@@ -978,10 +1378,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 34
+     "parent": 37
     },
     {
-     "id": 36,
+     "id": 39,
      "name": "Road wheel R4 pivot",
      "transform": {
       "translation": [
@@ -990,11 +1390,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 37,
+     "id": 40,
      "name": "Road wheel R4",
      "transform": {
       "translation": [
@@ -1016,10 +1435,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 36
+     "parent": 39
     },
     {
-     "id": 38,
+     "id": 41,
      "name": "Road wheel R5 pivot",
      "transform": {
       "translation": [
@@ -1028,11 +1447,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 39,
+     "id": 42,
      "name": "Road wheel R5",
      "transform": {
       "translation": [
@@ -1054,10 +1492,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 38
+     "parent": 41
     },
     {
-     "id": 40,
+     "id": 43,
      "name": "Road wheel R6 pivot",
      "transform": {
       "translation": [
@@ -1066,11 +1504,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R6",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 41,
+     "id": 44,
      "name": "Road wheel R6",
      "transform": {
       "translation": [
@@ -1092,7 +1549,7 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 40
+     "parent": 43
     }
    ]
   },
@@ -1118,84 +1575,85 @@
        "properties": {
         "kind": "tank",
         "control": "ai",
+        "physics": true,
         "team": "enemy",
         "rig": {
-         "turret": "3",
-         "gun": "5",
-         "muzzle": "7",
+         "turret": "4",
+         "gun": "7",
+         "muzzle": "10",
          "meshes": [
           "2",
-          "4",
-          "6"
+          "5",
+          "8"
          ],
          "wheels": [
           {
-           "key": "10",
+           "key": "13",
            "side": "L",
            "radius": 0.2548
           },
           {
-           "key": "12",
+           "key": "15",
            "side": "L",
            "radius": 0.2359
           },
           {
-           "key": "14",
+           "key": "17",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "16",
+           "key": "19",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "18",
+           "key": "21",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "20",
+           "key": "23",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "22",
+           "key": "25",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "24",
+           "key": "27",
            "side": "R",
            "radius": 0.2548
           },
           {
-           "key": "26",
+           "key": "29",
            "side": "R",
            "radius": 0.2359
           },
           {
-           "key": "28",
+           "key": "31",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "30",
+           "key": "33",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "32",
+           "key": "35",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "34",
+           "key": "37",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "36",
+           "key": "39",
            "side": "R",
            "radius": 0.2831
           }
@@ -1293,17 +1751,41 @@
       },
       {
        "type": "rigid_body",
-       "kind": "kinematic"
+       "kind": "dynamic",
+       "mass": 7163.8,
+       "angular_damping": 0.5
       },
       {
-       "type": "collider",
-       "shape": {
-        "shape": "box",
-        "half_extents": [
-         3.683,
-         1.4,
-         0.96
-        ]
+       "type": "custom",
+       "kind": "vehicle",
+       "data": {
+        "kind": "tracked",
+        "left": [
+         "Sprocket L",
+         "Idler L",
+         "Road wheel L1",
+         "Road wheel L2",
+         "Road wheel L3",
+         "Road wheel L4",
+         "Road wheel L5"
+        ],
+        "right": [
+         "Sprocket R",
+         "Idler R",
+         "Road wheel R1",
+         "Road wheel R2",
+         "Road wheel R3",
+         "Road wheel R4",
+         "Road wheel R5"
+        ],
+        "max_rate": 46.63,
+        "max_force": 4000.0,
+        "force": 119848.0,
+        "torque": 239697.0,
+        "max_speed": 11.0,
+        "reverse_speed": 5.0,
+        "max_turn_rate": 0.75,
+        "grip": 0.8
        }
       }
      ],
@@ -1338,6 +1820,34 @@
     },
     {
      "id": 3,
+     "name": "Hull collider",
+     "transform": {
+      "translation": [
+       0.0141,
+       0.0,
+       0.7
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         2.698,
+         1.4,
+         0.7
+        ]
+       }
+      }
+     ],
+     "parent": 1,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 4,
      "name": "Turret pivot",
      "transform": {
       "translation": [
@@ -1346,11 +1856,30 @@
        1.4
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 471.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Turret yaw",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 4,
+     "id": 5,
      "name": "Turret",
      "transform": {
       "translation": [
@@ -1371,10 +1900,38 @@
        "id": "camo-desert"
       }
      ],
-     "parent": 3
+     "parent": 4
     },
     {
-     "id": 5,
+     "id": 6,
+     "name": "Turret collider",
+     "transform": {
+      "translation": [
+       -0.0672,
+       0.0,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.533,
+         1.2,
+         0.26
+        ]
+       }
+      }
+     ],
+     "parent": 4,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 7,
      "name": "Gun pivot",
      "transform": {
       "translation": [
@@ -1383,11 +1940,34 @@
        0.265
       ]
      },
-     "components": [],
-     "parent": 3
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 758.0
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Gun pitch",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.17453,
+         0.34907
+        ]
+       }
+      }
+     ],
+     "parent": 4
     },
     {
-     "id": 6,
+     "id": 8,
      "name": "Gun",
      "transform": {
       "translation": [
@@ -1409,10 +1989,38 @@
        "id": "gun-steel"
       }
      ],
-     "parent": 5
+     "parent": 7
     },
     {
-     "id": 7,
+     "id": 9,
+     "name": "Barrel collider",
+     "transform": {
+      "translation": [
+       2.058,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.658,
+         0.12,
+         0.12
+        ]
+       }
+      }
+     ],
+     "parent": 7,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 10,
      "name": "Muzzle",
      "transform": {
       "translation": [
@@ -1422,10 +2030,10 @@
       ]
      },
      "components": [],
-     "parent": 5
+     "parent": 7
     },
     {
-     "id": 8,
+     "id": 11,
      "name": "Track L",
      "transform": {
       "translation": [
@@ -1450,7 +2058,7 @@
      "parent": 1
     },
     {
-     "id": 9,
+     "id": 12,
      "name": "Track R",
      "transform": {
       "translation": [
@@ -1475,7 +2083,7 @@
      "parent": 1
     },
     {
-     "id": 10,
+     "id": 13,
      "name": "Sprocket L pivot",
      "transform": {
       "translation": [
@@ -1484,11 +2092,30 @@
        0.5521
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 236.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 11,
+     "id": 14,
      "name": "Sprocket L",
      "transform": {
       "translation": [
@@ -1510,10 +2137,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 10
+     "parent": 13
     },
     {
-     "id": 12,
+     "id": 15,
      "name": "Idler L pivot",
      "transform": {
       "translation": [
@@ -1522,11 +2149,30 @@
        0.5131
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 246.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 13,
+     "id": 16,
      "name": "Idler L",
      "transform": {
       "translation": [
@@ -1548,10 +2194,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 12
+     "parent": 15
     },
     {
-     "id": 14,
+     "id": 17,
      "name": "Road wheel L1 pivot",
      "transform": {
       "translation": [
@@ -1560,11 +2206,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 15,
+     "id": 18,
      "name": "Road wheel L1",
      "transform": {
       "translation": [
@@ -1586,10 +2251,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 14
+     "parent": 17
     },
     {
-     "id": 16,
+     "id": 19,
      "name": "Road wheel L2 pivot",
      "transform": {
       "translation": [
@@ -1598,11 +2263,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 17,
+     "id": 20,
      "name": "Road wheel L2",
      "transform": {
       "translation": [
@@ -1624,10 +2308,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 16
+     "parent": 19
     },
     {
-     "id": 18,
+     "id": 21,
      "name": "Road wheel L3 pivot",
      "transform": {
       "translation": [
@@ -1636,11 +2320,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 19,
+     "id": 22,
      "name": "Road wheel L3",
      "transform": {
       "translation": [
@@ -1662,10 +2365,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 18
+     "parent": 21
     },
     {
-     "id": 20,
+     "id": 23,
      "name": "Road wheel L4 pivot",
      "transform": {
       "translation": [
@@ -1674,11 +2377,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 21,
+     "id": 24,
      "name": "Road wheel L4",
      "transform": {
       "translation": [
@@ -1700,10 +2422,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 20
+     "parent": 23
     },
     {
-     "id": 22,
+     "id": 25,
      "name": "Road wheel L5 pivot",
      "transform": {
       "translation": [
@@ -1712,11 +2434,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 23,
+     "id": 26,
      "name": "Road wheel L5",
      "transform": {
       "translation": [
@@ -1738,10 +2479,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 22
+     "parent": 25
     },
     {
-     "id": 24,
+     "id": 27,
      "name": "Sprocket R pivot",
      "transform": {
       "translation": [
@@ -1750,11 +2491,30 @@
        0.5521
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 236.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 25,
+     "id": 28,
      "name": "Sprocket R",
      "transform": {
       "translation": [
@@ -1776,10 +2536,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 24
+     "parent": 27
     },
     {
-     "id": 26,
+     "id": 29,
      "name": "Idler R pivot",
      "transform": {
       "translation": [
@@ -1788,11 +2548,30 @@
        0.5131
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 246.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 27,
+     "id": 30,
      "name": "Idler R",
      "transform": {
       "translation": [
@@ -1814,10 +2593,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 26
+     "parent": 29
     },
     {
-     "id": 28,
+     "id": 31,
      "name": "Road wheel R1 pivot",
      "transform": {
       "translation": [
@@ -1826,11 +2605,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 29,
+     "id": 32,
      "name": "Road wheel R1",
      "transform": {
       "translation": [
@@ -1852,10 +2650,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 28
+     "parent": 31
     },
     {
-     "id": 30,
+     "id": 33,
      "name": "Road wheel R2 pivot",
      "transform": {
       "translation": [
@@ -1864,11 +2662,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 31,
+     "id": 34,
      "name": "Road wheel R2",
      "transform": {
       "translation": [
@@ -1890,10 +2707,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 30
+     "parent": 33
     },
     {
-     "id": 32,
+     "id": 35,
      "name": "Road wheel R3 pivot",
      "transform": {
       "translation": [
@@ -1902,11 +2719,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 33,
+     "id": 36,
      "name": "Road wheel R3",
      "transform": {
       "translation": [
@@ -1928,10 +2764,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 32
+     "parent": 35
     },
     {
-     "id": 34,
+     "id": 37,
      "name": "Road wheel R4 pivot",
      "transform": {
       "translation": [
@@ -1940,11 +2776,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 35,
+     "id": 38,
      "name": "Road wheel R4",
      "transform": {
       "translation": [
@@ -1966,10 +2821,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 34
+     "parent": 37
     },
     {
-     "id": 36,
+     "id": 39,
      "name": "Road wheel R5 pivot",
      "transform": {
       "translation": [
@@ -1978,11 +2833,30 @@
        0.3631
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 37,
+     "id": 40,
      "name": "Road wheel R5",
      "transform": {
       "translation": [
@@ -2004,7 +2878,7 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 36
+     "parent": 39
     }
    ]
   },
@@ -2030,94 +2904,95 @@
        "properties": {
         "kind": "tank",
         "control": "ai",
+        "physics": true,
         "team": "enemy",
         "rig": {
-         "turret": "3",
-         "gun": "5",
-         "muzzle": "7",
+         "turret": "4",
+         "gun": "7",
+         "muzzle": "10",
          "meshes": [
           "2",
-          "4",
-          "6"
+          "5",
+          "8"
          ],
          "wheels": [
           {
-           "key": "10",
+           "key": "13",
            "side": "L",
            "radius": 0.3234
           },
           {
-           "key": "12",
+           "key": "15",
            "side": "L",
            "radius": 0.3032
           },
           {
-           "key": "14",
+           "key": "17",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "16",
+           "key": "19",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "18",
+           "key": "21",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "20",
+           "key": "23",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "22",
+           "key": "25",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "24",
+           "key": "27",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "26",
+           "key": "29",
            "side": "R",
            "radius": 0.3234
           },
           {
-           "key": "28",
+           "key": "31",
            "side": "R",
            "radius": 0.3032
           },
           {
-           "key": "30",
+           "key": "33",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "32",
+           "key": "35",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "34",
+           "key": "37",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "36",
+           "key": "39",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "38",
+           "key": "41",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "40",
+           "key": "43",
            "side": "R",
            "radius": 0.3638
           }
@@ -2215,17 +3090,43 @@
       },
       {
        "type": "rigid_body",
-       "kind": "kinematic"
+       "kind": "dynamic",
+       "mass": 30196.9,
+       "angular_damping": 0.5
       },
       {
-       "type": "collider",
-       "shape": {
-        "shape": "box",
-        "half_extents": [
-         5.079,
-         1.83,
-         1.26
-        ]
+       "type": "custom",
+       "kind": "vehicle",
+       "data": {
+        "kind": "tracked",
+        "left": [
+         "Sprocket L",
+         "Idler L",
+         "Road wheel L1",
+         "Road wheel L2",
+         "Road wheel L3",
+         "Road wheel L4",
+         "Road wheel L5",
+         "Road wheel L6"
+        ],
+        "right": [
+         "Sprocket R",
+         "Idler R",
+         "Road wheel R1",
+         "Road wheel R2",
+         "Road wheel R3",
+         "Road wheel R4",
+         "Road wheel R5",
+         "Road wheel R6"
+        ],
+        "max_rate": 29.683,
+        "max_force": 4000.0,
+        "force": 469201.0,
+        "torque": 938403.0,
+        "max_speed": 9.0,
+        "reverse_speed": 4.0,
+        "max_turn_rate": 0.55,
+        "grip": 0.8
        }
       }
      ],
@@ -2260,6 +3161,34 @@
     },
     {
      "id": 3,
+     "name": "Hull collider",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.81
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         3.627,
+         1.83,
+         0.81
+        ]
+       }
+      }
+     ],
+     "parent": 1,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 4,
      "name": "Turret pivot",
      "transform": {
       "translation": [
@@ -2268,11 +3197,30 @@
        1.62
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 6996.0
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Turret yaw",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 4,
+     "id": 5,
      "name": "Turret",
      "transform": {
       "translation": [
@@ -2293,10 +3241,38 @@
        "id": "camo-desert"
       }
      ],
-     "parent": 3
+     "parent": 4
     },
     {
-     "id": 5,
+     "id": 6,
+     "name": "Turret collider",
+     "transform": {
+      "translation": [
+       0.14,
+       0.0,
+       0.45
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.74,
+         1.2,
+         0.45
+        ]
+       }
+      }
+     ],
+     "parent": 4,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 7,
      "name": "Gun pivot",
      "transform": {
       "translation": [
@@ -2305,11 +3281,34 @@
        0.33
       ]
      },
-     "components": [],
-     "parent": 3
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 2309.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Gun pitch",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.13963,
+         0.34907
+        ]
+       }
+      }
+     ],
+     "parent": 4
     },
     {
-     "id": 6,
+     "id": 8,
      "name": "Gun",
      "transform": {
       "translation": [
@@ -2331,10 +3330,38 @@
        "id": "gun-steel"
       }
      ],
-     "parent": 5
+     "parent": 7
     },
     {
-     "id": 7,
+     "id": 9,
+     "name": "Barrel collider",
+     "transform": {
+      "translation": [
+       2.85,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         2.45,
+         0.12,
+         0.12
+        ]
+       }
+      }
+     ],
+     "parent": 7,
+     "tags": [
+      "armour"
+     ]
+    },
+    {
+     "id": 10,
      "name": "Muzzle",
      "transform": {
       "translation": [
@@ -2344,10 +3371,10 @@
       ]
      },
      "components": [],
-     "parent": 5
+     "parent": 7
     },
     {
-     "id": 8,
+     "id": 11,
      "name": "Track L",
      "transform": {
       "translation": [
@@ -2372,7 +3399,7 @@
      "parent": 1
     },
     {
-     "id": 9,
+     "id": 12,
      "name": "Track R",
      "transform": {
       "translation": [
@@ -2397,7 +3424,7 @@
      "parent": 1
     },
     {
-     "id": 10,
+     "id": 13,
      "name": "Sprocket L pivot",
      "transform": {
       "translation": [
@@ -2406,11 +3433,30 @@
        0.6678
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 429.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 11,
+     "id": 14,
      "name": "Sprocket L",
      "transform": {
       "translation": [
@@ -2432,10 +3478,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 10
+     "parent": 13
     },
     {
-     "id": 12,
+     "id": 15,
      "name": "Idler L pivot",
      "transform": {
       "translation": [
@@ -2444,11 +3490,30 @@
        0.6238
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 443.9
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 13,
+     "id": 16,
      "name": "Idler L",
      "transform": {
       "translation": [
@@ -2470,10 +3535,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 12
+     "parent": 15
     },
     {
-     "id": 14,
+     "id": 17,
      "name": "Road wheel L1 pivot",
      "transform": {
       "translation": [
@@ -2482,11 +3547,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 15,
+     "id": 18,
      "name": "Road wheel L1",
      "transform": {
       "translation": [
@@ -2508,10 +3592,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 14
+     "parent": 17
     },
     {
-     "id": 16,
+     "id": 19,
      "name": "Road wheel L2 pivot",
      "transform": {
       "translation": [
@@ -2520,11 +3604,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 17,
+     "id": 20,
      "name": "Road wheel L2",
      "transform": {
       "translation": [
@@ -2546,10 +3649,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 16
+     "parent": 19
     },
     {
-     "id": 18,
+     "id": 21,
      "name": "Road wheel L3 pivot",
      "transform": {
       "translation": [
@@ -2558,11 +3661,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 19,
+     "id": 22,
      "name": "Road wheel L3",
      "transform": {
       "translation": [
@@ -2584,10 +3706,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 18
+     "parent": 21
     },
     {
-     "id": 20,
+     "id": 23,
      "name": "Road wheel L4 pivot",
      "transform": {
       "translation": [
@@ -2596,11 +3718,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 21,
+     "id": 24,
      "name": "Road wheel L4",
      "transform": {
       "translation": [
@@ -2622,10 +3763,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 20
+     "parent": 23
     },
     {
-     "id": 22,
+     "id": 25,
      "name": "Road wheel L5 pivot",
      "transform": {
       "translation": [
@@ -2634,11 +3775,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 23,
+     "id": 26,
      "name": "Road wheel L5",
      "transform": {
       "translation": [
@@ -2660,10 +3820,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 22
+     "parent": 25
     },
     {
-     "id": 24,
+     "id": 27,
      "name": "Road wheel L6 pivot",
      "transform": {
       "translation": [
@@ -2672,11 +3832,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L6",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 25,
+     "id": 28,
      "name": "Road wheel L6",
      "transform": {
       "translation": [
@@ -2698,10 +3877,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 24
+     "parent": 27
     },
     {
-     "id": 26,
+     "id": 29,
      "name": "Sprocket R pivot",
      "transform": {
       "translation": [
@@ -2710,11 +3889,30 @@
        0.6678
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 429.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 27,
+     "id": 30,
      "name": "Sprocket R",
      "transform": {
       "translation": [
@@ -2736,10 +3934,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 26
+     "parent": 29
     },
     {
-     "id": 28,
+     "id": 31,
      "name": "Idler R pivot",
      "transform": {
       "translation": [
@@ -2748,11 +3946,30 @@
        0.6238
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 443.9
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 29,
+     "id": 32,
      "name": "Idler R",
      "transform": {
       "translation": [
@@ -2774,10 +3991,10 @@
        "id": "track-steel"
       }
      ],
-     "parent": 28
+     "parent": 31
     },
     {
-     "id": 30,
+     "id": 33,
      "name": "Road wheel R1 pivot",
      "transform": {
       "translation": [
@@ -2786,11 +4003,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 31,
+     "id": 34,
      "name": "Road wheel R1",
      "transform": {
       "translation": [
@@ -2812,10 +4048,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 30
+     "parent": 33
     },
     {
-     "id": 32,
+     "id": 35,
      "name": "Road wheel R2 pivot",
      "transform": {
       "translation": [
@@ -2824,11 +4060,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 33,
+     "id": 36,
      "name": "Road wheel R2",
      "transform": {
       "translation": [
@@ -2850,10 +4105,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 32
+     "parent": 35
     },
     {
-     "id": 34,
+     "id": 37,
      "name": "Road wheel R3 pivot",
      "transform": {
       "translation": [
@@ -2862,11 +4117,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 35,
+     "id": 38,
      "name": "Road wheel R3",
      "transform": {
       "translation": [
@@ -2888,10 +4162,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 34
+     "parent": 37
     },
     {
-     "id": 36,
+     "id": 39,
      "name": "Road wheel R4 pivot",
      "transform": {
       "translation": [
@@ -2900,11 +4174,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 37,
+     "id": 40,
      "name": "Road wheel R4",
      "transform": {
       "translation": [
@@ -2926,10 +4219,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 36
+     "parent": 39
     },
     {
-     "id": 38,
+     "id": 41,
      "name": "Road wheel R5 pivot",
      "transform": {
       "translation": [
@@ -2938,11 +4231,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 39,
+     "id": 42,
      "name": "Road wheel R5",
      "transform": {
       "translation": [
@@ -2964,10 +4276,10 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 38
+     "parent": 41
     },
     {
-     "id": 40,
+     "id": 43,
      "name": "Road wheel R6 pivot",
      "transform": {
       "translation": [
@@ -2976,11 +4288,30 @@
        0.4438
       ]
      },
-     "components": [],
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R6",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
      "parent": 1
     },
     {
-     "id": 41,
+     "id": 44,
      "name": "Road wheel R6",
      "transform": {
       "translation": [
@@ -3002,7 +4333,7 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 40
+     "parent": 43
     }
    ]
   },
@@ -3088,8 +4419,22 @@
           ],
           "radius": 1.104
          }
-        }
+        },
+        "physics": true
        }
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 20.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "sphere",
+        "radius": 0.06
+       },
+       "restitution": 0.1
       }
      ]
     }
@@ -3213,12 +4558,6 @@
       {
        "type": "rigid_body",
        "kind": "static"
-      },
-      {
-       "type": "collider",
-       "shape": {
-        "shape": "from_cad"
-       }
       }
      ],
      "tags": [
@@ -3227,6 +4566,146 @@
     },
     {
      "id": 3,
+     "name": "Ground collider",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -0.25
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         81.0,
+         81.0,
+         0.25
+        ]
+       }
+      }
+     ],
+     "parent": 2,
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 4,
+     "name": "Wall N collider",
+     "transform": {
+      "translation": [
+       0.0,
+       80.5,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         81.0,
+         0.5,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 2,
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 5,
+     "name": "Wall S collider",
+     "transform": {
+      "translation": [
+       0.0,
+       -80.5,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         81.0,
+         0.5,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 2,
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 6,
+     "name": "Wall E collider",
+     "transform": {
+      "translation": [
+       80.5,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.5,
+         80.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 2,
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 7,
+     "name": "Wall W collider",
+     "transform": {
+      "translation": [
+       -80.5,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.5,
+         80.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 2,
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 8,
      "name": "Bunker 1",
      "transform": {
       "translation": [
@@ -3268,7 +4747,7 @@
      ]
     },
     {
-     "id": 4,
+     "id": 9,
      "name": "Bunker 2",
      "transform": {
       "translation": [
@@ -3310,7 +4789,7 @@
      ]
     },
     {
-     "id": 5,
+     "id": 10,
      "name": "Bunker 3",
      "transform": {
       "translation": [
@@ -3352,7 +4831,7 @@
      ]
     },
     {
-     "id": 6,
+     "id": 11,
      "name": "Boulder 4",
      "transform": {
       "translation": [
@@ -3394,7 +4873,7 @@
      ]
     },
     {
-     "id": 7,
+     "id": 12,
      "name": "Boulder 5",
      "transform": {
       "translation": [
@@ -3436,7 +4915,7 @@
      ]
     },
     {
-     "id": 8,
+     "id": 13,
      "name": "Boulder 6",
      "transform": {
       "translation": [
@@ -3478,7 +4957,7 @@
      ]
     },
     {
-     "id": 9,
+     "id": 14,
      "name": "Boulder 7",
      "transform": {
       "translation": [
@@ -3520,7 +4999,7 @@
      ]
     },
     {
-     "id": 10,
+     "id": 15,
      "name": "Boulder 8",
      "transform": {
       "translation": [
@@ -3562,7 +5041,7 @@
      ]
     },
     {
-     "id": 11,
+     "id": 16,
      "name": "Boulder 9",
      "transform": {
       "translation": [
@@ -3604,7 +5083,7 @@
      ]
     },
     {
-     "id": 12,
+     "id": 17,
      "name": "Boulder 10",
      "transform": {
       "translation": [
@@ -3646,7 +5125,7 @@
      ]
     },
     {
-     "id": 13,
+     "id": 18,
      "name": "Boulder 11",
      "transform": {
       "translation": [
@@ -3688,7 +5167,7 @@
      ]
     },
     {
-     "id": 14,
+     "id": 19,
      "name": "Boulder 12",
      "transform": {
       "translation": [
@@ -3730,7 +5209,7 @@
      ]
     },
     {
-     "id": 15,
+     "id": 20,
      "name": "Tank trap 13",
      "transform": {
       "translation": [
@@ -3772,7 +5251,7 @@
      ]
     },
     {
-     "id": 16,
+     "id": 21,
      "name": "Tank trap 14",
      "transform": {
       "translation": [
@@ -3814,7 +5293,7 @@
      ]
     },
     {
-     "id": 17,
+     "id": 22,
      "name": "Tank trap 15",
      "transform": {
       "translation": [
@@ -3856,7 +5335,7 @@
      ]
     },
     {
-     "id": 18,
+     "id": 23,
      "name": "Tank trap 16",
      "transform": {
       "translation": [
@@ -3898,7 +5377,7 @@
      ]
     },
     {
-     "id": 19,
+     "id": 24,
      "name": "Tank trap 17",
      "transform": {
       "translation": [
@@ -3940,7 +5419,7 @@
      ]
     },
     {
-     "id": 20,
+     "id": 25,
      "name": "Tank trap 18",
      "transform": {
       "translation": [
@@ -3982,7 +5461,7 @@
      ]
     },
     {
-     "id": 21,
+     "id": 26,
      "name": "Tank trap 19",
      "transform": {
       "translation": [
@@ -4024,7 +5503,7 @@
      ]
     },
     {
-     "id": 22,
+     "id": 27,
      "name": "Tank trap 20",
      "transform": {
       "translation": [
@@ -4066,7 +5545,1015 @@
      ]
     },
     {
-     "id": 23,
+     "id": 28,
+     "name": "Crate 1",
+     "transform": {
+      "translation": [
+       -42.0,
+       7.75,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 29,
+     "name": "Crate 2",
+     "transform": {
+      "translation": [
+       -42.0,
+       9.0,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 30,
+     "name": "Crate 3",
+     "transform": {
+      "translation": [
+       -42.0,
+       10.25,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 31,
+     "name": "Crate 4",
+     "transform": {
+      "translation": [
+       -42.0,
+       8.375,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 32,
+     "name": "Crate 5",
+     "transform": {
+      "translation": [
+       -42.0,
+       9.625,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 33,
+     "name": "Crate 6",
+     "transform": {
+      "translation": [
+       -42.0,
+       9.0,
+       3.01
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 34,
+     "name": "Crate 7",
+     "transform": {
+      "translation": [
+       -42.0,
+       -9.625,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 35,
+     "name": "Crate 8",
+     "transform": {
+      "translation": [
+       -42.0,
+       -8.375,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 36,
+     "name": "Crate 9",
+     "transform": {
+      "translation": [
+       -42.0,
+       -9.0,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 37,
+     "name": "Crate 10",
+     "transform": {
+      "translation": [
+       -20.0,
+       -0.625,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 38,
+     "name": "Crate 11",
+     "transform": {
+      "translation": [
+       -20.0,
+       0.625,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 39,
+     "name": "Crate 12",
+     "transform": {
+      "translation": [
+       -20.0,
+       0.0,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 40,
+     "name": "Crate 13",
+     "transform": {
+      "translation": [
+       5.0,
+       43.75,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 41,
+     "name": "Crate 14",
+     "transform": {
+      "translation": [
+       5.0,
+       45.0,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 42,
+     "name": "Crate 15",
+     "transform": {
+      "translation": [
+       5.0,
+       46.25,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 43,
+     "name": "Crate 16",
+     "transform": {
+      "translation": [
+       5.0,
+       44.375,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 44,
+     "name": "Crate 17",
+     "transform": {
+      "translation": [
+       5.0,
+       45.625,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 45,
+     "name": "Crate 18",
+     "transform": {
+      "translation": [
+       5.0,
+       45.0,
+       3.01
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 46,
+     "name": "Crate 19",
+     "transform": {
+      "translation": [
+       5.0,
+       -46.25,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 47,
+     "name": "Crate 20",
+     "transform": {
+      "translation": [
+       5.0,
+       -45.0,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 48,
+     "name": "Crate 21",
+     "transform": {
+      "translation": [
+       5.0,
+       -43.75,
+       0.61
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 49,
+     "name": "Crate 22",
+     "transform": {
+      "translation": [
+       5.0,
+       -45.625,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 50,
+     "name": "Crate 23",
+     "transform": {
+      "translation": [
+       5.0,
+       -44.375,
+       1.81
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 51,
+     "name": "Crate 24",
+     "transform": {
+      "translation": [
+       5.0,
+       -45.0,
+       3.01
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 250.0
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.6
+        ]
+       },
+       "friction": 0.5
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 52,
      "name": "Camera",
      "transform": {
       "translation": [
@@ -4096,7 +6583,7 @@
      ]
     },
     {
-     "id": 24,
+     "id": 53,
      "name": "Armour gauge",
      "transform": {
       "translation": [
@@ -4121,13 +6608,13 @@
        "id": "hud-armour"
       }
      ],
-     "parent": 23,
+     "parent": 52,
      "tags": [
       "gauge"
      ]
     },
     {
-     "id": 25,
+     "id": 54,
      "name": "Reload gauge",
      "transform": {
       "translation": [
@@ -4152,13 +6639,13 @@
        "id": "hud-reload"
       }
      ],
-     "parent": 23,
+     "parent": 52,
      "tags": [
       "gauge"
      ]
     },
     {
-     "id": 26,
+     "id": 55,
      "name": "Score gauge",
      "transform": {
       "translation": [
@@ -4183,13 +6670,13 @@
        "id": "hud-score"
       }
      ],
-     "parent": 23,
+     "parent": 52,
      "tags": [
       "gauge"
      ]
     },
     {
-     "id": 27,
+     "id": 56,
      "name": "Player tank",
      "transform": {
       "translation": [
@@ -4211,47 +6698,50 @@
        "data": {
         "prefab": "Player tank",
         "objects": {
-         "1": 27,
-         "2": 28,
-         "3": 29,
-         "4": 30,
-         "5": 31,
-         "6": 32,
-         "7": 33,
-         "8": 34,
-         "9": 35,
-         "10": 36,
-         "11": 37,
-         "12": 38,
-         "13": 39,
-         "14": 40,
-         "15": 41,
-         "16": 42,
-         "17": 43,
-         "18": 44,
-         "19": 45,
-         "20": 46,
-         "21": 47,
-         "22": 48,
-         "23": 49,
-         "24": 50,
-         "25": 51,
-         "26": 52,
-         "27": 53,
-         "28": 54,
-         "29": 55,
-         "30": 56,
-         "31": 57,
-         "32": 58,
-         "33": 59,
-         "34": 60,
-         "35": 61,
-         "36": 62,
-         "37": 63,
-         "38": 64,
-         "39": 65,
-         "40": 66,
-         "41": 67
+         "1": 56,
+         "2": 57,
+         "3": 58,
+         "4": 59,
+         "5": 60,
+         "6": 61,
+         "7": 62,
+         "8": 63,
+         "9": 64,
+         "10": 65,
+         "11": 66,
+         "12": 67,
+         "13": 68,
+         "14": 69,
+         "15": 70,
+         "16": 71,
+         "17": 72,
+         "18": 73,
+         "19": 74,
+         "20": 75,
+         "21": 76,
+         "22": 77,
+         "23": 78,
+         "24": 79,
+         "25": 80,
+         "26": 81,
+         "27": 82,
+         "28": 83,
+         "29": 84,
+         "30": 85,
+         "31": 86,
+         "32": 87,
+         "33": 88,
+         "34": 89,
+         "35": 90,
+         "36": 91,
+         "37": 92,
+         "38": 93,
+         "39": 94,
+         "40": 95,
+         "41": 96,
+         "42": 97,
+         "43": 98,
+         "44": 99
         }
        }
       },
@@ -4263,94 +6753,95 @@
        "properties": {
         "kind": "tank",
         "control": "player",
+        "physics": true,
         "team": "player",
         "rig": {
-         "turret": "3",
-         "gun": "5",
-         "muzzle": "7",
+         "turret": "4",
+         "gun": "7",
+         "muzzle": "10",
          "meshes": [
           "2",
-          "4",
-          "6"
+          "5",
+          "8"
          ],
          "wheels": [
           {
-           "key": "10",
+           "key": "13",
            "side": "L",
            "radius": 0.3234
           },
           {
-           "key": "12",
+           "key": "15",
            "side": "L",
            "radius": 0.3032
           },
           {
-           "key": "14",
+           "key": "17",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "16",
+           "key": "19",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "18",
+           "key": "21",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "20",
+           "key": "23",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "22",
+           "key": "25",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "24",
+           "key": "27",
            "side": "L",
            "radius": 0.3638
           },
           {
-           "key": "26",
+           "key": "29",
            "side": "R",
            "radius": 0.3234
           },
           {
-           "key": "28",
+           "key": "31",
            "side": "R",
            "radius": 0.3032
           },
           {
-           "key": "30",
+           "key": "33",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "32",
+           "key": "35",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "34",
+           "key": "37",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "36",
+           "key": "39",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "38",
+           "key": "41",
            "side": "R",
            "radius": 0.3638
           },
           {
-           "key": "40",
+           "key": "43",
            "side": "R",
            "radius": 0.3638
           }
@@ -4442,17 +6933,43 @@
       },
       {
        "type": "rigid_body",
-       "kind": "kinematic"
+       "kind": "dynamic",
+       "mass": 30196.9,
+       "angular_damping": 0.5
       },
       {
-       "type": "collider",
-       "shape": {
-        "shape": "box",
-        "half_extents": [
-         5.079,
-         1.83,
-         1.26
-        ]
+       "type": "custom",
+       "kind": "vehicle",
+       "data": {
+        "kind": "tracked",
+        "left": [
+         "Sprocket L",
+         "Idler L",
+         "Road wheel L1",
+         "Road wheel L2",
+         "Road wheel L3",
+         "Road wheel L4",
+         "Road wheel L5",
+         "Road wheel L6"
+        ],
+        "right": [
+         "Sprocket R",
+         "Idler R",
+         "Road wheel R1",
+         "Road wheel R2",
+         "Road wheel R3",
+         "Road wheel R4",
+         "Road wheel R5",
+         "Road wheel R6"
+        ],
+        "max_rate": 29.683,
+        "max_force": 4000.0,
+        "force": 469201.0,
+        "torque": 938403.0,
+        "max_speed": 9.0,
+        "reverse_speed": 4.0,
+        "max_turn_rate": 0.55,
+        "grip": 0.8
        }
       }
      ],
@@ -4463,7 +6980,7 @@
      "prefab": "Player tank"
     },
     {
-     "id": 28,
+     "id": 57,
      "name": "Hull",
      "transform": {
       "translation": [
@@ -4484,11 +7001,40 @@
        "id": "camo-forest"
       }
      ],
-     "parent": 27,
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 29,
+     "id": 58,
+     "name": "Hull collider",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.81
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         3.627,
+         1.83,
+         0.81
+        ]
+       }
+      }
+     ],
+     "parent": 56,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Player tank"
+    },
+    {
+     "id": 59,
      "name": "Turret pivot",
      "transform": {
       "translation": [
@@ -4497,12 +7043,31 @@
        1.62
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 6996.0
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Turret yaw",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 30,
+     "id": 60,
      "name": "Turret",
      "transform": {
       "translation": [
@@ -4523,11 +7088,40 @@
        "id": "camo-forest"
       }
      ],
-     "parent": 29,
+     "parent": 59,
      "prefab": "Player tank"
     },
     {
-     "id": 31,
+     "id": 61,
+     "name": "Turret collider",
+     "transform": {
+      "translation": [
+       0.14,
+       0.0,
+       0.45
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.74,
+         1.2,
+         0.45
+        ]
+       }
+      }
+     ],
+     "parent": 59,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Player tank"
+    },
+    {
+     "id": 62,
      "name": "Gun pivot",
      "transform": {
       "translation": [
@@ -4536,12 +7130,35 @@
        0.33
       ]
      },
-     "components": [],
-     "parent": 29,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 2309.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Gun pitch",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.13963,
+         0.34907
+        ]
+       }
+      }
+     ],
+     "parent": 59,
      "prefab": "Player tank"
     },
     {
-     "id": 32,
+     "id": 63,
      "name": "Gun",
      "transform": {
       "translation": [
@@ -4563,11 +7180,40 @@
        "id": "gun-steel"
       }
      ],
-     "parent": 31,
+     "parent": 62,
      "prefab": "Player tank"
     },
     {
-     "id": 33,
+     "id": 64,
+     "name": "Barrel collider",
+     "transform": {
+      "translation": [
+       2.85,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         2.45,
+         0.12,
+         0.12
+        ]
+       }
+      }
+     ],
+     "parent": 62,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Player tank"
+    },
+    {
+     "id": 65,
      "name": "Muzzle",
      "transform": {
       "translation": [
@@ -4577,11 +7223,11 @@
       ]
      },
      "components": [],
-     "parent": 31,
+     "parent": 62,
      "prefab": "Player tank"
     },
     {
-     "id": 34,
+     "id": 66,
      "name": "Track L",
      "transform": {
       "translation": [
@@ -4603,11 +7249,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 27,
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 35,
+     "id": 67,
      "name": "Track R",
      "transform": {
       "translation": [
@@ -4629,11 +7275,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 27,
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 36,
+     "id": 68,
      "name": "Sprocket L pivot",
      "transform": {
       "translation": [
@@ -4642,12 +7288,31 @@
        0.6678
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 429.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 37,
+     "id": 69,
      "name": "Sprocket L",
      "transform": {
       "translation": [
@@ -4669,11 +7334,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 36,
+     "parent": 68,
      "prefab": "Player tank"
     },
     {
-     "id": 38,
+     "id": 70,
      "name": "Idler L pivot",
      "transform": {
       "translation": [
@@ -4682,12 +7347,31 @@
        0.6238
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 443.9
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 39,
+     "id": 71,
      "name": "Idler L",
      "transform": {
       "translation": [
@@ -4709,11 +7393,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 38,
+     "parent": 70,
      "prefab": "Player tank"
     },
     {
-     "id": 40,
+     "id": 72,
      "name": "Road wheel L1 pivot",
      "transform": {
       "translation": [
@@ -4722,12 +7406,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 41,
+     "id": 73,
      "name": "Road wheel L1",
      "transform": {
       "translation": [
@@ -4749,11 +7452,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 40,
+     "parent": 72,
      "prefab": "Player tank"
     },
     {
-     "id": 42,
+     "id": 74,
      "name": "Road wheel L2 pivot",
      "transform": {
       "translation": [
@@ -4762,12 +7465,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 43,
+     "id": 75,
      "name": "Road wheel L2",
      "transform": {
       "translation": [
@@ -4789,11 +7511,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 42,
+     "parent": 74,
      "prefab": "Player tank"
     },
     {
-     "id": 44,
+     "id": 76,
      "name": "Road wheel L3 pivot",
      "transform": {
       "translation": [
@@ -4802,12 +7524,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 45,
+     "id": 77,
      "name": "Road wheel L3",
      "transform": {
       "translation": [
@@ -4829,11 +7570,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 44,
+     "parent": 76,
      "prefab": "Player tank"
     },
     {
-     "id": 46,
+     "id": 78,
      "name": "Road wheel L4 pivot",
      "transform": {
       "translation": [
@@ -4842,12 +7583,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 47,
+     "id": 79,
      "name": "Road wheel L4",
      "transform": {
       "translation": [
@@ -4869,11 +7629,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 46,
+     "parent": 78,
      "prefab": "Player tank"
     },
     {
-     "id": 48,
+     "id": 80,
      "name": "Road wheel L5 pivot",
      "transform": {
       "translation": [
@@ -4882,12 +7642,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 49,
+     "id": 81,
      "name": "Road wheel L5",
      "transform": {
       "translation": [
@@ -4909,11 +7688,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 48,
+     "parent": 80,
      "prefab": "Player tank"
     },
     {
-     "id": 50,
+     "id": 82,
      "name": "Road wheel L6 pivot",
      "transform": {
       "translation": [
@@ -4922,12 +7701,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L6",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 51,
+     "id": 83,
      "name": "Road wheel L6",
      "transform": {
       "translation": [
@@ -4949,11 +7747,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 50,
+     "parent": 82,
      "prefab": "Player tank"
     },
     {
-     "id": 52,
+     "id": 84,
      "name": "Sprocket R pivot",
      "transform": {
       "translation": [
@@ -4962,12 +7760,31 @@
        0.6678
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 429.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 53,
+     "id": 85,
      "name": "Sprocket R",
      "transform": {
       "translation": [
@@ -4989,11 +7806,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 52,
+     "parent": 84,
      "prefab": "Player tank"
     },
     {
-     "id": 54,
+     "id": 86,
      "name": "Idler R pivot",
      "transform": {
       "translation": [
@@ -5002,12 +7819,31 @@
        0.6238
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 443.9
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 55,
+     "id": 87,
      "name": "Idler R",
      "transform": {
       "translation": [
@@ -5029,11 +7865,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 54,
+     "parent": 86,
      "prefab": "Player tank"
     },
     {
-     "id": 56,
+     "id": 88,
      "name": "Road wheel R1 pivot",
      "transform": {
       "translation": [
@@ -5042,12 +7878,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 57,
+     "id": 89,
      "name": "Road wheel R1",
      "transform": {
       "translation": [
@@ -5069,11 +7924,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 56,
+     "parent": 88,
      "prefab": "Player tank"
     },
     {
-     "id": 58,
+     "id": 90,
      "name": "Road wheel R2 pivot",
      "transform": {
       "translation": [
@@ -5082,12 +7937,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 59,
+     "id": 91,
      "name": "Road wheel R2",
      "transform": {
       "translation": [
@@ -5109,11 +7983,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 58,
+     "parent": 90,
      "prefab": "Player tank"
     },
     {
-     "id": 60,
+     "id": 92,
      "name": "Road wheel R3 pivot",
      "transform": {
       "translation": [
@@ -5122,12 +7996,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 61,
+     "id": 93,
      "name": "Road wheel R3",
      "transform": {
       "translation": [
@@ -5149,11 +8042,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 60,
+     "parent": 92,
      "prefab": "Player tank"
     },
     {
-     "id": 62,
+     "id": 94,
      "name": "Road wheel R4 pivot",
      "transform": {
       "translation": [
@@ -5162,12 +8055,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 63,
+     "id": 95,
      "name": "Road wheel R4",
      "transform": {
       "translation": [
@@ -5189,11 +8101,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 62,
+     "parent": 94,
      "prefab": "Player tank"
     },
     {
-     "id": 64,
+     "id": 96,
      "name": "Road wheel R5 pivot",
      "transform": {
       "translation": [
@@ -5202,12 +8114,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 65,
+     "id": 97,
      "name": "Road wheel R5",
      "transform": {
       "translation": [
@@ -5229,11 +8160,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 64,
+     "parent": 96,
      "prefab": "Player tank"
     },
     {
-     "id": 66,
+     "id": 98,
      "name": "Road wheel R6 pivot",
      "transform": {
       "translation": [
@@ -5242,12 +8173,31 @@
        0.4438
       ]
      },
-     "components": [],
-     "parent": 27,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 472.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R6",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 56,
      "prefab": "Player tank"
     },
     {
-     "id": 67,
+     "id": 99,
      "name": "Road wheel R6",
      "transform": {
       "translation": [
@@ -5269,11 +8219,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 66,
+     "parent": 98,
      "prefab": "Player tank"
     },
     {
-     "id": 68,
+     "id": 100,
      "name": "Light tank 1",
      "transform": {
       "translation": [
@@ -5295,43 +8245,46 @@
        "data": {
         "prefab": "Light tank",
         "objects": {
-         "1": 68,
-         "2": 69,
-         "3": 70,
-         "4": 71,
-         "5": 72,
-         "6": 73,
-         "7": 74,
-         "8": 75,
-         "9": 76,
-         "10": 77,
-         "11": 78,
-         "12": 79,
-         "13": 80,
-         "14": 81,
-         "15": 82,
-         "16": 83,
-         "17": 84,
-         "18": 85,
-         "19": 86,
-         "20": 87,
-         "21": 88,
-         "22": 89,
-         "23": 90,
-         "24": 91,
-         "25": 92,
-         "26": 93,
-         "27": 94,
-         "28": 95,
-         "29": 96,
-         "30": 97,
-         "31": 98,
-         "32": 99,
-         "33": 100,
-         "34": 101,
-         "35": 102,
-         "36": 103,
-         "37": 104
+         "1": 100,
+         "2": 101,
+         "3": 102,
+         "4": 103,
+         "5": 104,
+         "6": 105,
+         "7": 106,
+         "8": 107,
+         "9": 108,
+         "10": 109,
+         "11": 110,
+         "12": 111,
+         "13": 112,
+         "14": 113,
+         "15": 114,
+         "16": 115,
+         "17": 116,
+         "18": 117,
+         "19": 118,
+         "20": 119,
+         "21": 120,
+         "22": 121,
+         "23": 122,
+         "24": 123,
+         "25": 124,
+         "26": 125,
+         "27": 126,
+         "28": 127,
+         "29": 128,
+         "30": 129,
+         "31": 130,
+         "32": 131,
+         "33": 132,
+         "34": 133,
+         "35": 134,
+         "36": 135,
+         "37": 136,
+         "38": 137,
+         "39": 138,
+         "40": 139
         }
        }
       },
@@ -5343,84 +8296,85 @@
        "properties": {
         "kind": "tank",
         "control": "ai",
+        "physics": true,
         "team": "enemy",
         "rig": {
-         "turret": "3",
-         "gun": "5",
-         "muzzle": "7",
+         "turret": "4",
+         "gun": "7",
+         "muzzle": "10",
          "meshes": [
           "2",
-          "4",
-          "6"
+          "5",
+          "8"
          ],
          "wheels": [
           {
-           "key": "10",
+           "key": "13",
            "side": "L",
            "radius": 0.2548
           },
           {
-           "key": "12",
+           "key": "15",
            "side": "L",
            "radius": 0.2359
           },
           {
-           "key": "14",
+           "key": "17",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "16",
+           "key": "19",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "18",
+           "key": "21",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "20",
+           "key": "23",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "22",
+           "key": "25",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "24",
+           "key": "27",
            "side": "R",
            "radius": 0.2548
           },
           {
-           "key": "26",
+           "key": "29",
            "side": "R",
            "radius": 0.2359
           },
           {
-           "key": "28",
+           "key": "31",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "30",
+           "key": "33",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "32",
+           "key": "35",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "34",
+           "key": "37",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "36",
+           "key": "39",
            "side": "R",
            "radius": 0.2831
           }
@@ -5518,17 +8472,41 @@
       },
       {
        "type": "rigid_body",
-       "kind": "kinematic"
+       "kind": "dynamic",
+       "mass": 7163.8,
+       "angular_damping": 0.5
       },
       {
-       "type": "collider",
-       "shape": {
-        "shape": "box",
-        "half_extents": [
-         3.683,
-         1.4,
-         0.96
-        ]
+       "type": "custom",
+       "kind": "vehicle",
+       "data": {
+        "kind": "tracked",
+        "left": [
+         "Sprocket L",
+         "Idler L",
+         "Road wheel L1",
+         "Road wheel L2",
+         "Road wheel L3",
+         "Road wheel L4",
+         "Road wheel L5"
+        ],
+        "right": [
+         "Sprocket R",
+         "Idler R",
+         "Road wheel R1",
+         "Road wheel R2",
+         "Road wheel R3",
+         "Road wheel R4",
+         "Road wheel R5"
+        ],
+        "max_rate": 46.63,
+        "max_force": 4000.0,
+        "force": 119848.0,
+        "torque": 239697.0,
+        "max_speed": 11.0,
+        "reverse_speed": 5.0,
+        "max_turn_rate": 0.75,
+        "grip": 0.8
        }
       }
      ],
@@ -5539,7 +8517,7 @@
      "prefab": "Light tank"
     },
     {
-     "id": 69,
+     "id": 101,
      "name": "Hull",
      "transform": {
       "translation": [
@@ -5560,11 +8538,40 @@
        "id": "camo-desert"
       }
      ],
-     "parent": 68,
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 70,
+     "id": 102,
+     "name": "Hull collider",
+     "transform": {
+      "translation": [
+       0.0141,
+       0.0,
+       0.7
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         2.698,
+         1.4,
+         0.7
+        ]
+       }
+      }
+     ],
+     "parent": 100,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 103,
      "name": "Turret pivot",
      "transform": {
       "translation": [
@@ -5573,12 +8580,31 @@
        1.4
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 471.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Turret yaw",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 71,
+     "id": 104,
      "name": "Turret",
      "transform": {
       "translation": [
@@ -5599,11 +8625,40 @@
        "id": "camo-desert"
       }
      ],
-     "parent": 70,
+     "parent": 103,
      "prefab": "Light tank"
     },
     {
-     "id": 72,
+     "id": 105,
+     "name": "Turret collider",
+     "transform": {
+      "translation": [
+       -0.0672,
+       0.0,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.533,
+         1.2,
+         0.26
+        ]
+       }
+      }
+     ],
+     "parent": 103,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 106,
      "name": "Gun pivot",
      "transform": {
       "translation": [
@@ -5612,12 +8667,35 @@
        0.265
       ]
      },
-     "components": [],
-     "parent": 70,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 758.0
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Gun pitch",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.17453,
+         0.34907
+        ]
+       }
+      }
+     ],
+     "parent": 103,
      "prefab": "Light tank"
     },
     {
-     "id": 73,
+     "id": 107,
      "name": "Gun",
      "transform": {
       "translation": [
@@ -5639,11 +8717,40 @@
        "id": "gun-steel"
       }
      ],
-     "parent": 72,
+     "parent": 106,
      "prefab": "Light tank"
     },
     {
-     "id": 74,
+     "id": 108,
+     "name": "Barrel collider",
+     "transform": {
+      "translation": [
+       2.058,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.658,
+         0.12,
+         0.12
+        ]
+       }
+      }
+     ],
+     "parent": 106,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 109,
      "name": "Muzzle",
      "transform": {
       "translation": [
@@ -5653,11 +8760,11 @@
       ]
      },
      "components": [],
-     "parent": 72,
+     "parent": 106,
      "prefab": "Light tank"
     },
     {
-     "id": 75,
+     "id": 110,
      "name": "Track L",
      "transform": {
       "translation": [
@@ -5679,11 +8786,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 68,
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 76,
+     "id": 111,
      "name": "Track R",
      "transform": {
       "translation": [
@@ -5705,11 +8812,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 68,
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 77,
+     "id": 112,
      "name": "Sprocket L pivot",
      "transform": {
       "translation": [
@@ -5718,12 +8825,31 @@
        0.5521
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 236.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 78,
+     "id": 113,
      "name": "Sprocket L",
      "transform": {
       "translation": [
@@ -5745,11 +8871,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 77,
+     "parent": 112,
      "prefab": "Light tank"
     },
     {
-     "id": 79,
+     "id": 114,
      "name": "Idler L pivot",
      "transform": {
       "translation": [
@@ -5758,12 +8884,31 @@
        0.5131
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 246.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 80,
+     "id": 115,
      "name": "Idler L",
      "transform": {
       "translation": [
@@ -5785,11 +8930,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 79,
+     "parent": 114,
      "prefab": "Light tank"
     },
     {
-     "id": 81,
+     "id": 116,
      "name": "Road wheel L1 pivot",
      "transform": {
       "translation": [
@@ -5798,12 +8943,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 82,
+     "id": 117,
      "name": "Road wheel L1",
      "transform": {
       "translation": [
@@ -5825,11 +8989,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 81,
+     "parent": 116,
      "prefab": "Light tank"
     },
     {
-     "id": 83,
+     "id": 118,
      "name": "Road wheel L2 pivot",
      "transform": {
       "translation": [
@@ -5838,12 +9002,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 84,
+     "id": 119,
      "name": "Road wheel L2",
      "transform": {
       "translation": [
@@ -5865,11 +9048,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 83,
+     "parent": 118,
      "prefab": "Light tank"
     },
     {
-     "id": 85,
+     "id": 120,
      "name": "Road wheel L3 pivot",
      "transform": {
       "translation": [
@@ -5878,12 +9061,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 86,
+     "id": 121,
      "name": "Road wheel L3",
      "transform": {
       "translation": [
@@ -5905,11 +9107,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 85,
+     "parent": 120,
      "prefab": "Light tank"
     },
     {
-     "id": 87,
+     "id": 122,
      "name": "Road wheel L4 pivot",
      "transform": {
       "translation": [
@@ -5918,12 +9120,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 88,
+     "id": 123,
      "name": "Road wheel L4",
      "transform": {
       "translation": [
@@ -5945,11 +9166,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 87,
+     "parent": 122,
      "prefab": "Light tank"
     },
     {
-     "id": 89,
+     "id": 124,
      "name": "Road wheel L5 pivot",
      "transform": {
       "translation": [
@@ -5958,12 +9179,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 90,
+     "id": 125,
      "name": "Road wheel L5",
      "transform": {
       "translation": [
@@ -5985,11 +9225,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 89,
+     "parent": 124,
      "prefab": "Light tank"
     },
     {
-     "id": 91,
+     "id": 126,
      "name": "Sprocket R pivot",
      "transform": {
       "translation": [
@@ -5998,12 +9238,31 @@
        0.5521
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 236.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 92,
+     "id": 127,
      "name": "Sprocket R",
      "transform": {
       "translation": [
@@ -6025,11 +9284,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 91,
+     "parent": 126,
      "prefab": "Light tank"
     },
     {
-     "id": 93,
+     "id": 128,
      "name": "Idler R pivot",
      "transform": {
       "translation": [
@@ -6038,12 +9297,31 @@
        0.5131
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 246.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 94,
+     "id": 129,
      "name": "Idler R",
      "transform": {
       "translation": [
@@ -6065,11 +9343,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 93,
+     "parent": 128,
      "prefab": "Light tank"
     },
     {
-     "id": 95,
+     "id": 130,
      "name": "Road wheel R1 pivot",
      "transform": {
       "translation": [
@@ -6078,12 +9356,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 96,
+     "id": 131,
      "name": "Road wheel R1",
      "transform": {
       "translation": [
@@ -6105,11 +9402,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 95,
+     "parent": 130,
      "prefab": "Light tank"
     },
     {
-     "id": 97,
+     "id": 132,
      "name": "Road wheel R2 pivot",
      "transform": {
       "translation": [
@@ -6118,12 +9415,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 98,
+     "id": 133,
      "name": "Road wheel R2",
      "transform": {
       "translation": [
@@ -6145,11 +9461,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 97,
+     "parent": 132,
      "prefab": "Light tank"
     },
     {
-     "id": 99,
+     "id": 134,
      "name": "Road wheel R3 pivot",
      "transform": {
       "translation": [
@@ -6158,12 +9474,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 100,
+     "id": 135,
      "name": "Road wheel R3",
      "transform": {
       "translation": [
@@ -6185,11 +9520,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 99,
+     "parent": 134,
      "prefab": "Light tank"
     },
     {
-     "id": 101,
+     "id": 136,
      "name": "Road wheel R4 pivot",
      "transform": {
       "translation": [
@@ -6198,12 +9533,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 102,
+     "id": 137,
      "name": "Road wheel R4",
      "transform": {
       "translation": [
@@ -6225,11 +9579,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 101,
+     "parent": 136,
      "prefab": "Light tank"
     },
     {
-     "id": 103,
+     "id": 138,
      "name": "Road wheel R5 pivot",
      "transform": {
       "translation": [
@@ -6238,12 +9592,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 68,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 100,
      "prefab": "Light tank"
     },
     {
-     "id": 104,
+     "id": 139,
      "name": "Road wheel R5",
      "transform": {
       "translation": [
@@ -6265,11 +9638,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 103,
+     "parent": 138,
      "prefab": "Light tank"
     },
     {
-     "id": 105,
+     "id": 140,
      "name": "Light tank 2",
      "transform": {
       "translation": [
@@ -6291,43 +9664,46 @@
        "data": {
         "prefab": "Light tank",
         "objects": {
-         "1": 105,
-         "2": 106,
-         "3": 107,
-         "4": 108,
-         "5": 109,
-         "6": 110,
-         "7": 111,
-         "8": 112,
-         "9": 113,
-         "10": 114,
-         "11": 115,
-         "12": 116,
-         "13": 117,
-         "14": 118,
-         "15": 119,
-         "16": 120,
-         "17": 121,
-         "18": 122,
-         "19": 123,
-         "20": 124,
-         "21": 125,
-         "22": 126,
-         "23": 127,
-         "24": 128,
-         "25": 129,
-         "26": 130,
-         "27": 131,
-         "28": 132,
-         "29": 133,
-         "30": 134,
-         "31": 135,
-         "32": 136,
-         "33": 137,
-         "34": 138,
-         "35": 139,
-         "36": 140,
-         "37": 141
+         "1": 140,
+         "2": 141,
+         "3": 142,
+         "4": 143,
+         "5": 144,
+         "6": 145,
+         "7": 146,
+         "8": 147,
+         "9": 148,
+         "10": 149,
+         "11": 150,
+         "12": 151,
+         "13": 152,
+         "14": 153,
+         "15": 154,
+         "16": 155,
+         "17": 156,
+         "18": 157,
+         "19": 158,
+         "20": 159,
+         "21": 160,
+         "22": 161,
+         "23": 162,
+         "24": 163,
+         "25": 164,
+         "26": 165,
+         "27": 166,
+         "28": 167,
+         "29": 168,
+         "30": 169,
+         "31": 170,
+         "32": 171,
+         "33": 172,
+         "34": 173,
+         "35": 174,
+         "36": 175,
+         "37": 176,
+         "38": 177,
+         "39": 178,
+         "40": 179
         }
        }
       },
@@ -6339,84 +9715,85 @@
        "properties": {
         "kind": "tank",
         "control": "ai",
+        "physics": true,
         "team": "enemy",
         "rig": {
-         "turret": "3",
-         "gun": "5",
-         "muzzle": "7",
+         "turret": "4",
+         "gun": "7",
+         "muzzle": "10",
          "meshes": [
           "2",
-          "4",
-          "6"
+          "5",
+          "8"
          ],
          "wheels": [
           {
-           "key": "10",
+           "key": "13",
            "side": "L",
            "radius": 0.2548
           },
           {
-           "key": "12",
+           "key": "15",
            "side": "L",
            "radius": 0.2359
           },
           {
-           "key": "14",
+           "key": "17",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "16",
+           "key": "19",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "18",
+           "key": "21",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "20",
+           "key": "23",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "22",
+           "key": "25",
            "side": "L",
            "radius": 0.2831
           },
           {
-           "key": "24",
+           "key": "27",
            "side": "R",
            "radius": 0.2548
           },
           {
-           "key": "26",
+           "key": "29",
            "side": "R",
            "radius": 0.2359
           },
           {
-           "key": "28",
+           "key": "31",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "30",
+           "key": "33",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "32",
+           "key": "35",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "34",
+           "key": "37",
            "side": "R",
            "radius": 0.2831
           },
           {
-           "key": "36",
+           "key": "39",
            "side": "R",
            "radius": 0.2831
           }
@@ -6514,17 +9891,41 @@
       },
       {
        "type": "rigid_body",
-       "kind": "kinematic"
+       "kind": "dynamic",
+       "mass": 7163.8,
+       "angular_damping": 0.5
       },
       {
-       "type": "collider",
-       "shape": {
-        "shape": "box",
-        "half_extents": [
-         3.683,
-         1.4,
-         0.96
-        ]
+       "type": "custom",
+       "kind": "vehicle",
+       "data": {
+        "kind": "tracked",
+        "left": [
+         "Sprocket L",
+         "Idler L",
+         "Road wheel L1",
+         "Road wheel L2",
+         "Road wheel L3",
+         "Road wheel L4",
+         "Road wheel L5"
+        ],
+        "right": [
+         "Sprocket R",
+         "Idler R",
+         "Road wheel R1",
+         "Road wheel R2",
+         "Road wheel R3",
+         "Road wheel R4",
+         "Road wheel R5"
+        ],
+        "max_rate": 46.63,
+        "max_force": 4000.0,
+        "force": 119848.0,
+        "torque": 239697.0,
+        "max_speed": 11.0,
+        "reverse_speed": 5.0,
+        "max_turn_rate": 0.75,
+        "grip": 0.8
        }
       }
      ],
@@ -6535,7 +9936,7 @@
      "prefab": "Light tank"
     },
     {
-     "id": 106,
+     "id": 141,
      "name": "Hull",
      "transform": {
       "translation": [
@@ -6556,11 +9957,40 @@
        "id": "camo-desert"
       }
      ],
-     "parent": 105,
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 107,
+     "id": 142,
+     "name": "Hull collider",
+     "transform": {
+      "translation": [
+       0.0141,
+       0.0,
+       0.7
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         2.698,
+         1.4,
+         0.7
+        ]
+       }
+      }
+     ],
+     "parent": 140,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 143,
      "name": "Turret pivot",
      "transform": {
       "translation": [
@@ -6569,12 +9999,31 @@
        1.4
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 471.8
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Turret yaw",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 108,
+     "id": 144,
      "name": "Turret",
      "transform": {
       "translation": [
@@ -6595,11 +10044,40 @@
        "id": "camo-desert"
       }
      ],
-     "parent": 107,
+     "parent": 143,
      "prefab": "Light tank"
     },
     {
-     "id": 109,
+     "id": 145,
+     "name": "Turret collider",
+     "transform": {
+      "translation": [
+       -0.0672,
+       0.0,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.533,
+         1.2,
+         0.26
+        ]
+       }
+      }
+     ],
+     "parent": 143,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 146,
      "name": "Gun pivot",
      "transform": {
       "translation": [
@@ -6608,12 +10086,35 @@
        0.265
       ]
      },
-     "components": [],
-     "parent": 107,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 758.0
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Gun pitch",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.17453,
+         0.34907
+        ]
+       }
+      }
+     ],
+     "parent": 143,
      "prefab": "Light tank"
     },
     {
-     "id": 110,
+     "id": 147,
      "name": "Gun",
      "transform": {
       "translation": [
@@ -6635,11 +10136,40 @@
        "id": "gun-steel"
       }
      ],
-     "parent": 109,
+     "parent": 146,
      "prefab": "Light tank"
     },
     {
-     "id": 111,
+     "id": 148,
+     "name": "Barrel collider",
+     "transform": {
+      "translation": [
+       2.058,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.658,
+         0.12,
+         0.12
+        ]
+       }
+      }
+     ],
+     "parent": 146,
+     "tags": [
+      "armour"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 149,
      "name": "Muzzle",
      "transform": {
       "translation": [
@@ -6649,11 +10179,11 @@
       ]
      },
      "components": [],
-     "parent": 109,
+     "parent": 146,
      "prefab": "Light tank"
     },
     {
-     "id": 112,
+     "id": 150,
      "name": "Track L",
      "transform": {
       "translation": [
@@ -6675,11 +10205,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 105,
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 113,
+     "id": 151,
      "name": "Track R",
      "transform": {
       "translation": [
@@ -6701,11 +10231,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 105,
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 114,
+     "id": 152,
      "name": "Sprocket L pivot",
      "transform": {
       "translation": [
@@ -6714,12 +10244,31 @@
        0.5521
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 236.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 115,
+     "id": 153,
      "name": "Sprocket L",
      "transform": {
       "translation": [
@@ -6741,11 +10290,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 114,
+     "parent": 152,
      "prefab": "Light tank"
     },
     {
-     "id": 116,
+     "id": 154,
      "name": "Idler L pivot",
      "transform": {
       "translation": [
@@ -6754,12 +10303,31 @@
        0.5131
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 246.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler L",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 117,
+     "id": 155,
      "name": "Idler L",
      "transform": {
       "translation": [
@@ -6781,11 +10349,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 116,
+     "parent": 154,
      "prefab": "Light tank"
     },
     {
-     "id": 118,
+     "id": 156,
      "name": "Road wheel L1 pivot",
      "transform": {
       "translation": [
@@ -6794,12 +10362,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 119,
+     "id": 157,
      "name": "Road wheel L1",
      "transform": {
       "translation": [
@@ -6821,11 +10408,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 118,
+     "parent": 156,
      "prefab": "Light tank"
     },
     {
-     "id": 120,
+     "id": 158,
      "name": "Road wheel L2 pivot",
      "transform": {
       "translation": [
@@ -6834,12 +10421,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 121,
+     "id": 159,
      "name": "Road wheel L2",
      "transform": {
       "translation": [
@@ -6861,11 +10467,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 120,
+     "parent": 158,
      "prefab": "Light tank"
     },
     {
-     "id": 122,
+     "id": 160,
      "name": "Road wheel L3 pivot",
      "transform": {
       "translation": [
@@ -6874,12 +10480,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 123,
+     "id": 161,
      "name": "Road wheel L3",
      "transform": {
       "translation": [
@@ -6901,11 +10526,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 122,
+     "parent": 160,
      "prefab": "Light tank"
     },
     {
-     "id": 124,
+     "id": 162,
      "name": "Road wheel L4 pivot",
      "transform": {
       "translation": [
@@ -6914,12 +10539,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 125,
+     "id": 163,
      "name": "Road wheel L4",
      "transform": {
       "translation": [
@@ -6941,11 +10585,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 124,
+     "parent": 162,
      "prefab": "Light tank"
     },
     {
-     "id": 126,
+     "id": 164,
      "name": "Road wheel L5 pivot",
      "transform": {
       "translation": [
@@ -6954,12 +10598,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel L5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 127,
+     "id": 165,
      "name": "Road wheel L5",
      "transform": {
       "translation": [
@@ -6981,11 +10644,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 126,
+     "parent": 164,
      "prefab": "Light tank"
     },
     {
-     "id": 128,
+     "id": 166,
      "name": "Sprocket R pivot",
      "transform": {
       "translation": [
@@ -6994,12 +10657,31 @@
        0.5521
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 236.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Sprocket R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 129,
+     "id": 167,
      "name": "Sprocket R",
      "transform": {
       "translation": [
@@ -7021,11 +10703,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 128,
+     "parent": 166,
      "prefab": "Light tank"
     },
     {
-     "id": 130,
+     "id": 168,
      "name": "Idler R pivot",
      "transform": {
       "translation": [
@@ -7034,12 +10716,31 @@
        0.5131
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 246.6
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Idler R",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 131,
+     "id": 169,
      "name": "Idler R",
      "transform": {
       "translation": [
@@ -7061,11 +10762,11 @@
        "id": "track-steel"
       }
      ],
-     "parent": 130,
+     "parent": 168,
      "prefab": "Light tank"
     },
     {
-     "id": 132,
+     "id": 170,
      "name": "Road wheel R1 pivot",
      "transform": {
       "translation": [
@@ -7074,12 +10775,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R1",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 133,
+     "id": 171,
      "name": "Road wheel R1",
      "transform": {
       "translation": [
@@ -7101,11 +10821,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 132,
+     "parent": 170,
      "prefab": "Light tank"
     },
     {
-     "id": 134,
+     "id": 172,
      "name": "Road wheel R2 pivot",
      "transform": {
       "translation": [
@@ -7114,12 +10834,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R2",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 135,
+     "id": 173,
      "name": "Road wheel R2",
      "transform": {
       "translation": [
@@ -7141,11 +10880,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 134,
+     "parent": 172,
      "prefab": "Light tank"
     },
     {
-     "id": 136,
+     "id": 174,
      "name": "Road wheel R3 pivot",
      "transform": {
       "translation": [
@@ -7154,12 +10893,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R3",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 137,
+     "id": 175,
      "name": "Road wheel R3",
      "transform": {
       "translation": [
@@ -7181,11 +10939,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 136,
+     "parent": 174,
      "prefab": "Light tank"
     },
     {
-     "id": 138,
+     "id": 176,
      "name": "Road wheel R4 pivot",
      "transform": {
       "translation": [
@@ -7194,12 +10952,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R4",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 139,
+     "id": 177,
      "name": "Road wheel R4",
      "transform": {
       "translation": [
@@ -7221,11 +10998,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 138,
+     "parent": 176,
      "prefab": "Light tank"
     },
     {
-     "id": 140,
+     "id": 178,
      "name": "Road wheel R5 pivot",
      "transform": {
       "translation": [
@@ -7234,12 +11011,31 @@
        0.3631
       ]
      },
-     "components": [],
-     "parent": 105,
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 262.5
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Road wheel R5",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 140,
      "prefab": "Light tank"
     },
     {
-     "id": 141,
+     "id": 179,
      "name": "Road wheel R5",
      "transform": {
       "translation": [
@@ -7261,11 +11057,11 @@
        "id": "tyre-rubber"
       }
      ],
-     "parent": 140,
+     "parent": 178,
      "prefab": "Light tank"
     },
     {
-     "id": 142,
+     "id": 180,
      "name": "Rules",
      "transform": {
       "translation": [

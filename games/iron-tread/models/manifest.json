@@ -182,6 +182,42 @@
    "interferences": 0,
    "interference_check_complete": true
   },
+  "crate": {
+   "title": "Iron Tread supply crate",
+   "file": "models/crate.sc",
+   "source": "models/src/crate.json",
+   "thumbnail": "models/thumbs/crate.png",
+   "mass_kg": 794.016,
+   "center_of_mass_mm": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -600.0,
+     -600.0,
+     -600.0
+    ],
+    "max": [
+     600.0,
+     600.0,
+     600.0
+    ]
+   },
+   "size_mm": [
+    1200.0,
+    1200.0,
+    1200.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Pine": 794.0
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
   "heavy-tank": {
    "title": "Iron Tread heavy tank",
    "file": "models/heavy-tank.sc",

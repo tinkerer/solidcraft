@@ -1,0 +1,38 @@
+{
+ "id": "crate-pine",
+ "name": "Crate pine",
+ "description": "Supply crates: planed pine boards with dark seams (CAD material Pine).",
+ "cad_material": "Pine",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "grain",
+  "roughness": 0.8
+ },
+ "textures": {
+  "grain": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 14,
+     "octaves": 3,
+     "seed": 37,
+     "a": "#8a6a3e",
+     "b": "#b58d55"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 1.2
+  }
+ }
+}

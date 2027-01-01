@@ -7,6 +7,13 @@
 // slides over the ground at the throttle's speed and pushes itself out of obstacles, other
 // tanks and the arena wall.
 //
+// With props.physics (what the game generator writes), the physics bridge moves the tank instead:
+// the root is a dynamic body whose vehicle helper takes the throttle and steering (a speed and a
+// turn rate, pushed up to the engine's force), and the turret pivot, gun pivot and every road
+// wheel, idler and sprocket pivot is a body on a scene joint. This behaviour then only asks:
+// physics.drive for the hull, physics.driveJoint for the turret and gun, and it reads the tank's
+// place and joint angles back off the objects each step.
+//
 // props.control is "player" (keys, mouse, pad) or "ai" (patrol, then engage the player: aim the
 // turret and gun by their joints, leading the target and lifting the gun for the drop, and fire
 // when on target). Everything kept between steps lives on self.state.
@@ -75,6 +82,13 @@ function lookRotation(dir: V3): Q4 {
   return [(m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s];
 }
 
+// Turns a vector by a quaternion.
+function qRot(q: number[], v: V3): V3 {
+  const [x, y, z, w] = q;
+  const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
+}
+
 function num(v: any, fallback: number): number {
   return typeof v === "number" && isFinite(v) ? v : fallback;
 }
@@ -104,8 +118,16 @@ function bindRig(self: Self): boolean {
   return true;
 }
 
-// The muzzle in the scene and the barrel's direction, from the tank's pose and joint angles.
+// The muzzle in the scene and the barrel's direction, from the tank's pose and joint angles (or,
+// under physics, from the muzzle marker itself).
 function muzzle(s: any): { at: V3; dir: V3 } {
+  if (s.phys) {
+    const mz = world.get(s.muzzleId as number);
+    if (mz) {
+      const w = mz.worldTransform;
+      return { at: w.translation as V3, dir: qRot(w.rotation, [1, 0, 0]) };
+    }
+  }
   const yaw = s.yaw as number;
   const tur = s.turret as number;
   const p = s.pitch as number;
@@ -145,6 +167,7 @@ export function onStart(self: Self) {
   s.armour = num(self.props.armour, 100);
   s.dead = false;
   s.cam = "chase";
+  s.phys = self.props.physics === true;
   s.rig = bindRig(self);
   self.setProperty("dead", false);
   self.setProperty("armour", s.armour as number);
@@ -170,9 +193,11 @@ export function onStep(self: Self, dt: number) {
   if (s.dead) {
     s.deadFor = num(s.deadFor, 0) + dt;
     if (p.control === "ai" && (s.deadFor as number) > 5) self.despawn();
+    if (s.phys) readPhysics(self, dt);
     return;
   }
   s.reload = Math.max(0, (s.reload as number) - dt);
+  if (s.phys) readPhysics(self, dt);
 
   const c = p.control === "player" ? playerControls(self, dt) : aiControls(self, dt);
   drive(self, c, dt);
@@ -202,9 +227,15 @@ export function onMessage(self: Self, name: string, data: any, from: GameObject 
       setPaint(s, "burnt", "burnt");
       if (p.control === "player") gauges(self);
       // The gun drops to its stop.
-      s.pitch = num(p.gun_min, -0.1);
-      const gp = world.get(s.gunId as number);
-      if (gp) gp.rotation = qAxis(NEG_Y, s.pitch as number);
+      if (s.phys) {
+        physics.drive(self, 0, 0);
+        physics.driveJoint(self, "Turret yaw", 0, 3.0e5);
+        physics.holdJoint(self, "Gun pitch", num(p.gun_min, -0.1), 2.0e5);
+      } else {
+        s.pitch = num(p.gun_min, -0.1);
+        const gp = world.get(s.gunId as number);
+        if (gp) gp.rotation = qAxis(NEG_Y, s.pitch as number);
+      }
       const b = world.spawn("Blast", { translation: [s.x as number, s.y as number, 1.5], rotation: [0, 0, 0, 1], scale: [1, 1, 1] });
       b.setProperty("size", 9);
       b.setProperty("life", 1.2);
@@ -220,6 +251,13 @@ export function onMessage(self: Self, name: string, data: any, from: GameObject 
     s.y = at[1];
     s.yaw = num(at[2], 0);
     s.speed = 0;
+    if (s.phys) {
+      // A teleport: the jointed turret, gun and wheels come along; the tank stops.
+      self.transform = { translation: [s.x as number, s.y as number, 0], rotation: qAxis(Z, s.yaw as number), scale: [1, 1, 1] };
+      physics.setVelocity(self, [0, 0, 0], [0, 0, 0]);
+      physics.holdJoint(self, "Gun pitch", 0, 2.0e5);
+      s.last = undefined;
+    }
     s.turret = 0;
     s.pitch = 0;
     s.reload = 1;
@@ -428,9 +466,47 @@ function avoid(self: Self, heading: number): number {
 
 // --- Motion ---------------------------------------------------------------------------------
 
+// Under physics: the tank's place, speed, turn and joint angles, read back off the objects.
+function readPhysics(self: Self, dt: number) {
+  const s = self.state;
+  const t = self.transform;
+  const fwd = qRot(t.rotation, [1, 0, 0]);
+  const x = t.translation[0], y = t.translation[1];
+  const yaw = Math.atan2(fwd[1], fwd[0]);
+  const last = s.last as number[] | undefined;
+  if (last && dt > 0) {
+    const vx = (x - last[0]) / dt, vy = (y - last[1]) / dt;
+    s.vel = [vx, vy, 0];
+    s.speed = vx * Math.cos(yaw) + vy * Math.sin(yaw);
+    s.turn = wrap(yaw - last[2]) / dt;
+  }
+  s.last = [x, y, yaw];
+  s.x = x;
+  s.y = y;
+  s.yaw = yaw;
+  const tp = world.get(s.turretId as number);
+  const gp = world.get(s.gunId as number);
+  if (tp) s.turret = wrap(2 * Math.atan2(tp.rotation[2], tp.rotation[3]));
+  if (gp) s.pitch = -2 * Math.atan2(gp.rotation[1], gp.rotation[3]);
+}
+
 function drive(self: Self, c: Controls, dt: number) {
   const s = self.state;
   const p = self.props as any;
+  if (s.phys) {
+    // The vehicle helper holds a speed (throttle x top speed) and a turn rate; steering is
+    // gentler at speed, and its +1 turns right where this tank's +1 turns left.
+    const max = num(p.max_speed, 9);
+    const speedFrac = max > 0 ? Math.min(1, Math.abs(s.speed as number) / max) : 0;
+    const steer = clamp(c.steer * (1 - 0.35 * speedFrac), -1, 1);
+    const want = [c.throttle, steer];
+    const had = s.driving as number[] | undefined;
+    if (!had || had[0] !== want[0] || had[1] !== want[1]) {
+      physics.drive(self, c.throttle, -steer);
+      s.driving = want;
+    }
+    return;
+  }
   const max = num(p.max_speed, 9), rev = num(p.reverse_speed, 4), acc = num(p.accel, 4);
   const want = c.throttle >= 0 ? c.throttle * max : c.throttle * rev;
   const braking = want * (s.speed as number) < 0 || Math.abs(want) < Math.abs(s.speed as number);
@@ -487,6 +563,17 @@ function drive(self: Self, c: Controls, dt: number) {
 function aimJoints(self: Self, c: Controls, dt: number) {
   const s = self.state;
   const p = self.props as any;
+  if (s.phys) {
+    // Joint motors at the turret's and gun's own rates; the gun's CAD limits hold in physics.
+    const tRate = num(p.turret_rate, 0.6), pRate = num(p.pitch_rate, 0.3);
+    const yawRate = c.turretTo !== undefined ? clamp(wrap(c.turretTo - (s.turret as number)) * 6, -1, 1) * tRate : c.turretRate * tRate;
+    const pitchRate = c.pitchTo !== undefined ? clamp(((c.pitchTo as number) - (s.pitch as number)) * 6, -1, 1) * pRate : c.pitchRate * pRate;
+    const had = s.aiming as number[] | undefined;
+    if (!had || Math.abs(had[0] - yawRate) > 1e-4) physics.driveJoint(self, "Turret yaw", yawRate, 3.0e5);
+    if (!had || Math.abs(had[1] - pitchRate) > 1e-4) physics.driveJoint(self, "Gun pitch", pitchRate, 2.0e5);
+    s.aiming = [yawRate, pitchRate];
+    return;
+  }
   const tr = num(p.turret_rate, 0.6) * dt, pr = num(p.pitch_rate, 0.3) * dt;
   const before = [s.turret, s.pitch];
   if (c.turretTo !== undefined) {
@@ -517,7 +604,11 @@ function fire(self: Self) {
   const vel: V3 = [m.dir[0] * v + Math.cos(yaw) * sp, m.dir[1] * v + Math.sin(yaw) * sp, m.dir[2] * v];
   const horiz = Math.hypot(m.dir[0], m.dir[1]);
   const rot = qMul(qAxis(Z, Math.atan2(m.dir[1], m.dir[0])), qAxis(Y, -Math.atan2(m.dir[2], horiz)));
-  const shell = world.spawn("Shell", { translation: m.at, rotation: rot, scale: [4, 4, 4] });
+  // Under physics the round leaves a little ahead of the muzzle, clear of the gun's collider,
+  // and starts at the muzzle velocity as its body's initial velocity.
+  const from: V3 = s.phys ? [m.at[0] + m.dir[0] * 0.8, m.at[1] + m.dir[1] * 0.8, m.at[2] + m.dir[2] * 0.8] : m.at;
+  const shell = world.spawn("Shell", { translation: from, rotation: rot, scale: [4, 4, 4] });
+  if (s.phys) shell.setComponent({ type: "rigid_body", kind: "dynamic", mass: 20, initial_velocity: vel });
   shell.setProperty("velocity", vel);
   shell.setProperty("shooter", self.id);
   shell.setProperty("team", p.team);

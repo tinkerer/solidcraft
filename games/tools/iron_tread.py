@@ -126,6 +126,26 @@ def bar():
     return s
 
 
+def supply_crate():
+    s = Script("Iron Tread supply crate")
+    # A 1.2 m crate of pine boards, centred on the origin (the game's box collider is the same
+    # cube): a box with a raised frame of battens round its edges.
+    e, b = 1200, 60
+    h = e / 2
+    # The core stands 20 mm proud of the battens' inner faces, so every batten overlaps it.
+    s.box("Crate", e - 40, e - 40, e - 40, center=[0, 0, 0])
+    for i, (cx, cy) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1)), start=1):
+        s.box(f"Post {i}", b, b, e, corner=[cx * (h - b / 2) - b / 2, cy * (h - b / 2) - b / 2, -h], op="join", targets=["Crate"], name=f"Post {i}")
+    for z, level in ((-h, "low"), (h - b, "high")):
+        s.box(f"Rail front {level}", e - 2 * b, b, b, corner=[-h + b, -h, z], op="join", targets=["Crate"], name=f"Rail front {level}")
+        s.box(f"Rail back {level}", e - 2 * b, b, b, corner=[-h + b, h - b, z], op="join", targets=["Crate"], name=f"Rail back {level}")
+        s.box(f"Rail left {level}", b, e - 2 * b, b, corner=[-h, -h + b, z], op="join", targets=["Crate"], name=f"Rail left {level}")
+        s.box(f"Rail right {level}", b, e - 2 * b, b, corner=[h - b, -h + b, z], op="join", targets=["Crate"], name=f"Rail right {level}")
+    s.material(["Crate"], "Pine")
+    s.colour(["Crate"], "#a07a45", 0.0, 0.85)
+    return s
+
+
 DESIGNS = {
     "heavy-tank": heavy_tank,
     "light-tank": light_tank,
@@ -136,4 +156,5 @@ DESIGNS = {
     "blast": blast,
     "arena": arena,
     "bar": bar,
+    "crate": supply_crate,
 }

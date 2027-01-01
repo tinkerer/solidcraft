@@ -1,0 +1,269 @@
+{
+ "title": "Iron Tread supply crate",
+ "generator": "games/tools/build_models.py (iron_tread.supply_crate)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1160,
+    "width": 1160,
+    "height": 1160,
+    "operation": "new",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "body_name": "Crate",
+    "name": "Crate"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 60,
+    "height": 1200,
+    "operation": "join",
+    "corner": [
+     -600,
+     -600,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Post 1"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 60,
+    "height": 1200,
+    "operation": "join",
+    "corner": [
+     -600,
+     540,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Post 2"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 60,
+    "height": 1200,
+    "operation": "join",
+    "corner": [
+     540,
+     -600,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Post 3"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 60,
+    "height": 1200,
+    "operation": "join",
+    "corner": [
+     540,
+     540,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Post 4"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1080,
+    "width": 60,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     -540,
+     -600,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail front low"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1080,
+    "width": 60,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     -540,
+     540,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail back low"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 1080,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     -600,
+     -540,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail left low"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 1080,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     540,
+     -540,
+     -600
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail right low"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1080,
+    "width": 60,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     -540,
+     -600,
+     540
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail front high"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1080,
+    "width": 60,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     -540,
+     540,
+     540
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail back high"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 1080,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     -600,
+     -540,
+     540
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail left high"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60,
+    "width": 1080,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     540,
+     -540,
+     540
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Rail right high"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Pine",
+    "density_g_cm3": 0.5
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Crate"
+    ],
+    "material": "Pine"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Crate"
+    ],
+    "color": "#a07a45",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.85,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

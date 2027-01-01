@@ -16,6 +16,7 @@ CUSTOM_MATERIALS = {
     "Rubber": 1.15,
     "Concrete": 2.4,
     "Granite": 2.7,
+    "Pine": 0.5,
 }
 
 
