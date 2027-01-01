@@ -1,0 +1,43 @@
+{
+  "id": "steel",
+  "name": "Steel (brushed)",
+  "description": "Bare brushed steel. Weighs and slides as the CAD Steel material.",
+  "cad_material": "Steel",
+  "surface": {
+    "base_color": "#d8dce2",
+    "base_color_map": "brushed",
+    "metallic": 1.0,
+    "roughness": 0.35
+  },
+  "textures": {
+    "brushed": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "brushed_metal",
+          "base": "#b4b9c0",
+          "streaks": 0.8,
+          "seed": 11
+        },
+        "size": 512
+      },
+      "transform": {
+        "scale": [
+          4.0,
+          4.0
+        ]
+      }
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "box",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": 0.5
+    }
+  }
+}

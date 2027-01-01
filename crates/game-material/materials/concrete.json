@@ -1,0 +1,59 @@
+{
+  "id": "concrete",
+  "name": "Concrete",
+  "description": "Cast concrete: grey, rough, mottled.",
+  "cad_material": "Concrete",
+  "surface": {
+    "base_color": "#ffffff",
+    "base_color_map": "mottle",
+    "roughness": 0.92,
+    "normal_map": "pits",
+    "normal_strength": 0.4
+  },
+  "textures": {
+    "mottle": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "noise",
+          "scale": 16,
+          "octaves": 5,
+          "seed": 21,
+          "a": "#7d7b77",
+          "b": "#a9a6a0"
+        },
+        "size": 512
+      }
+    },
+    "pits": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "normal_from_height",
+          "strength": 1.0,
+          "source": {
+            "type": "noise",
+            "scale": 96,
+            "octaves": 2,
+            "seed": 22,
+            "a": "#000000",
+            "b": "#ffffff"
+          }
+        },
+        "size": 512
+      },
+      "color_space": "linear"
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "box",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": 2.0
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "painted-steel",
+  "name": "Painted steel",
+  "description": "Steel under a glossy blue enamel with a clear lacquer coat.",
+  "cad_material": "Steel",
+  "surface": {
+    "base_color": "#2f5d8c",
+    "metallic": 0.0,
+    "roughness": 0.45,
+    "clearcoat": 0.6,
+    "clearcoat_roughness": 0.08
+  }
+}

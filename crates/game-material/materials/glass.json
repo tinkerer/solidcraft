@@ -1,0 +1,15 @@
+{
+  "id": "glass",
+  "name": "Clear glass",
+  "description": "Thin clear glass, blended over what is behind it.",
+  "cad_material": "Glass",
+  "surface": {
+    "base_color": "#c8e0e640",
+    "metallic": 0.0,
+    "roughness": 0.05,
+    "alpha_mode": {
+      "mode": "blend"
+    },
+    "double_sided": true
+  }
+}

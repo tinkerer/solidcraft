@@ -1,0 +1,44 @@
+{
+  "id": "rubber",
+  "name": "Rubber",
+  "description": "Black rubber: grips hard and bounces. A fine grain bumps the surface.",
+  "cad_material": "Rubber",
+  "surface": {
+    "base_color": "#1c1c1c",
+    "roughness": 0.9,
+    "normal_map": "grain",
+    "normal_strength": 0.6
+  },
+  "textures": {
+    "grain": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "normal_from_height",
+          "strength": 1.5,
+          "source": {
+            "type": "noise",
+            "scale": 64,
+            "octaves": 2,
+            "seed": 5,
+            "a": "#000000",
+            "b": "#ffffff"
+          }
+        },
+        "size": 256
+      },
+      "color_space": "linear"
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "box",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": 0.2
+    }
+  }
+}

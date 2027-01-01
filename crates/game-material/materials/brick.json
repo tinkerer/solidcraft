@@ -1,0 +1,63 @@
+{
+  "id": "brick",
+  "name": "Red brick",
+  "description": "Running-bond red brick with recessed mortar joints.",
+  "cad_material": "Brick",
+  "surface": {
+    "base_color": "#ffffff",
+    "base_color_map": "bricks",
+    "roughness": 0.85,
+    "normal_map": "bricks_normal",
+    "normal_strength": 1.0
+  },
+  "textures": {
+    "bricks": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "brick",
+          "rows": 8,
+          "columns": 4,
+          "mortar": 0.12,
+          "brick": "#8f3b26",
+          "mortar_color": "#bdb6aa",
+          "variation": 0.6,
+          "seed": 3
+        },
+        "size": 512
+      }
+    },
+    "bricks_normal": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "normal_from_height",
+          "strength": 2.0,
+          "source": {
+            "type": "brick",
+            "rows": 8,
+            "columns": 4,
+            "mortar": 0.12,
+            "brick": "#8f3b26",
+            "mortar_color": "#bdb6aa",
+            "variation": 0.6,
+            "seed": 3
+          }
+        },
+        "size": 512
+      },
+      "color_space": "linear"
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "box",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": 0.6
+    }
+  }
+}
