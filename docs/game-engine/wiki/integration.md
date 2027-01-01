@@ -6,7 +6,7 @@ Workstream 0 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 ## Status
 
-In progress: Play mode, the Play panel fix and `game/base` are merged on current upstream, build for desktop and the web and pass their gates; the first `/game/` deploy is blocked on disk space (below), and workstream branches are not merged yet.
+In progress: Play mode, the Play panel fix and `game/base` are merged on current upstream, pass their gates and are live at `/game/` (v0.79.0); workstream branches are not merged yet.
 
 ## Design
 
@@ -111,26 +111,37 @@ and open from `/game/` with `?open=/models/<name>.sc`.
   in upstream's `solidcraft-control` (`drop` of a non-`Drop` value in `auth.rs`). Upstream CI only
   runs `cargo check` for wasm, which passes.
 
-- Deploy blocked: the web-release build (`trunk build --release ... --dist /home/azureuser/sc-dist/game`)
-  was started at 12:28 and stopped at 12:50, when the VM's disk fell to 19 GB free (the rule is to
-  stop building under 40 GB). Nothing was published: `http://127.0.0.1:3088/game/` still answers
-  404 and the root site is unchanged. Largest users then: the shared
-  `/home/azureuser/solidcraft/target` (113 GB) and `/home/azureuser/sc-targets/engine` (41 GB).
-  Next: once there is room, run the deploy recipe above and check `/game/` and
-  `/game/?open=/models/falling-shapes.sc` with Play.
+- First deploy to `/game/`, built from `c2a17f40a1e` by the recipe above (web-release build 20 min,
+  wasm-opt and the offline hook 15 min more; 282 MB wasm). The build was stopped once when the
+  disk fell to 19 GB free and restarted when it was back at 75 GB.
+- Checked on the VM:
+  - `curl http://127.0.0.1:3088/game/`: 200, the new build (`solidcraft-web-c60379c87417a608_bg.wasm`,
+    served as `application/wasm`); `/` still serves the root site's own build
+    (`solidcraft-web-d9d9fa8ff77fcc6_bg.wasm`). The public URL answers the Workbench login redirect,
+    as `/` does.
+  - Shared Playwright browser, `/game/?webgl`: the Start page of v0.79.0 with the Falling Shapes and
+    Concave Shapes samples.
+  - `/game/?webgl&open=/models/falling-shapes.sc`: the design opens; `play.start` (through
+    `window.solidcraft.execute`) plays 9 bodies, the shapes land in the walled tray, the Play panel
+    shows Pause, Restart, Stop, Game View and Contact pressure without the old hint;
+    `play.view {game: true}` shows the Game View with its camera note; `play.stop` stops it.
 
 ## Needs from others
 
 - Workstream branches: push `game/<name>` with your page's Status saying it is ready to merge,
   and keep changes to shared files (root `Cargo.toml`, `xtask/src/layers.rs`, `Home.md`) small
   and additive, so merges stay mechanical.
-- Disk: builds on this VM need room; the `/game/` deploy waits for 40 GB free. Please clear
-  target directories you no longer need (only your own).
+- Disk: a web-release build needs tens of GB; builds stop under 40 GB free. Please clear target
+  directories you no longer need (only your own).
 - Anything that must run in the browser: `cargo check -p <crate> --target wasm32-unknown-unknown`
   before asking for a merge. In the browser a `Session` must stay `Sync`.
 
 ## Open questions
 
+- `/game/` shares the origin, and so the browser storage, of the root site: an older root build's
+  saved panel layouts show "Saved panel layouts could not be restored" on the Start page of
+  `/game/`. Harmless (the data is kept), but a separate host name for the game build would avoid
+  it.
 - The root site's service worker controls `/` and so also sees `/game/` requests; `/game/` has
   its own `sw.js` with scope `/game/`. If a browser shows a stale `/game/`, a reload with the
   cache bypassed picks up the new build.
