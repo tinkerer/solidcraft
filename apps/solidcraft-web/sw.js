@@ -350,6 +350,9 @@ self.addEventListener("fetch", (event) => {
   const own = new URL(self.registration.scope).pathname;
   const where = new URL(request.url).pathname;
   if (/^\/(factory|game)(\/|$)/.test(where) && !where.startsWith(own === "/" ? "//" : own)) return;
+  // The game build (scope /game/) hosts the standalone games, the editor app and the downloads
+  // beside it: they are separate sites with their own files, so they come from the network.
+  if (own !== "/" && /^(play|editor|downloads)(\/|$)/.test(where.slice(own.length)) && where.startsWith(own)) return;
   const path = request.url.split(/[?#]/)[0];
   const start = request.mode === "navigate" && (path === url("") || path === url("index.html"));
   event.respondWith(start ? launchOrKept(event) : asset(event));
