@@ -1,0 +1,151 @@
+{
+ "title": "Iron Tread bunker",
+ "generator": "games/tools/build_models.py (iron_tread.bunker)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 5000,
+    "width": 4000,
+    "height": 2200,
+    "operation": "new",
+    "corner": [
+     -2500,
+     -2000,
+     0
+    ],
+    "body_name": "Bunker",
+    "name": "Bunker"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      0,
+      2000,
+      2200
+     ],
+     [
+      0,
+      -2000,
+      2200
+     ],
+     [
+      2500,
+      0,
+      2200
+     ],
+     [
+      -2500,
+      0,
+      2200
+     ]
+    ],
+    "distance": 500,
+    "name": "Bunker roof chamfer"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      0,
+      0,
+      0
+     ]
+    ],
+    "thickness": 400,
+    "name": "Bunker walls",
+    "body": "Bunker"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1200,
+    "width": 2600,
+    "height": 350,
+    "operation": "cut",
+    "corner": [
+     1700,
+     -1300,
+     1300
+    ],
+    "targets": [
+     "Bunker"
+    ],
+    "name": "Firing slit"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1200,
+    "width": 1000,
+    "height": 1900,
+    "operation": "cut",
+    "corner": [
+     -2700,
+     -500,
+     0
+    ],
+    "targets": [
+     "Bunker"
+    ],
+    "name": "Door"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 4200,
+    "width": 3200,
+    "height": 150,
+    "operation": "join",
+    "corner": [
+     -2100,
+     -1600,
+     0
+    ],
+    "targets": [
+     "Bunker"
+    ],
+    "name": "Bunker floor"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Bunker"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Bunker"
+    ],
+    "color": "#9a968c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

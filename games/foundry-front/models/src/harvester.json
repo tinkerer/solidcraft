@@ -1,0 +1,1470 @@
+{
+ "title": "Foundry Front harvester",
+ "generator": "games/tools/build_models.py (foundry_front.harvester)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 7600,
+    "width": 1400,
+    "height": 400,
+    "operation": "new",
+    "corner": [
+     -3300,
+     -700,
+     1000
+    ],
+    "body_name": "Chassis",
+    "name": "Chassis"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 200,
+    "width": 2400,
+    "height": 300,
+    "operation": "join",
+    "corner": [
+     4300,
+     -1200,
+     1000
+    ],
+    "targets": [
+     "Chassis"
+    ],
+    "name": "Bumper"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1000,
+    "width": 1400,
+    "height": 400,
+    "operation": "join",
+    "corner": [
+     3300,
+     -700,
+     1000
+    ],
+    "targets": [
+     "Chassis"
+    ],
+    "name": "Front frame"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      0,
+      0,
+      1000
+     ]
+    ],
+    "thickness": 12,
+    "name": "Chassis plate",
+    "body": "Chassis"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1900,
+    "width": 2300,
+    "height": 1700,
+    "operation": "new",
+    "corner": [
+     2000,
+     -1150,
+     1400
+    ],
+    "body_name": "Cab",
+    "name": "Cab"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      3900,
+      0,
+      3100
+     ],
+     [
+      2950,
+      1150,
+      3100
+     ],
+     [
+      2950,
+      -1150,
+      3100
+     ]
+    ],
+    "distance": 180,
+    "name": "Cab roof chamfer"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 300,
+    "width": 1900,
+    "height": 650,
+    "operation": "cut",
+    "corner": [
+     3800,
+     -950,
+     2300
+    ],
+    "targets": [
+     "Cab"
+    ],
+    "name": "Windscreen"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 50,
+    "width": 1900,
+    "height": 650,
+    "operation": "new",
+    "corner": [
+     3800,
+     -950,
+     2300
+    ],
+    "body_name": "Glass",
+    "name": "Glass"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      2950,
+      0,
+      1400
+     ]
+    ],
+    "thickness": 6,
+    "name": "Cab skin",
+    "body": "Cab"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 5000,
+    "width": 2400,
+    "height": 1800,
+    "operation": "new",
+    "corner": [
+     -3300,
+     -1200,
+     1400
+    ],
+    "body_name": "Hopper",
+    "name": "Hopper"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      -800,
+      0,
+      3200
+     ]
+    ],
+    "thickness": 12,
+    "name": "Hopper walls",
+    "body": "Hopper"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 900,
+    "width": 150,
+    "height": 250,
+    "operation": "new",
+    "corner": [
+     4500,
+     1000,
+     1050
+    ],
+    "body_name": "Arm L",
+    "name": "Arm L"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 900,
+    "width": 150,
+    "height": 250,
+    "operation": "new",
+    "corner": [
+     4500,
+     -1150,
+     1050
+    ],
+    "body_name": "Arm R",
+    "name": "Arm R"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 800,
+    "height": 2000,
+    "base": [
+     5200,
+     -1000,
+     600
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Drum",
+    "name": "Drum"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      5200,
+      1000,
+      600
+     ],
+     [
+      5200,
+      -1000,
+      600
+     ]
+    ],
+    "thickness": 20,
+    "name": "Drum tube",
+    "body": "Drum"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 2000,
+    "height": 260,
+    "operation": "join",
+    "center": [
+     5670,
+     0,
+     600
+    ],
+    "targets": [
+     "Drum"
+    ],
+    "name": "Paddle 1"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 2000,
+    "height": 260,
+    "operation": "join",
+    "center": [
+     5435,
+     0,
+     1007.032
+    ],
+    "targets": [
+     "Drum"
+    ],
+    "name": "Paddle 2"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 2000,
+    "height": 260,
+    "operation": "join",
+    "center": [
+     4965,
+     0,
+     1007.032
+    ],
+    "targets": [
+     "Drum"
+    ],
+    "name": "Paddle 3"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 2000,
+    "height": 260,
+    "operation": "join",
+    "center": [
+     4730,
+     0,
+     600
+    ],
+    "targets": [
+     "Drum"
+    ],
+    "name": "Paddle 4"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 2000,
+    "height": 260,
+    "operation": "join",
+    "center": [
+     4965,
+     0,
+     192.968
+    ],
+    "targets": [
+     "Drum"
+    ],
+    "name": "Paddle 5"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 2000,
+    "height": 260,
+    "operation": "join",
+    "center": [
+     5435,
+     0,
+     192.968
+    ],
+    "targets": [
+     "Drum"
+    ],
+    "name": "Paddle 6"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 940,
+    "height": 120,
+    "base": [
+     2700,
+     1090,
+     650
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Hub L1",
+    "name": "Hub L1"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1400.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L1 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2700,
+     650
+    ],
+    "radius": 650
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2700,
+     650
+    ],
+    "radius": 470
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 500,
+    "operation": "new",
+    "sketch": "Tyre L1 sketch",
+    "body_name": "Tyre L1",
+    "name": "Tyre L1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 940,
+    "height": 120,
+    "base": [
+     2700,
+     -1210,
+     650
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Hub R1",
+    "name": "Hub R1"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -900.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R1 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2700,
+     650
+    ],
+    "radius": 650
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2700,
+     650
+    ],
+    "radius": 470
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 500,
+    "operation": "new",
+    "sketch": "Tyre R1 sketch",
+    "body_name": "Tyre R1",
+    "name": "Tyre R1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 940,
+    "height": 120,
+    "base": [
+     -600,
+     1090,
+     650
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Hub L2",
+    "name": "Hub L2"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1400.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L2 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -600,
+     650
+    ],
+    "radius": 650
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -600,
+     650
+    ],
+    "radius": 470
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 500,
+    "operation": "new",
+    "sketch": "Tyre L2 sketch",
+    "body_name": "Tyre L2",
+    "name": "Tyre L2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 940,
+    "height": 120,
+    "base": [
+     -600,
+     -1210,
+     650
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Hub R2",
+    "name": "Hub R2"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -900.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R2 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -600,
+     650
+    ],
+    "radius": 650
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -600,
+     650
+    ],
+    "radius": 470
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 500,
+    "operation": "new",
+    "sketch": "Tyre R2 sketch",
+    "body_name": "Tyre R2",
+    "name": "Tyre R2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 940,
+    "height": 120,
+    "base": [
+     -2200,
+     1090,
+     650
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Hub L3",
+    "name": "Hub L3"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1400.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L3 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2200,
+     650
+    ],
+    "radius": 650
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2200,
+     650
+    ],
+    "radius": 470
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 500,
+    "operation": "new",
+    "sketch": "Tyre L3 sketch",
+    "body_name": "Tyre L3",
+    "name": "Tyre L3"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 940,
+    "height": 120,
+    "base": [
+     -2200,
+     -1210,
+     650
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Hub R3",
+    "name": "Hub R3"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -900.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R3 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2200,
+     650
+    ],
+    "radius": 650
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2200,
+     650
+    ],
+    "radius": 470
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 500,
+    "operation": "new",
+    "sketch": "Tyre R3 sketch",
+    "body_name": "Tyre R3",
+    "name": "Tyre R3"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Chassis",
+     "Hopper",
+     "Drum",
+     "Arm L",
+     "Arm R",
+     "Hub L1",
+     "Hub R1",
+     "Hub L2",
+     "Hub R2",
+     "Hub L3",
+     "Hub R3"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Cab"
+    ],
+    "material": "Aluminum"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Glass"
+    ],
+    "material": "Glass"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Rubber",
+    "density_g_cm3": 1.15
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Tyre L1",
+     "Tyre R1",
+     "Tyre L2",
+     "Tyre R2",
+     "Tyre L3",
+     "Tyre R3"
+    ],
+    "material": "Rubber"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Cab",
+     "Hopper"
+    ],
+    "color": "#d99a2b",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.2,
+     "roughness": 0.6,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Chassis",
+     "Arm L",
+     "Arm R",
+     "Drum"
+    ],
+    "color": "#3d3f42",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.7,
+     "roughness": 0.5,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Hub L1",
+     "Hub R1",
+     "Hub L2",
+     "Hub R2",
+     "Hub L3",
+     "Hub R3"
+    ],
+    "color": "#8a8f96",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.8,
+     "roughness": 0.4,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Tyre L1",
+     "Tyre R1",
+     "Tyre L2",
+     "Tyre R2",
+     "Tyre L3",
+     "Tyre R3"
+    ],
+    "color": "#1c1c1c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Glass"
+    ],
+    "color": "#7fa7c4",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.05,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Chassis",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Chassis",
+     "Cab",
+     "Glass",
+     "Arm L",
+     "Arm R"
+    ],
+    "component": "Chassis"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Hopper",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hopper"
+    ],
+    "component": "Hopper"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Collector drum",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Drum"
+    ],
+    "component": "Collector drum"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Wheel L1",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hub L1",
+     "Tyre L1"
+    ],
+    "component": "Wheel L1"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Wheel R1",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hub R1",
+     "Tyre R1"
+    ],
+    "component": "Wheel R1"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Wheel L2",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hub L2",
+     "Tyre L2"
+    ],
+    "component": "Wheel L2"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Wheel R2",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hub R2",
+     "Tyre R2"
+    ],
+    "component": "Wheel R2"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Wheel L3",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hub L3",
+     "Tyre L3"
+    ],
+    "component": "Wheel L3"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Wheel R3",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hub R3",
+     "Tyre R3"
+    ],
+    "component": "Wheel R3"
+   }
+  },
+  {
+   "command": "occurrence.ground",
+   "params": {
+    "occurrence": "Chassis:1",
+    "grounded": true
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Hopper tip",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      -3300,
+      0,
+      1400
+     ],
+     "z": [
+      0,
+      -1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Hopper",
+     "point": [
+      -3300,
+      0,
+      1400
+     ],
+     "z": [
+      0,
+      -1,
+      0
+     ]
+    },
+    "limits": [
+     [
+      0,
+      50
+     ]
+    ]
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Drum spin",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      5200,
+      0,
+      600
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Collector drum",
+     "point": [
+      5200,
+      0,
+      600
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Wheel L1",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      2700,
+      1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Wheel L1",
+     "point": [
+      2700,
+      1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Wheel R1",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      2700,
+      -1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Wheel R1",
+     "point": [
+      2700,
+      -1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Wheel L2",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      -600,
+      1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Wheel L2",
+     "point": [
+      -600,
+      1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Wheel R2",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      -600,
+      -1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Wheel R2",
+     "point": [
+      -600,
+      -1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Wheel L3",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      -2200,
+      1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Wheel L3",
+     "point": [
+      -2200,
+      1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Wheel R3",
+    "flip": true,
+    "a": {
+     "occurrence": "Chassis",
+     "point": [
+      -2200,
+      -1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Wheel R3",
+     "point": [
+      -2200,
+      -1150,
+      650.0
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Wheel L1",
+    "b": "Wheel R1",
+    "ratio": 1
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Wheel L1",
+    "b": "Wheel L2",
+    "ratio": 1
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Wheel L1",
+    "b": "Wheel R2",
+    "ratio": 1
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Wheel L1",
+    "b": "Wheel L3",
+    "ratio": 1
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Wheel L1",
+    "b": "Wheel R3",
+    "ratio": 1
+   }
+  }
+ ]
+}

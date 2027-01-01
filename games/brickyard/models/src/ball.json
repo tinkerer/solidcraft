@@ -1,0 +1,51 @@
+{
+ "title": "Brickyard ball",
+ "generator": "games/tools/build_models.py (brickyard.ball)",
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "BD",
+    "expression": "16 mm",
+    "comment": "ball diameter"
+   }
+  },
+  {
+   "command": "solid.sphere",
+   "params": {
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "radius": "BD/2",
+    "body_name": "Ball",
+    "name": "Ball"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Ball"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Ball"
+    ],
+    "color": "#c9ced6",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 1.0,
+     "roughness": 0.15,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

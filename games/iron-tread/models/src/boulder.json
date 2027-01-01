@@ -1,0 +1,269 @@
+{
+ "title": "Iron Tread boulder",
+ "generator": "games/tools/build_models.py (iron_tread.rock)",
+ "commands": [
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      1,
+      0
+     ]
+    },
+    "name": "Rock section 1"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      1400.164,
+      0
+     ],
+     [
+      1043.976,
+      673.846
+     ],
+     [
+      179.906,
+      784.843
+     ],
+     [
+      -801.391,
+      1067.73
+     ],
+     [
+      -1100.539,
+      308.126
+     ],
+     [
+      -1121.61,
+      -314.025
+     ],
+     [
+      -749.157,
+      -998.138
+     ],
+     [
+      210.105,
+      -916.586
+     ],
+     [
+      938.547,
+      -605.796
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      700
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      1,
+      0
+     ]
+    },
+    "name": "Rock section 2"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      1072.539,
+      323.419
+     ],
+     [
+      499.719,
+      716.556
+     ],
+     [
+      -236.563,
+      1102.269
+     ],
+     [
+      -824.299,
+      570.296
+     ],
+     [
+      -1006.672,
+      -0.777
+     ],
+     [
+      -1080.15,
+      -750.148
+     ],
+     [
+      -166.567,
+      -784.646
+     ],
+     [
+      580.457,
+      -828.743
+     ],
+     [
+      1161.535,
+      -348.225
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      1500
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      1,
+      0
+     ]
+    },
+    "name": "Rock section 3"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      334.69,
+      291.003
+     ],
+     [
+      34.465,
+      399.813
+     ],
+     [
+      -250.265,
+      292.628
+     ],
+     [
+      -399.764,
+      85.191
+     ],
+     [
+      -490.043,
+      -200.372
+     ],
+     [
+      -149.186,
+      -280.797
+     ],
+     [
+      125.79,
+      -374.47
+     ],
+     [
+      426.989,
+      -244.705
+     ],
+     [
+      367.324,
+      31.708
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.loft",
+   "params": {
+    "sections": [
+     {
+      "sketch": "Rock section 1"
+     },
+     {
+      "sketch": "Rock section 2"
+     },
+     {
+      "sketch": "Rock section 3"
+     }
+    ],
+    "operation": "new",
+    "body_name": "Boulder",
+    "name": "Boulder"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Granite",
+    "density_g_cm3": 2.7
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Boulder"
+    ],
+    "material": "Granite"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Boulder"
+    ],
+    "color": "#7d776c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

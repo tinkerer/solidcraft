@@ -1,0 +1,535 @@
+{
+ "title": "Foundry Front factory",
+ "generator": "games/tools/build_models.py (foundry_front.factory)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 26000,
+    "width": 18000,
+    "height": 300,
+    "operation": "new",
+    "corner": [
+     -13000,
+     -9000,
+     -300
+    ],
+    "body_name": "Slab",
+    "name": "Slab"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 24000,
+    "width": 16000,
+    "height": 9000,
+    "operation": "new",
+    "corner": [
+     -12000,
+     -8000,
+     0
+    ],
+    "body_name": "Hall",
+    "name": "Hall"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      0,
+      0,
+      0
+     ]
+    ],
+    "thickness": 300,
+    "name": "Hall walls",
+    "body": "Hall"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1000,
+    "width": 7000,
+    "height": 6500,
+    "operation": "cut",
+    "corner": [
+     11400,
+     -3500,
+     0
+    ],
+    "targets": [
+     "Hall"
+    ],
+    "name": "Bay door"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 12000,
+    "width": 1500,
+    "height": 600,
+    "operation": "cut",
+    "corner": [
+     -6000,
+     -750,
+     8550
+    ],
+    "targets": [
+     "Hall"
+    ],
+    "name": "Roof light"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 23400,
+    "width": 500,
+    "height": 400,
+    "operation": "new",
+    "corner": [
+     -11700,
+     7200,
+     6000
+    ],
+    "body_name": "Rail L",
+    "name": "Rail L"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 23400,
+    "width": 500,
+    "height": 400,
+    "operation": "new",
+    "corner": [
+     -11700,
+     -7700,
+     6000
+    ],
+    "body_name": "Rail R",
+    "name": "Rail R"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 400,
+    "width": 15400,
+    "height": 900,
+    "operation": "new",
+    "corner": [
+     -900,
+     -7700,
+     6400
+    ],
+    "body_name": "Girder A",
+    "name": "Girder A"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 400,
+    "width": 15400,
+    "height": 900,
+    "operation": "join",
+    "corner": [
+     500,
+     -7700,
+     6400
+    ],
+    "targets": [
+     "Girder A"
+    ],
+    "name": "Girder B"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 2600,
+    "width": 500,
+    "height": 400,
+    "operation": "join",
+    "corner": [
+     -1300,
+     7200,
+     6400
+    ],
+    "targets": [
+     "Girder A"
+    ],
+    "name": "End truck L"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 2600,
+    "width": 500,
+    "height": 400,
+    "operation": "join",
+    "corner": [
+     -1300,
+     -7700,
+     6400
+    ],
+    "targets": [
+     "Girder A"
+    ],
+    "name": "End truck R"
+   }
+  },
+  {
+   "command": "body.rename",
+   "params": {
+    "body": "Girder A",
+    "name": "Bridge"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1800,
+    "width": 1600,
+    "height": 700,
+    "operation": "new",
+    "corner": [
+     -900,
+     -800,
+     7300
+    ],
+    "body_name": "Trolley",
+    "name": "Trolley"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 700,
+    "width": 500,
+    "height": 900,
+    "operation": "new",
+    "corner": [
+     -350,
+     -250,
+     3200
+    ],
+    "body_name": "Hook block",
+    "name": "Hook block"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Slab",
+     "Hall"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Rail L",
+     "Rail R",
+     "Bridge",
+     "Trolley",
+     "Hook block"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Slab"
+    ],
+    "color": "#6f6d68",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Hall"
+    ],
+    "color": "#b9b3a6",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.85,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Rail L",
+     "Rail R"
+    ],
+    "color": "#55585c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.8,
+     "roughness": 0.4,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Bridge"
+    ],
+    "color": "#e0b020",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.3,
+     "roughness": 0.5,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Trolley",
+     "Hook block"
+    ],
+    "color": "#c03a2b",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.3,
+     "roughness": 0.5,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Building",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Slab",
+     "Hall",
+     "Rail L",
+     "Rail R"
+    ],
+    "component": "Building"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Crane bridge",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Bridge"
+    ],
+    "component": "Crane bridge"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Crane trolley",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Trolley"
+    ],
+    "component": "Crane trolley"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Crane hook",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hook block"
+    ],
+    "component": "Crane hook"
+   }
+  },
+  {
+   "command": "occurrence.ground",
+   "params": {
+    "occurrence": "Building:1",
+    "grounded": true
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "slider",
+    "name": "Bridge travel",
+    "flip": true,
+    "a": {
+     "occurrence": "Building",
+     "point": [
+      0,
+      0,
+      6400
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Crane bridge",
+     "point": [
+      0,
+      0,
+      6400
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "limits": [
+     [
+      -10300,
+      10300
+     ]
+    ]
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "slider",
+    "name": "Trolley travel",
+    "flip": true,
+    "a": {
+     "occurrence": "Crane bridge",
+     "point": [
+      0,
+      0,
+      7300
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Crane trolley",
+     "point": [
+      0,
+      0,
+      7300
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "limits": [
+     [
+      -6350,
+      6350
+     ]
+    ]
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "slider",
+    "name": "Hook lift",
+    "flip": true,
+    "a": {
+     "occurrence": "Crane trolley",
+     "point": [
+      0,
+      0,
+      3200
+     ],
+     "z": [
+      0,
+      0,
+      1
+     ]
+    },
+    "b": {
+     "occurrence": "Crane hook",
+     "point": [
+      0,
+      0,
+      3200
+     ],
+     "z": [
+      0,
+      0,
+      1
+     ]
+    },
+    "limits": [
+     [
+      -3000,
+      2200
+     ]
+    ]
+   }
+  }
+ ]
+}
