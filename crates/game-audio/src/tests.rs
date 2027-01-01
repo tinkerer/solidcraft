@@ -27,7 +27,7 @@ fn wav(format: u16, channels: u16, rate: u32, bits: u16, data: &[u8]) -> Vec<u8>
     v.extend_from_slice(&format.to_le_bytes());
     v.extend_from_slice(&channels.to_le_bytes());
     v.extend_from_slice(&rate.to_le_bytes());
-    v.extend_from_slice(&(rate * u32::from(bits / 8) * u32::from(channels)).to_le_bytes());
+    v.extend_from_slice(&rate.wrapping_mul(u32::from(bits / 8) * u32::from(channels)).to_le_bytes());
     v.extend_from_slice(&((bits / 8) * channels).to_le_bytes());
     v.extend_from_slice(&bits.to_le_bytes());
     // An unknown chunk between fmt and data is skipped.
