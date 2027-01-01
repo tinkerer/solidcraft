@@ -15,7 +15,7 @@ The plan is [GameEngine.md](../../../GameEngine.md). Each workstream keeps its p
 | 8 | [Build pipeline](build.md) | `crates/game-build` and `solidcraft-cli game build`: bake CAD, pack `.scgame`, emit native and web players. | not started |
 | 9 | [Standalone player](player.md) | `apps/solidcraft-player`: runs a built game natively (winit + wgpu) and on the web (wasm). | not started |
 | 10 | [ERP economy](erp.md) | `crates/game-erp`: BOMs from assemblies, inventory, work orders, routings, factory simulation. | not started |
-| 11 | [CAD assets for the games](cad-assets.md) | `games/*/models`: the real CAD designs (tanks, paddles, factories) built with SolidCraft itself. | not started |
+| 11 | [CAD assets for the games](cad-assets.md) | `games/*/models`: the real CAD designs (tanks, paddles, factories) built with SolidCraft itself. | v0 done: 15 designs built and checked |
 | 12 | [Physics bridge](physics.md) | `crates/game-physics`: game-core components on the Play-mode physics crate. | not started |
 | 13 | [Editor in the app](editor-integration.md) | The Game workspace in `ui-egui`, the three windows on desktop and in the browser, commands and schemas. | not started |
 | 14 | [Brickyard (brick-breaker)](games/brickyard.md) | `games/brickyard`: brick-breaker with parametric CAD paddle, ball and bricks. | not started |
