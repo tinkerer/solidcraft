@@ -14,6 +14,7 @@ use solidcraft_game_core::{
 
 use crate::convert::{finite, inverse, pose, same_place, transform, vec3, vector};
 use crate::requests::{self, JointDrive, RaycastRequest, Request};
+use crate::scene_joint::{SceneJointSpec, x_onto};
 use crate::shapes::{self, Piece};
 use crate::vehicle::{Motor, Vehicle};
 
@@ -129,19 +130,137 @@ struct Built {
     colliders: usize,
 }
 
-/// Pairs of bodies of one articulated object never touch: their designs were built to fit.
-struct SameObject;
+/// A joint placed in the scene (see [`crate::scene_joint`]), on its child object's body.
+struct SceneJoint {
+    joint: Joint,
+    /// The top of the chain the joint hangs from (the tank, the crane): behaviours and vehicles
+    /// name the joint on it too.
+    root: ObjectId,
+    signature: String,
+    child_handle: RigidBodyHandle,
+    parent_handle: Option<RigidBodyHandle>,
+    /// The fixed body a joint to the world hangs from.
+    anchor: Option<RigidBodyHandle>,
+}
 
-impl PhysicsHooks for SameObject {
+/// Where a scene joint was first built, so it keeps its zero and limits when it is built again.
+#[derive(Clone)]
+struct Rest {
+    signature: String,
+    frame_a: Pose,
+    frame_b: Pose,
+    anchor_at: Pose,
+}
+
+/// Pairs of bodies that never touch: the parts of one articulated object (their designs were
+/// built to fit), and the bodies of one chain of scene joints.
+struct Filter<'a> {
+    groups: &'a BTreeMap<RigidBodyHandle, ObjectId>,
+}
+
+impl PhysicsHooks for Filter<'_> {
     fn filter_contact_pair(&self, context: &PairFilterContext) -> Option<SolverFlags> {
-        if let (Some(a), Some(b)) = (context.rigid_body1, context.rigid_body2)
-            && a != b
-            && let (Some(a), Some(b)) = (context.bodies.get(a), context.bodies.get(b))
-            && a.user_data == b.user_data
+        if let (Some(ha), Some(hb)) = (context.rigid_body1, context.rigid_body2)
+            && ha != hb
         {
-            return None;
+            if let (Some(a), Some(b)) = (context.bodies.get(ha), context.bodies.get(hb))
+                && a.user_data == b.user_data
+            {
+                return None;
+            }
+            if let (Some(a), Some(b)) = (self.groups.get(&ha), self.groups.get(&hb))
+                && a == b
+            {
+                return None;
+            }
         }
         Some(SolverFlags::COMPUTE_RIGID_IMPULSES)
+    }
+}
+
+/// How long the rigid running gear takes to close on the speed and turn rate asked of it, s.
+const GEAR_RESPONSE: f64 = 0.15;
+
+/// A vehicle's push, turn and sideways grip for this step (scene space, N and N·m).
+fn rigid_gear(v: &Vehicle, body: &rp::RigidBody, drive: f64, steer: f64, dt: f64) -> (rp::Vector, rp::Vector, rp::Vector) {
+    let r = body.position().rotation;
+    let forward = r * vector(v.forward).normalize_or_zero();
+    let up = r * vector(v.up).normalize_or_zero();
+    let mass = f64::from(body.mass());
+    let linvel = body.linvel();
+    let along = f64::from(linvel.dot(forward));
+    let tau = GEAR_RESPONSE.max(2.0 * dt);
+    let push = if v.max_speed > 0.0 {
+        let top = if drive >= 0.0 {
+            v.max_speed
+        } else if v.reverse_speed > 0.0 {
+            v.reverse_speed
+        } else {
+            v.max_speed
+        };
+        let want = drive * top;
+        (mass * (want - along) / tau).clamp(-v.force.abs(), v.force.abs())
+    } else {
+        drive * v.force
+    };
+    // Steer +1 turns right: clockwise about up.
+    let turn = if v.max_turn_rate > 0.0 {
+        let spin = f64::from(body.angvel().dot(up));
+        let want = -steer * v.max_turn_rate;
+        let inertia = body.mass_properties().local_mprops.principal_inertia();
+        let about_up = f64::from(inertia.x.max(inertia.y).max(inertia.z));
+        (about_up * (want - spin) / tau).clamp(-v.torque.abs(), v.torque.abs())
+    } else {
+        -steer * v.torque
+    };
+    let sideways = linvel - forward * linvel.dot(forward) - up * linvel.dot(up);
+    let grip_most = v.grip.clamp(0.0, 1.0) * v.force.abs();
+    let side = if grip_most > 0.0 {
+        let want = sideways * (-(mass / tau) as f32);
+        let n = f64::from(want.length());
+        if n > grip_most { want * (grip_most / n) as f32 } else { want }
+    } else {
+        rp::Vector::ZERO
+    };
+    let ok = |x: f64| if x.is_finite() { x as f32 } else { 0.0 };
+    let side = if side.is_finite() { side } else { rp::Vector::ZERO };
+    (forward * ok(push), up * ok(turn), side)
+}
+
+/// A joint's value now: how far its child has turned (or slid) from the pose it was built in.
+fn joint_reading(bodies: &rp::RigidBodySet, j: &Joint) -> Option<f64> {
+    let axis = j.axis?;
+    let (a, b) = (bodies.get(j.a)?, bodies.get(j.b)?);
+    let apart = (*a.position() * j.frame_a).inv_mul(&(*b.position() * j.frame_b));
+    let turned = apart.rotation.to_scaled_axis();
+    let now = match axis {
+        JointAxis::LinX => f64::from(apart.translation.x),
+        JointAxis::LinY => f64::from(apart.translation.y),
+        JointAxis::LinZ => f64::from(apart.translation.z),
+        JointAxis::AngX => f64::from(turned.x),
+        JointAxis::AngY => f64::from(turned.y),
+        JointAxis::AngZ => f64::from(turned.z),
+    };
+    now.is_finite().then_some(if angular(axis) { nearest_turn(j.value, now) } else { now })
+}
+
+/// Sets one joint's motor for the coming substep.
+fn set_motor(joints: &mut rp::ImpulseJointSet, j: &Joint, firmness: f32) {
+    let Some(axis) = j.axis else { return };
+    let (rate, max_force) = match j.drive {
+        JointDrive::Free => (None, None),
+        JointDrive::Velocity { rate, max_force } => (Some(rate), max_force),
+        JointDrive::Position { target, max_force } => {
+            let target = j.limits.map_or(target, |l| target.clamp(l[0], l[1]));
+            (Some((POSITION_GAIN * (target - j.value)).clamp(-POSITION_MAX_RATE, POSITION_MAX_RATE)), max_force)
+        }
+    };
+    let Some(joint) = joints.get_mut(j.handle, rate.is_some()) else { return };
+    match rate {
+        Some(rate) => {
+            joint.data.set_motor(axis, 0.0, rate as f32, 0.0, firmness).set_motor_max_force(axis, max_force.map_or(f32::MAX, |f| f as f32));
+        }
+        None => joint.data.motor_axes.remove(JointAxesMask::from(axis)),
     }
 }
 
@@ -151,7 +270,12 @@ pub struct PhysicsSystem {
     settings: PhysicsSettings,
     world: PhysicsWorld,
     models: BTreeMap<String, BakedModel>,
+    /// Friction and restitution by game material id, for colliders that set neither.
+    materials: BTreeMap<String, (f64, f64)>,
     bodies: BTreeMap<ObjectId, Built>,
+    scene_joints: BTreeMap<ObjectId, SceneJoint>,
+    rest: BTreeMap<ObjectId, Rest>,
+    groups: BTreeMap<RigidBodyHandle, ObjectId>,
     vehicles: BTreeMap<ObjectId, (f64, f64)>,
     touching: BTreeMap<(ObjectId, ObjectId), f64>,
     inside: BTreeSet<(ObjectId, ObjectId)>,
@@ -259,7 +383,11 @@ impl PhysicsSystem {
             settings,
             world,
             models: BTreeMap::new(),
+            materials: BTreeMap::new(),
             bodies: BTreeMap::new(),
+            scene_joints: BTreeMap::new(),
+            rest: BTreeMap::new(),
+            groups: BTreeMap::new(),
             vehicles: BTreeMap::new(),
             touching: BTreeMap::new(),
             inside: BTreeSet::new(),
@@ -286,6 +414,21 @@ impl PhysicsSystem {
     pub fn add_model_for(&mut self, cad: &CadModel, model: BakedModel) -> Result<(), GameError> {
         model.validate()?;
         self.models.insert(model_key(cad), model);
+        Ok(())
+    }
+
+    /// How a game material touches things: its friction (0 to 10) and restitution (0 to 1), used
+    /// for every collider on an object with that material (or whose body's object has it) that
+    /// sets neither itself. A host reads them from the game's material files (which take them
+    /// from the CAD material). Bad numbers are refused.
+    pub fn add_contact_material(&mut self, id: &str, friction: f64, restitution: f64) -> Result<(), GameError> {
+        if !(friction.is_finite() && restitution.is_finite()) {
+            return Err(GameError::NotFinite { field: "contact material" });
+        }
+        if self.materials.len() >= 10_000 && !self.materials.contains_key(id) {
+            return Err(GameError::Invalid("more than 10 000 contact materials".into()));
+        }
+        self.materials.insert(id.chars().take(256).collect(), (friction.clamp(0.0, 10.0), restitution.clamp(0.0, 1.0)));
         Ok(())
     }
 
@@ -366,9 +509,10 @@ impl PhysicsSystem {
         if !valid {
             return Err(GameError::NotFinite { field: "joint drive" });
         }
-        let built = self.bodies.get_mut(&id).ok_or(GameError::NoObject(id))?;
-        let j =
-            built.joints.iter_mut().find(|j| j.name == joint).ok_or_else(|| GameError::Invalid(format!("object {} has no joint {joint:?}", id.0)))?;
+        if !self.bodies.contains_key(&id) {
+            return Err(GameError::NoObject(id));
+        }
+        let j = self.joint_mut(id, joint).ok_or_else(|| GameError::Invalid(format!("object {} has no joint {joint:?}", id.0)))?;
         if j.axis.is_none() {
             return Err(GameError::Invalid(format!("joint {joint:?} is rigid and cannot be driven")));
         }
@@ -376,16 +520,38 @@ impl PhysicsSystem {
         Ok(())
     }
 
-    /// An object's kept joints and their values.
-    pub fn joints(&self, id: ObjectId) -> Vec<JointInfo> {
-        self.bodies.get(&id).map_or_else(Vec::new, |b| {
-            b.joints.iter().map(|j| JointInfo { name: j.name.clone(), kind: j.kind.clone(), value: j.value, limits: j.limits }).collect()
-        })
+    /// The joints an object drives: those its design kept, the scene joint on its own body, and
+    /// the scene joints of the chain it heads.
+    fn joints_of(&self, id: ObjectId) -> impl Iterator<Item = &Joint> + '_ {
+        let kept = self.bodies.get(&id).into_iter().flat_map(|b| b.joints.iter());
+        let placed = self.scene_joints.iter().filter(move |(child, s)| **child == id || s.root == id).map(|(_, s)| &s.joint);
+        kept.chain(placed)
     }
 
-    /// One kept joint's value: rad for a turning joint, m for a sliding one.
+    fn joint_mut(&mut self, id: ObjectId, name: &str) -> Option<&mut Joint> {
+        if let Some(b) = self.bodies.get_mut(&id)
+            && let Some(at) = b.joints.iter().position(|j| j.name == name)
+        {
+            return b.joints.get_mut(at);
+        }
+        if let Some(s) = self.scene_joints.get(&id)
+            && s.joint.name == name
+        {
+            return self.scene_joints.get_mut(&id).map(|s| &mut s.joint);
+        }
+        self.scene_joints.values_mut().find(|s| s.root == id && s.joint.name == name).map(|s| &mut s.joint)
+    }
+
+    /// An object's joints and their values: the ones its design kept, the scene joint on its
+    /// body and those of the chain it heads.
+    pub fn joints(&self, id: ObjectId) -> Vec<JointInfo> {
+        self.joints_of(id).map(|j| JointInfo { name: j.name.clone(), kind: j.kind.clone(), value: j.value, limits: j.limits }).collect()
+    }
+
+    /// One joint's value (as [`PhysicsSystem::joints`] finds it): rad for a turning joint, m for
+    /// a sliding one.
     pub fn joint_value(&self, id: ObjectId, joint: &str) -> Option<f64> {
-        self.bodies.get(&id)?.joints.iter().find(|j| j.name == joint).map(|j| j.value)
+        self.joints_of(id).find(|j| j.name == joint).map(|j| j.value)
     }
 
     /// Where each part of an articulated object is (scene space), by its path in the design:
@@ -437,14 +603,21 @@ impl PhysicsSystem {
     fn clear(&mut self) {
         let settings = self.settings.clone();
         let models = std::mem::take(&mut self.models);
+        let materials = std::mem::take(&mut self.materials);
         let (warned, notes) = (std::mem::take(&mut self.warned), std::mem::take(&mut self.notes));
         *self = PhysicsSystem::new(settings);
         self.models = models;
+        self.materials = materials;
         self.warned = warned;
         self.notes = notes;
     }
 
     fn remove(&mut self, id: ObjectId) {
+        if let Some(s) = self.scene_joints.remove(&id)
+            && let Some(anchor) = s.anchor
+        {
+            self.world.remove_body(anchor);
+        }
         if let Some(b) = self.bodies.remove(&id) {
             for p in &b.parts {
                 self.world.remove_body(p.handle);
@@ -462,7 +635,8 @@ impl PhysicsSystem {
         parts.push(json!([owner.0, format!("{kind:?}"), body.map(|b| (b.mass, b.linear_damping, b.angular_damping, b.gravity_scale)), scale]));
         for id in attached {
             let Some(o) = scene.get(*id) else { continue };
-            let shape: Vec<&Component> = o.components.iter().filter(|c| matches!(c, Component::Collider(_) | Component::CadModel(_))).collect();
+            let shape: Vec<&Component> =
+                o.components.iter().filter(|c| matches!(c, Component::Collider(_) | Component::CadModel(_) | Component::Material(_))).collect();
             // A collider below the owner keeps its place on the body: its chain of local
             // transforms is part of what the body is.
             let mut chain = Vec::new();
@@ -639,15 +813,23 @@ impl PhysicsSystem {
             self.settings.density
         };
         let settings = self.settings.clone();
+        let material_of = |id: ObjectId| -> Option<(f64, f64)> {
+            let own = |o: &GameObject| o.components.iter().find_map(|c| if let Component::Material(m) = c { Some(m.id.clone()) } else { None });
+            let id = world.scene.get(id).and_then(own).or_else(|| world.scene.get(owner).and_then(own))?;
+            self.materials.get(&id).copied()
+        };
         let make = |object: ObjectId, piece: &Piece, spec: &solidcraft_game_core::Collider, hooks: bool| -> ColliderBuilder {
-            let friction = spec.friction.filter(|f| f.is_finite()).unwrap_or(settings.friction).clamp(0.0, 10.0);
-            let restitution = spec.restitution.filter(|r| r.is_finite()).unwrap_or(settings.restitution).clamp(0.0, 1.0);
+            let contact = material_of(object);
+            let friction = spec.friction.filter(|f| f.is_finite()).or(contact.map(|c| c.0)).unwrap_or(settings.friction).clamp(0.0, 10.0);
+            let restitution = spec.restitution.filter(|r| r.is_finite()).or(contact.map(|c| c.1)).unwrap_or(settings.restitution).clamp(0.0, 1.0);
             let density = if spec.trigger { 0.0 } else { density_of(piece).clamp(0.0, 1.0e6) };
             let mut b = ColliderBuilder::new(piece.shape.clone())
                 .position(piece.at)
                 .user_data(u128::from(object.0))
                 .friction(friction as f32)
                 .restitution(restitution as f32)
+                // As game materials combine them: a bouncy ball bounces off anything.
+                .restitution_combine_rule(rp::CoefficientCombineRule::Max)
                 .density(density as f32)
                 .sensor(spec.trigger);
             if spec.trigger {
@@ -660,7 +842,8 @@ impl PhysicsSystem {
         };
         let total_colliders: usize = self.bodies.values().map(|b| b.colliders).sum();
         let mut count = 0usize;
-        let hooks = articulated.is_some();
+        // Every collider asks the filter: a body may join a chain of scene joints at any time.
+        let hooks = true;
         let mut built_colliders = Vec::new();
         for (object, piece, spec) in &pieces {
             built_colliders.push((make(*object, piece, spec, hooks), handle));
@@ -677,6 +860,19 @@ impl PhysicsSystem {
             }
             self.world.insert_collider(c, Some(parent));
             count += 1;
+        }
+
+        // A moving body with nothing solid on it (a joint's pivot, a wheel drawn but not touching)
+        // still needs a mass: its own, or a kilogram.
+        if kind == BodyKind::Dynamic
+            && !pieces.iter().any(|(_, _, s)| !s.trigger)
+            && part_pieces.iter().flatten().all(|(_, s)| s.trigger)
+            && let Some(b) = self.world.bodies.get_mut(handle)
+        {
+            let m = mass_total.unwrap_or(1.0) as f32;
+            // As a ball of 0.3 m: enough to turn on its joint without flying round it.
+            let inertia = 0.4 * m * 0.09;
+            b.set_additional_mass_properties(rp::MassProperties::new(rp::Vector::ZERO, m, rp::Vector::splat(inertia)), true);
         }
 
         // Joints between the parts.
@@ -776,6 +972,7 @@ impl PhysicsSystem {
             }
             self.build(world, cache, *owner, *kind, attached, signature);
         }
+        self.sync_scene_joints(world);
         // Follow the scene: kinematic bodies every step, the others when a behaviour moved them.
         for (id, b) in &mut self.bodies {
             let Some(now) = cache.get(*id) else { continue };
@@ -878,7 +1075,7 @@ impl PhysicsSystem {
     }
 
     /// Vehicle inputs become joint drives or pushes.
-    fn drive_vehicles(&mut self, world: &World) {
+    fn drive_vehicles(&mut self, world: &World, dt: f64) {
         let ids: Vec<ObjectId> = self.bodies.keys().copied().collect();
         for id in ids {
             let Some(o) = world.scene.get(id) else { continue };
@@ -899,11 +1096,9 @@ impl PhysicsSystem {
                 let Some(b) = self.bodies.get(&id) else { continue };
                 let handle = b.handle;
                 if let Some(body) = self.world.bodies.get_mut(handle) {
-                    let r = body.position().rotation;
-                    let forward = r * vector(v.forward).normalize_or_zero();
-                    let up = r * vector(v.up).normalize_or_zero();
-                    body.add_force(forward * (drive.clamp(-1.0, 1.0) * v.force) as f32, true);
-                    body.add_torque(up * (-steer.clamp(-1.0, 1.0) * v.torque) as f32, true);
+                    let (push, turn, side) = rigid_gear(&v, body, drive.clamp(-1.0, 1.0), steer.clamp(-1.0, 1.0), dt);
+                    body.add_force(push + side, true);
+                    body.add_torque(turn, true);
                     self.forced.push(handle);
                 }
             }
@@ -913,51 +1108,167 @@ impl PhysicsSystem {
     /// Sets each joint motor for the coming step.
     fn motors(&mut self, dt: f64) {
         let firmness = (MOTOR_FIRMNESS / dt) as f32;
-        for b in self.bodies.values() {
-            for j in &b.joints {
-                let Some(axis) = j.axis else { continue };
-                let (rate, max_force) = match j.drive {
-                    JointDrive::Free => (None, None),
-                    JointDrive::Velocity { rate, max_force } => (Some(rate), max_force),
-                    JointDrive::Position { target, max_force } => {
-                        let target = j.limits.map_or(target, |l| target.clamp(l[0], l[1]));
-                        (Some((POSITION_GAIN * (target - j.value)).clamp(-POSITION_MAX_RATE, POSITION_MAX_RATE)), max_force)
-                    }
-                };
-                let Some(joint) = self.world.impulse_joints.get_mut(j.handle, rate.is_some()) else { continue };
-                match rate {
-                    Some(rate) => {
-                        joint
-                            .data
-                            .set_motor(axis, 0.0, rate as f32, 0.0, firmness)
-                            .set_motor_max_force(axis, max_force.map_or(f32::MAX, |f| f as f32));
-                    }
-                    None => joint.data.motor_axes.remove(JointAxesMask::from(axis)),
-                }
-            }
+        for j in self.bodies.values().flat_map(|b| b.joints.iter()).chain(self.scene_joints.values().map(|s| &s.joint)) {
+            set_motor(&mut self.world.impulse_joints, j, firmness);
         }
     }
 
     /// Reads each joint's value off its bodies.
     fn read_joints(&mut self) {
-        for b in self.bodies.values_mut() {
-            for j in &mut b.joints {
-                let Some(axis) = j.axis else { continue };
-                let (Some(a), Some(bb)) = (self.world.bodies.get(j.a), self.world.bodies.get(j.b)) else { continue };
-                let apart = (*a.position() * j.frame_a).inv_mul(&(*bb.position() * j.frame_b));
-                let turned = apart.rotation.to_scaled_axis();
-                let now = match axis {
-                    JointAxis::LinX => f64::from(apart.translation.x),
-                    JointAxis::LinY => f64::from(apart.translation.y),
-                    JointAxis::LinZ => f64::from(apart.translation.z),
-                    JointAxis::AngX => f64::from(turned.x),
-                    JointAxis::AngY => f64::from(turned.y),
-                    JointAxis::AngZ => f64::from(turned.z),
-                };
-                if now.is_finite() {
-                    j.value = if angular(axis) { nearest_turn(j.value, now) } else { now };
+        let bodies = &self.world.bodies;
+        for j in self.bodies.values_mut().flat_map(|b| b.joints.iter_mut()).chain(self.scene_joints.values_mut().map(|s| &mut s.joint)) {
+            if let Some(v) = joint_reading(bodies, j) {
+                j.value = v;
+            }
+        }
+    }
+
+    /// Builds, keeps or drops the joints placed in the scene, after the bodies are in line.
+    fn sync_scene_joints(&mut self, world: &mut World) {
+        let mut warnings: Vec<String> = Vec::new();
+        let mut seen: BTreeSet<ObjectId> = BTreeSet::new();
+        let mut roots: BTreeMap<ObjectId, ObjectId> = BTreeMap::new();
+        for id in world.scene.hierarchy_order() {
+            let Some(o) = world.scene.get(id) else { continue };
+            let spec = match SceneJointSpec::of(o) {
+                None => continue,
+                Some(Ok(s)) if !s.enabled => continue,
+                Some(Ok(s)) => s,
+                Some(Err(e)) => {
+                    warnings.push(e);
+                    continue;
+                }
+            };
+            // An inactive object, or one without a body of its own, has no joint.
+            let Some(built) = self.bodies.get(&id) else { continue };
+            if built.kind != BodyKind::Dynamic {
+                warnings.push(format!("object {} ({}): a joint needs a dynamic rigid body; left out", id.0, o.name));
+                continue;
+            }
+            let (child_handle, scale) = (built.handle, built.scale);
+            let parent = if spec.world {
+                None
+            } else if let Some(c) = spec.connected {
+                let c = ObjectId(c);
+                if c == id || !self.bodies.contains_key(&c) {
+                    warnings.push(format!("object {} ({}): joint connected to object {}, which has no body; left out", id.0, o.name, c.0));
+                    continue;
+                }
+                Some(c)
+            } else {
+                let mut at = o.parent;
+                let mut depth = 0;
+                while let Some(p) = at.filter(|p| !self.bodies.contains_key(p)) {
+                    at = world.scene.get(p).and_then(|x| x.parent);
+                    depth += 1;
+                    if depth > solidcraft_game_core::MAX_DEPTH {
+                        at = None;
+                    }
+                }
+                at
+            };
+            let parent_handle = parent.and_then(|p| self.bodies.get(&p)).map(|b| b.handle);
+            let root = parent.map_or(id, |p| roots.get(&p).copied().unwrap_or(p));
+            roots.insert(id, root);
+            let name = spec.name_or(o);
+            let signature = serde_json::to_string(&(&spec, parent.map(|p| p.0), &name)).unwrap_or_default();
+            seen.insert(id);
+            if let Some(old) = self.scene_joints.get_mut(&id)
+                && old.signature == signature
+                && old.child_handle == child_handle
+                && old.parent_handle == parent_handle
+                && self.world.impulse_joints.get(old.joint.handle).is_some()
+            {
+                old.root = root;
+                continue;
+            }
+            let old = self.scene_joints.remove(&id);
+            if let Some(old) = &old {
+                self.world.impulse_joints.remove(old.joint.handle, true);
+                if let Some(a) = old.anchor {
+                    self.world.remove_body(a);
                 }
             }
+            let Some(axes) = free_axes(&spec.kind) else {
+                warnings.push(format!("object {} ({}): joint kind {:?} is not one physics knows; left out", id.0, o.name, spec.kind));
+                continue;
+            };
+            let Some(child_pose) = self.world.bodies.get(child_handle).map(|b| *b.position()) else { continue };
+            let rest = match self.rest.get(&id).filter(|r| r.signature == signature) {
+                Some(r) => r.clone(),
+                None => {
+                    let anchor = [spec.anchor[0] * scale[0], spec.anchor[1] * scale[1], spec.anchor[2] * scale[2]];
+                    let frame_b = Pose::from_parts(vector(anchor), crate::convert::rotation(x_onto(spec.axis)));
+                    let at = child_pose * frame_b;
+                    let frame_a = match parent_handle.and_then(|h| self.world.bodies.get(h)) {
+                        Some(p) => p.position().inv_mul(&at),
+                        None => Pose::IDENTITY,
+                    };
+                    let r = Rest { signature: signature.clone(), frame_a, frame_b, anchor_at: at };
+                    self.rest.insert(id, r.clone());
+                    r
+                }
+            };
+            let (parent_body, anchor) = match parent_handle {
+                Some(h) => (h, None),
+                None => {
+                    let a = self.world.insert_body(RigidBodyBuilder::fixed().pose(rest.anchor_at).user_data(u128::from(id.0)));
+                    (a, Some(a))
+                }
+            };
+            let locked = axes.iter().fold(JointAxesMask::LOCKED_FIXED_AXES, |m, axis| m.difference(JointAxesMask::from(*axis)));
+            let mut data =
+                GenericJointBuilder::new(locked).local_frame1(rest.frame_a).local_frame2(rest.frame_b).contacts_enabled(spec.collide).build();
+            let axis = axes.first().copied();
+            if let (Some(axis), Some(l)) = (axis, spec.limits) {
+                data.set_limits(axis, [l[0] as f32, l[1] as f32]);
+            }
+            let handle = self.world.insert_impulse_joint(parent_body, child_handle, data);
+            let drive = old.as_ref().map_or_else(|| spec.start_drive(), |o| o.joint.drive);
+            let mut joint = Joint {
+                name,
+                kind: spec.kind.clone(),
+                handle,
+                a: parent_body,
+                b: child_handle,
+                frame_a: rest.frame_a,
+                frame_b: rest.frame_b,
+                axis,
+                value: old.as_ref().map_or(0.0, |o| o.joint.value),
+                drive,
+                limits: spec.limits.filter(|_| axis.is_some()),
+            };
+            if let Some(v) = joint_reading(&self.world.bodies, &joint) {
+                joint.value = v;
+            }
+            self.scene_joints.insert(id, SceneJoint { joint, root, signature, child_handle, parent_handle, anchor });
+        }
+        let gone: Vec<ObjectId> = self.scene_joints.keys().filter(|id| !seen.contains(id)).copied().collect();
+        for id in gone {
+            // A joint switched off or taken away starts afresh (from the pose then) if it comes back.
+            self.rest.remove(&id);
+            if let Some(s) = self.scene_joints.remove(&id) {
+                self.world.impulse_joints.remove(s.joint.handle, true);
+                if let Some(a) = s.anchor {
+                    self.world.remove_body(a);
+                }
+            }
+        }
+        self.rest.retain(|id, _| world.scene.get(*id).is_some());
+        // The chains' bodies, for the contact filter.
+        self.groups.clear();
+        for (id, s) in &self.scene_joints {
+            let collide = world.scene.get(*id).and_then(SceneJointSpec::of).and_then(Result::ok).is_some_and(|spec| spec.collide);
+            if collide {
+                continue;
+            }
+            self.groups.insert(s.child_handle, s.root);
+            if let Some(p) = s.parent_handle {
+                self.groups.insert(p, s.root);
+            }
+        }
+        for w in warnings {
+            self.warn(world, w);
         }
     }
 
@@ -1084,7 +1395,7 @@ impl System for PhysicsSystem {
         for r in std::mem::take(&mut self.pending) {
             self.request(world, r);
         }
-        self.drive_vehicles(world);
+        self.drive_vehicles(world, dt);
 
         let g = world.scene.settings.gravity;
         self.world.gravity = if finite(g) { vector(g) } else { rp::Vector::ZERO };
@@ -1094,7 +1405,7 @@ impl System for PhysicsSystem {
         self.world.integration_parameters.dt = h as f32;
         for _ in 0..substeps as usize {
             self.motors(h);
-            self.world.step_with_events(&SameObject, &());
+            self.world.step_with_events(&Filter { groups: &self.groups }, &());
             self.read_joints();
         }
         for handle in std::mem::take(&mut self.forced) {

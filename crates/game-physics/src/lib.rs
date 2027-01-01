@@ -34,12 +34,14 @@
 
 mod convert;
 pub mod requests;
+mod scene_joint;
 mod shapes;
 mod system;
 mod vehicle;
 
 pub use convert::MAX_MAGNITUDE;
 pub use requests::{JointDrive, RAYCAST_HIT};
+pub use scene_joint::{JOINT_KIND, SceneJointSpec, StartDrive};
 pub use shapes::{MAX_HULL_POINTS, MAX_HULLS_PER_PART, MAX_TRIMESH_TRIANGLES};
 pub use system::{
     COLLISION_END, JointInfo, MAX_BODIES, MAX_COLLIDERS, MAX_JOINTS_PER_OBJECT, MAX_RAYCASTS_PER_STEP, PhysicsSettings, PhysicsSystem, RayHit,

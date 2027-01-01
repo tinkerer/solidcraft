@@ -272,6 +272,116 @@ fn vehicles_drive_joints_or_push_their_body() {
     assert!(w[2] < 0.0, "steering right turns clockwise seen from above: {w:?}");
 }
 
+fn joint(data: serde_json::Value) -> Component {
+    Component::Custom { kind: crate::JOINT_KIND.into(), data }
+}
+
+fn angle_about(q: [f64; 4], axis: usize) -> f64 {
+    2.0 * q[axis].atan2(q[3])
+}
+
+/// A hull on the ground with a turret pivot (jointed to the hull), a gun pivot (jointed to the
+/// turret) and two wheel pivots with no collider of their own: a tank built from scene objects.
+fn rig_tank() -> Vec<GameObject> {
+    let child = |id: u64, name: &str, parent: u64, at: [f64; 3]| {
+        let mut o = GameObject::new(ObjectId(id), name).at(Transform::from_translation(at));
+        o.parent = Some(ObjectId(parent));
+        o
+    };
+    let mut hull_box = child(3, "Hull collider", 2, [0.0, 0.0, 0.5]).with(cuboid([2.0, 1.0, 0.5]));
+    hull_box.tags = vec!["hull".into()];
+    let vehicle = json!({"left": ["Wheel L"], "right": ["Wheel R"], "max_rate": 4.0, "force": 40000.0, "torque": 20000.0});
+    vec![
+        ground(),
+        GameObject::new(ObjectId(2), "Tank")
+            .with(body(BodyKind::Dynamic, Some(4000.0)))
+            .with(Component::Custom { kind: VEHICLE_KIND.into(), data: vehicle }),
+        hull_box,
+        child(4, "Turret pivot", 2, [0.0, 0.0, 1.0])
+            .with(body(BodyKind::Dynamic, Some(800.0)))
+            .with(cuboid([0.8, 0.6, 0.3]))
+            .with(joint(json!({"name": "Turret yaw", "axis": [0.0, 0.0, 1.0]}))),
+        child(5, "Gun pivot", 4, [0.8, 0.0, 0.2])
+            .with(body(BodyKind::Dynamic, Some(100.0)))
+            .with(joint(json!({"name": "Gun pitch", "axis": [0.0, -1.0, 0.0], "limits": [-0.1, 0.3]}))),
+        child(6, "Barrel", 5, [1.0, 0.0, 0.0]).with(cuboid([1.0, 0.08, 0.08])),
+        child(7, "Wheel L", 2, [0.0, 1.1, 0.4]).with(body(BodyKind::Dynamic, Some(50.0))).with(joint(json!({"axis": [0.0, 1.0, 0.0]}))),
+        child(8, "Wheel R", 2, [0.0, -1.1, 0.4]).with(body(BodyKind::Dynamic, Some(50.0))).with(joint(json!({"axis": [0.0, 1.0, 0.0]}))),
+    ]
+}
+
+#[test]
+fn scene_joints_link_objects_into_a_mechanism() {
+    let (mut world, mut physics) = started(rig_tank(), [0.0, 0.0, -9.81]);
+    run(&mut world, &mut physics, 30);
+    assert!(physics.notes().is_empty(), "{:?}", physics.notes());
+    let names: Vec<String> = physics.joints(ObjectId(2)).into_iter().map(|j| j.name).collect();
+    assert_eq!(names, ["Turret yaw", "Gun pitch", "Wheel L", "Wheel R"], "the chain's joints are the tank's");
+    // The hull settles on its collider; the turret rides on it without touching it.
+    let z = z_of(&world, 2);
+    assert!(z.abs() < 0.05, "the tank rests on the ground: {z}");
+
+    // A velocity drive named on the tank turns the turret pivot's object about +Z.
+    send(&mut world, "physics.joint", json!({"target": 2, "joint": "Turret yaw", "drive": "velocity", "value": 1.0, "max_force": 1.0e5}));
+    run(&mut world, &mut physics, 60);
+    let yaw = physics.joint_value(ObjectId(2), "Turret yaw").unwrap();
+    assert!((yaw - 1.0).abs() < 0.1, "1 rad/s for 1 s: {yaw}");
+    let local = angle_about(world.scene.get(ObjectId(4)).unwrap().transform.rotation, 2);
+    assert!((local - yaw).abs() < 0.02, "the pivot object shows the joint: {local} vs {yaw}");
+    // The gun is held by its limit (named on the pivot itself this time).
+    send(&mut world, "physics.joint", json!({"target": 5, "joint": "Gun pitch", "drive": "position", "value": 2.0, "max_force": 1.0e5}));
+    run(&mut world, &mut physics, 60);
+    let pitch = physics.joint_value(ObjectId(5), "Gun pitch").unwrap();
+    assert!((pitch - 0.3).abs() < 0.05, "the gun stops at its 0.3 rad limit: {pitch}");
+    let barrel = world.scene.world_transform(ObjectId(6)).unwrap().translation;
+    assert!(barrel[2] > 1.9, "raising the gun lifts the barrel: {barrel:?}");
+
+    // The vehicle drives the wheel joints (no collider: each has its own mass) and pushes the hull.
+    let x0 = world.scene.get(ObjectId(2)).unwrap().transform.translation[0];
+    send(&mut world, "physics.vehicle", json!({"target": 2, "drive": 1.0, "steer": 0.0}));
+    run(&mut world, &mut physics, 60);
+    let x1 = world.scene.get(ObjectId(2)).unwrap().transform.translation[0];
+    assert!(x1 - x0 > 0.5, "the tank moves forward: {x0} -> {x1}");
+    let wheel = physics.joint_value(ObjectId(2), "Wheel L").unwrap();
+    assert!(wheel > 2.0, "the left wheel turns forward at 4 rad/s: {wheel}");
+    let all_finite = world.scene.objects.iter().all(|o| o.transform.is_finite());
+    assert!(all_finite);
+
+    // A teleport of the tank takes its jointed parts along.
+    world.scene.get_mut(ObjectId(2)).unwrap().transform.translation = [10.0, 5.0, 0.0];
+    run(&mut world, &mut physics, 5);
+    let turret = world.scene.world_transform(ObjectId(4)).unwrap().translation;
+    assert!((turret[0] - 10.0).abs() < 0.5 && (turret[1] - 5.0).abs() < 0.5, "{turret:?}");
+}
+
+#[test]
+fn a_lever_on_a_world_joint_swings_and_throws() {
+    // A trebuchet-like beam: 4 m long on a fulcrum 0.5 m from its heavy end, linked to the world.
+    let beam = GameObject::new(ObjectId(2), "Beam")
+        .with(body(BodyKind::Dynamic, Some(50.0)))
+        .with(cuboid([2.0, 0.1, 0.1]))
+        .with(joint(json!({"kind": "revolute", "axis": [0.0, 1.0, 0.0], "anchor": [-1.5, 0.0, 0.0], "world": true})))
+        .at(Transform::from_translation([1.5, 0.0, 3.0]));
+    let mut weight = GameObject::new(ObjectId(3), "Counterweight").with(body(BodyKind::Dynamic, Some(500.0))).with(cuboid([0.3; 3]));
+    weight.transform = Transform::from_translation([-2.0, 0.0, 0.0]);
+    weight.parent = Some(ObjectId(2));
+    let weight = weight.with(joint(json!({"axis": [0.0, 1.0, 0.0], "kind": "fixed"})));
+    let (mut world, mut physics) = started(vec![ground(), beam, weight], [0.0, 0.0, -9.81]);
+    run(&mut world, &mut physics, 30);
+    assert!(physics.notes().is_empty(), "{:?}", physics.notes());
+    let tip = world.scene.world_transform(ObjectId(2)).unwrap().apply([2.0, 0.0, 0.0]);
+    assert!(tip[2] > 3.5, "the heavy end drops and the long arm swings up: {tip:?}");
+    let fulcrum_beam = world.scene.world_transform(ObjectId(2)).unwrap().apply([-1.5, 0.0, 0.0]);
+    assert!((fulcrum_beam[0]).abs() < 0.05 && (fulcrum_beam[2] - 3.0).abs() < 0.05, "the beam stays on its fulcrum: {fulcrum_beam:?}");
+    // Bad joints are warned about, not fatal.
+    let bad = GameObject::new(ObjectId(9), "Bad").with(body(BodyKind::Dynamic, None)).with(joint(json!({"axis": [0.0, 0.0, 0.0]})));
+    let odd = GameObject::new(ObjectId(10), "Odd").with(body(BodyKind::Dynamic, None)).with(joint(json!({"kind": "wobbly"})));
+    let lost = GameObject::new(ObjectId(11), "Lost").with(body(BodyKind::Dynamic, None)).with(joint(json!({"connected": 999})));
+    let (mut world, mut physics) = started(vec![ground(), bad, odd, lost], [0.0, 0.0, -9.81]);
+    run(&mut world, &mut physics, 3);
+    assert_eq!(physics.notes().len(), 3, "{:?}", physics.notes());
+}
+
 #[test]
 fn raycasts_answer_the_api_and_requests() {
     let (mut world, mut physics) = started(vec![ground(), crate_at(2, 0.5)], [0.0, 0.0, -9.81]);

@@ -45,6 +45,18 @@ pub struct Vehicle {
     pub torque: f64,
     pub forward: Vec3,
     pub up: Vec3,
+    /// With rigid running gear: when above 0, `drive` asks for a speed (drive × `max_speed`
+    /// forward, drive × `reverse_speed` back, m/s) and the push (at most `force`) holds it, the
+    /// way a tracked vehicle's transmission does; 0: `drive` is a share of `force`.
+    pub max_speed: f64,
+    /// Top speed in reverse, m/s, when `max_speed` is set (0: as `max_speed`).
+    pub reverse_speed: f64,
+    /// With rigid running gear: when above 0, `steer` asks for a turn rate (rad/s, at most
+    /// `torque`), as `max_speed` does for speed.
+    pub max_turn_rate: f64,
+    /// Tracks or tyres that do not slide sideways: up to this share (0..1) of `force` pushes
+    /// against the body's sideways speed.
+    pub grip: f64,
     /// Input actions read every step when no `physics.vehicle` request has come.
     pub drive_action: Option<String>,
     pub steer_action: Option<String>,
@@ -65,6 +77,10 @@ impl Default for Vehicle {
             torque: 0.0,
             forward: [1.0, 0.0, 0.0],
             up: [0.0, 0.0, 1.0],
+            max_speed: 0.0,
+            reverse_speed: 0.0,
+            max_turn_rate: 0.0,
+            grip: 0.0,
             drive_action: None,
             steer_action: None,
         }
@@ -85,9 +101,22 @@ impl Vehicle {
     }
 
     fn checked(self) -> Result<Vehicle, String> {
-        let numbers = [self.max_rate, self.max_steer, self.max_force, self.force, self.torque];
+        let numbers = [
+            self.max_rate,
+            self.max_steer,
+            self.max_force,
+            self.force,
+            self.torque,
+            self.max_speed,
+            self.reverse_speed,
+            self.max_turn_rate,
+            self.grip,
+        ];
         if !numbers.iter().chain(self.forward.iter()).chain(self.up.iter()).all(|v| v.is_finite() && v.abs() <= crate::convert::MAX_MAGNITUDE) {
             return Err("vehicle: every number must be finite".into());
+        }
+        if [self.max_speed, self.reverse_speed, self.max_turn_rate, self.grip].iter().any(|v| *v < 0.0) {
+            return Err("vehicle: speeds, turn rate and grip must not be negative".into());
         }
         if self.left.len() + self.right.len() + self.drive.len() + self.steer.len() > MAX_VEHICLE_JOINTS {
             return Err(format!("vehicle: more than {MAX_VEHICLE_JOINTS} joints"));
