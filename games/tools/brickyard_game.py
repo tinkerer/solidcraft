@@ -129,7 +129,8 @@ def brick_components(kind):
     return [
         cad(b["design"]),
         mat(b["material"]),
-        {"type": "collider", "shape": {"shape": "from_cad"}},
+        # Bricks are boxes: their exact collider (no bake needed), used by the ball's physics mode.
+        {"type": "collider", "shape": {"shape": "box", "half_extents": [BRICK_HALF[0], BRICK_HALF[1], 0.02]}},
         {"type": "rigid_body", "kind": "static"},
         graph("brick", hits=b["hits"], points=b["points"], shards=b["shards"], struck=0),
     ]
@@ -163,7 +164,7 @@ def prefabs():
                     "components": [
                         cad("models/paddle.sc"),
                         mat("paddle-aluminium"),
-                        {"type": "collider", "shape": {"shape": "from_cad"}},
+                        {"type": "collider", "shape": {"shape": "box", "half_extents": [PADDLE_HALF, 0.012, 0.02]}},
                         {"type": "rigid_body", "kind": "kinematic"},
                         graph("paddle", speed=0.9, limit=ARENA_HALF_X - PADDLE_HALF, pointer_span=1.4),
                     ],
@@ -184,7 +185,9 @@ def prefabs():
                         mat("ball-bearing"),
                         {"type": "collider", "shape": {"shape": "sphere", "radius": BALL_R}, "restitution": 1.0, "friction": 0.0},
                         {"type": "rigid_body", "kind": "kinematic"},
-                        ts("ball", speed=0.6, radius=BALL_R),
+                        # physics: false keeps the kinematic ball (the default); B toggles it on the
+                        # paddle, and the physics ball bounces as its CAD materials say.
+                        ts("ball", speed=0.6, radius=BALL_R, physics=False),
                     ],
                 }
             ],
@@ -276,7 +279,16 @@ def base_scene(name, rules_props, score_lit=True):
         [{"type": "camera", "projection": {"perspective": {"fov_y": 0.9}}, "near": 0.05, "far": 50.0, "priority": 1, "clear_color": [0.06, 0.07, 0.09, 1.0]}],
     )
     s.add("Sun", tf([0.0, 0.0, 2.0], quat_axis([1, 0.4, 0], 0.5)), [{"type": "light", "kind": "directional", "intensity": 20000.0, "shadows": True}])
-    s.add("Arena", tf(), [cad("models/arena.sc"), mat("concrete-floor"), {"type": "collider", "shape": {"shape": "from_cad"}}, {"type": "rigid_body", "kind": "static"}], ["arena"])
+    arena = s.add("Arena", tf(), [cad("models/arena.sc"), mat("concrete-floor"), {"type": "rigid_body", "kind": "static"}], ["arena"])
+    # The walls as boxes (exact for the arena's box walls; the floor is left out: the ball does
+    # not fall in either mode).
+    wt, wh = 0.03, 0.04
+    for wname, centre, half in (
+        ("Wall left collider", [-ARENA_HALF_X - wt / 2, 0.0, wh / 2], [wt / 2, 0.5, wh / 2]),
+        ("Wall right collider", [ARENA_HALF_X + wt / 2, 0.0, wh / 2], [wt / 2, 0.5, wh / 2]),
+        ("Wall back collider", [0.0, ARENA_TOP_Y + wt / 2, wh / 2], [ARENA_HALF_X + wt, wt / 2, wh / 2]),
+    ):
+        s.add(wname, tf(centre), [{"type": "collider", "shape": {"shape": "box", "half_extents": rnd(half)}}], ["arena"], parent=arena)
     s.instance("Paddle", "Paddle", tf([0.0, PADDLE_Y, 0.0]), prefab_components("Paddle"), ["paddle"])
     s.instance("Ball", "Ball", tf([0.0, PADDLE_Y + 0.03, BALL_R + 0.002]), prefab_components("Ball"), ["ball"])
     s.add("Rules", tf(), [ts("rules", **rules_props)], ["rules"])
@@ -329,6 +341,7 @@ def game():
             "actions": [
                 {"name": "move", "positive": ["key:Right", "key:D", "axis:pad_left_x"], "negative": ["key:Left", "key:A"]},
                 {"name": "launch", "positive": ["key:Space", "mouse:left", "pad:south"]},
+                {"name": "physics_mode", "positive": ["key:B", "pad:north"]},
                 {"name": "aim", "positive": ["pointer:x"]},
             ]
         },

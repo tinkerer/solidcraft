@@ -1,4 +1,4 @@
-// Brickyard ball: kinematic, so the game plays before the physics bridge exists.
+// Brickyard ball: kinematic by default, or a physics body in the optional physics mode.
 //
 // The ball sits on the paddle until `launch` (Space, left mouse button, pad south). It then moves
 // in straight lines on the table (+Z up, the paddle on the -Y side) and bounces off the side and
@@ -7,7 +7,15 @@
 // `struck` on its behaviour: the brick's Logic Graph (graphs/brick.json) counts its hits and
 // decides when it breaks. Past the paddle the ball is lost: `ball_lost` goes to the rules.
 //
-// Properties: speed (m/s, the rules raise it as bricks break), radius (m).
+// Physics mode (props.physics, or B / pad north while the ball sits on the paddle): the ball is a
+// dynamic body with no gravity (the table is level) and the physics bridge bounces it off the
+// walls and bricks, with the restitution of the CAD materials (steel ball, concrete walls, clay,
+// steel and glass bricks; restitutions combine by the larger). Bricks still count their hits from
+// `struck`, set here when physics reports a collision; the paddle still aims the ball by where it
+// hit; and the speed is kept within a band of the rules' speed, so a run of soft bounces does not
+// stall the game.
+//
+// Properties: speed (m/s, the rules raise it as bricks break), radius (m), physics (bool).
 // Messages in: `ball_reset` (back onto the paddle), `score` (the rules' phase: the ball serves
 // only in `play`, so the press that starts a game on the title or after the end does not serve).
 
@@ -28,7 +36,24 @@ function serve(self: Self, paddle: GameObject | null) {
   self.position = [p[0], p[1] + PADDLE_HALF[1] + r + 0.006, r + 0.002];
 }
 
+// Switches the ball between a kinematic body (moved by this script) and a dynamic one.
+function setPhysics(self: Self, on: boolean) {
+  const r = num(self.props.radius, 0.008);
+  self.state.physics = on;
+  if (on) {
+    self.setComponent({ type: "rigid_body", kind: "dynamic", mass: 0.017, gravity_scale: 0, linear_damping: 0, angular_damping: 0 });
+    // Restitution left unset: it comes from the ball's material (CAD Steel); no friction, so the
+    // ball does not pick up spin from the walls.
+    self.setComponent({ type: "collider", shape: { shape: "sphere", radius: r }, friction: 0 });
+  } else {
+    self.setComponent({ type: "rigid_body", kind: "kinematic" });
+    self.setComponent({ type: "collider", shape: { shape: "sphere", radius: r }, restitution: 1, friction: 0 });
+  }
+  world.send("hud", { slot: "mode", text: on ? "Ball: physics (B: kinematic)" : "Ball: kinematic (B: physics)" });
+}
+
 export function onStart(self: Self) {
+  setPhysics(self, self.props.physics === true);
   self.state.attached = true;
   self.state.vx = 0;
   self.state.vy = 0;
@@ -45,6 +70,61 @@ export function onMessage(self: Self, name: string, data: Json) {
     self.state.vx = 0;
     self.state.vy = 0;
     serve(self, world.find("Paddle"));
+    if (self.state.physics) physics.setVelocity(self, [0, 0, 0], [0, 0, 0]);
+  }
+}
+
+// Physics mode: what the ball touched.
+export function onCollision(self: Self, other: GameObject) {
+  if (!self.state.physics || self.state.attached) return;
+  const speed = num(self.props.speed, 0.6);
+  if (other.hasTag("brick")) {
+    if (other.alive) other.setProperty("struck", num(other.getProperty("struck"), 0) + 1);
+  } else if (other.hasTag("paddle")) {
+    // The paddle aims the ball as in kinematic mode: by where it hit.
+    const pp = other.position;
+    const r = num(self.props.radius, 0.008);
+    const t = Math.max(-1, Math.min(1, (self.position[0] - pp[0]) / (PADDLE_HALF[0] + r)));
+    const a = t * MAX_BOUNCE;
+    physics.setVelocity(self, [speed * Math.sin(a), speed * Math.cos(a), 0], [0, 0, 0]);
+    self.state.bounces = num(self.state.bounces, 0) + 1;
+  }
+}
+
+// Physics mode, in flight: keep it on the table and near the rules' speed, and see it lost.
+function stepPhysics(self: Self, paddle: GameObject | null, dt: number) {
+  const speed = num(self.props.speed, 0.6);
+  const r = num(self.props.radius, 0.008);
+  const p = self.position;
+  const last = self.state.last as number[] | undefined;
+  self.state.last = [p[0], p[1], p[2]];
+  const py = paddle ? paddle.position[1] : -0.42;
+  if (p[1] < py - LOST_BELOW || Math.abs(p[0]) > ARENA_HALF_X + 0.1 || p[1] > ARENA_TOP_Y + 0.1) {
+    self.state.attached = true;
+    serve(self, paddle);
+    physics.setVelocity(self, [0, 0, 0], [0, 0, 0]);
+    world.send("ball_lost", null);
+    return;
+  }
+  if (!last || dt <= 0) return;
+  let vx = (p[0] - last[0]) / dt;
+  let vy = (p[1] - last[1]) / dt;
+  const len = Math.sqrt(vx * vx + vy * vy);
+  const flat = Math.abs(vy) < speed * 0.2;
+  const drift = Math.abs(p[2] - (r + 0.002)) > 0.002;
+  if (len < speed * 0.7 || len > speed * 1.4 || flat || drift) {
+    if (len < 1e-6) {
+      vx = 0;
+      vy = speed;
+    }
+    const k = speed / Math.max(len, 1e-6);
+    vx *= k;
+    vy *= k;
+    if (Math.abs(vy) < speed * 0.34) {
+      vy = (vy < 0 ? -1 : 1) * speed * 0.34;
+      vx = (vx < 0 ? -1 : 1) * Math.sqrt(Math.max(0, speed * speed - vy * vy));
+    }
+    physics.setVelocity(self, [vx, vy, (r + 0.002 - p[2]) * 10], [0, 0, 0]);
   }
 }
 
@@ -65,6 +145,7 @@ export function onStep(self: Self, dt: number) {
   const r = num(self.props.radius, 0.008);
   if (self.state.attached) {
     serve(self, paddle);
+    if (input.pressed("physics_mode")) setPhysics(self, !self.state.physics);
     const phase = self.state.phase;
     if (input.pressed("launch") && (phase === undefined || phase === "play")) {
       // Off at a slight random angle, so no two serves are the same.
@@ -72,8 +153,14 @@ export function onStep(self: Self, dt: number) {
       self.state.vx = speed * Math.sin(a);
       self.state.vy = speed * Math.cos(a);
       self.state.attached = false;
+      self.state.last = undefined;
+      if (self.state.physics) physics.setVelocity(self, [self.state.vx as number, self.state.vy as number, 0], [0, 0, 0]);
       world.send("ball_served", null);
     }
+    return;
+  }
+  if (self.state.physics) {
+    stepPhysics(self, paddle, dt);
     return;
   }
   let vx = num(self.state.vx, 0);
