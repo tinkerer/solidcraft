@@ -8,6 +8,8 @@ Workstream 15 of [GameEngine.md](../../../../GameEngine.md) · [wiki home](../Ho
 
 In review (2027-01-01, branch `game/iron-tread`): playable in the native and web players. You drive the CAD heavy tank, and the turret, gun and every road wheel turn on the assembly's own joints. You fight waves of enemy tanks that have a TypeScript AI. The game has shells, hits, damage, score, a chase camera and a gunner's sight. The game itself does not need the physics bridge; the player changes it needs are in separate commits.
 
+On branch `game/physics-games` (2027-01-01) the game runs on the [physics bridge](../physics.md). Tanks drive through the vehicle helper, and their turrets, guns and road wheels turn on joint motors. Shells are physics bodies whose collisions report the hits. The obstacles and arena are static colliders, and tanks push loose supply crates about. The kinematic code is still there behind the scripts' `physics: false` property. See [Physics](#physics).
+
 ## How to play
 
 | Input | Does |
@@ -89,7 +91,28 @@ radius is the wheel centre's height above the ground, less the track. Sprockets 
 the CAD motion links' ratios, so the whole running gear turns as the assembly's
 links say.
 
-### Movement (kinematic)
+### Physics
+
+With `physics: true` on `tank.ts` and `shell.ts` (the default in `game.json`), the rig above becomes a physics mechanism. The [player](../player.md) adds the physics system because the game has rigid bodies:
+
+- **Bodies.**
+  - The tank's root is a dynamic body with the hull's and tracks' mass from the manifest, and a `Hull collider` box.
+  - Each pivot (turret, gun, sprockets, idlers, road wheels) is a dynamic body with a [scene joint](../physics.md#scene-joints) taken from the CAD joint: `Turret yaw` about +Z, `Gun pitch` about −Y with the CAD limits, and the wheels about +Y.
+  - The turret and gun get box colliders (`Turret collider`, `Barrel collider`): the same boxes the kinematic hit test uses.
+- **Driving.** The root carries a `vehicle` component (tracked). Its fields:
+  - `left` and `right` are the sprocket, idler and road-wheel joints, so the running gear turns on joint motors;
+  - `force` and `torque` come from the tank's mass (10 N/kg push, 20 N·m/kg turn);
+  - `max_speed`, `reverse_speed` and `max_turn_rate` close the loop on speed;
+  - `grip` 0.8 cancels sideways sliding.
+
+  `tank.ts` sends `physics.drive(self, throttle, -steer)` when its controls change, and reads back speed and yaw from the transform. The hull's place, its bumps into obstacles and crates and its speed on slopes are all the solver's. The wheels do not carry the hull: the hull box slides on the ground on its own friction, and the wheels turn with the tracks (see the [physics page](../physics.md#player-and-games) for why).
+- **Turret and gun.** `tank.ts` drives the `Turret yaw` and `Gun pitch` joints with `physics.driveJoint` at the same rates as before, and reads their angles back from the pivots. The joint's limit stops the gun. A knocked-out tank holds its gun at the bottom of its travel with `physics.holdJoint`.
+- **Shells.** A shell is spawned 0.8 m ahead of the muzzle, then turned into a 20 kg dynamic body with the muzzle velocity plus the tank's velocity, and a 6 cm sphere collider. The solver runs it with CCD, and gravity is the scene's. `shell.ts` answers `onCollision`: it ignores its own tank, sends `hit` to the struck tank (found from any of the rig's objects through `prefab_instance`), broadcasts `shell_hit` with the struck object and the impulse, spawns a `Blast` and despawns. The shell's impulse also shoves what it hits.
+- **Obstacles.** Bunkers and boulders are static bodies with `from_cad` colliders, built from the bake. The arena's slab and four walls are box colliders under a static body.
+- **Supply crates.** Five stacks of 1.2 m pine crates (`models/crate.sc`, a new design; 250 kg each), dynamic boxes. Tanks shove them and shells knock them about.
+- **Timing.** Scripts run before physics, so a collision reaches `shell.ts` one step after it happens.
+
+### Movement (kinematic, `physics: false`)
 
 [Physics](../physics.md) had not started when this was written, so the hull moves kinematically
 in TypeScript:
@@ -97,7 +120,7 @@ in TypeScript:
 - The hull pushes itself out of obstacle circles, other tanks and the arena wall, and loses speed when it touches them.
 - The root carries a kinematic `rigid_body` and a box `collider`, so the physics bridge can take the hull over later with the same prefab. A kinematic body still pushes dynamic ones.
 
-### Shells and hits (ray tests)
+### Shells and hits (ray tests, `physics: false`)
 
 `tank.ts` fires by spawning the `Shell` prefab at the muzzle:
 - `velocity` is along the barrel: the muzzle speed plus the tank's velocity.
@@ -245,6 +268,14 @@ the canvas once so it has the keyboard.
 - **Seen in the browser.** The web build ran in headless Chromium with the WebGL backend. It showed the heavy tank with its hull, tracks and road wheels, the enemies and the obstacles. It was driven with W, A and Q, and fired with Space. The reload gauge emptied and refilled, C switched to the gunner's sight, and enemy fire wore the armour gauge down to a knock-out (burnt paint).
 - **Next.** Hand the hull to game-physics once the bridge has a vehicle helper (joint motors on the sprockets, contacts from the CAD colliders). Use game-render in the player so the camo materials show. Use the runtime workstream's TypeScript provider when it lands, and drop this branch's.
 
+### 2027-01-01 (physics)
+
+- On branch `game/physics-games`, the tanks, shells, obstacles and crates run on the physics bridge, as described under [Physics](#physics).
+- Added `models/crate.sc` and the `crate-pine` material.
+- The turret and gun colliders are now boxes, so a shell hits them without a bake.
+- `iron_tread_drives_turns_the_turret_and_fires` now checks the same driving, turret, gun and firing under physics, with looser tolerances.
+- New test `iron_tread_shells_collide_and_tanks_push_crates`: a shell's collision names the crate it hit, and the tank shoves a stack aside.
+
 ## Needs from others
 
 - **[scripting](../scripting.md) and [player](../player.md): broadcast messages from scripts are lost in the player.**
@@ -257,7 +288,7 @@ the canvas once so it has the keyboard.
 - **[rendering](../rendering.md) and [player](../player.md)**: use `GameRenderer` in the player, so `materials/*.json` show: camo, emission on the tracers and blasts, alpha on the blast.
 - **[player](../player.md)**: pointer lock on the canvas would suit mouse aiming. The web page (and game-build's fallback `index.html`) needs the `env.__rquickjs_host_now_us` import map, or any game with TypeScript behaviours hangs on load.
 - **[scripting](../scripting.md)**: a QuickJS context kept across steps (or a compiled module cached per entry) would cut the per-step cost, which now limits the step rate on the web.
-- **[physics](../physics.md)**: a tracked-vehicle helper (drive the `Sprocket L` and `Sprocket R` joints, with contacts from the baked colliders). The prefab already has a kinematic body and a box collider.
+- ~~**[physics](../physics.md)**: a tracked-vehicle helper.~~ Done on `game/physics-games` (the vehicle helper's speed control and scene joints).
 
 ## Open questions
 

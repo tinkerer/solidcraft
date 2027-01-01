@@ -8,6 +8,8 @@ Workstream 14 of [GameEngine.md](../../../../GameEngine.md) · [wiki home](../Ho
 
 Playable: the whole game (title, 3 levels, 7 designs, 2 Logic Graphs, 3 TypeScript behaviours, 9 game materials) runs in the phase-2 standalone player, in the browser at <http://127.0.0.1:3088/game/play/brickyard/> and headlessly. Keys, serving, bricks, glass shards, score, lives, levels and the HUD all work. The mouse does not move the paddle yet: the player does not feed the pointer to the input map (see Needs from others).
 
+Physics mode (2027-01-01, branch `game/physics-games`): B (or the pad's north button) switches the ball, while it waits on the paddle, between kinematic play (the default) and a dynamic body on the [physics bridge](../physics.md). See [Physics mode](#physics-mode).
+
 ## How to play
 
 - **Left / Right** or **A / D** (or the left stick) slide the paddle. Moving the **mouse** will put the paddle under the pointer once the player feeds the pointer to `pointer:x` (see Needs from others); today it does not.
@@ -116,6 +118,20 @@ The ball and paddle are kinematic. That way the game does not depend on the phys
 - Each change lights the digits, by switching each segment's `material` between `segment-lit` and `segment-dark` and dimming lost lives. It also broadcasts `score` `{score, lives, level, phase}`, and sends two `hud` messages for the player's HUD: slot `score` ("Score 120   Lives 2   Level 1") and slot `status` (what to press on the title, after game over and after winning; empty in play).
 
 **Shard** (`scripts/shard.ts`): it flies out in a random direction, falls under gravity, skitters on the floor, spins about Z, and removes itself after `life`.
+
+### Physics mode
+
+The kinematic ball stays the default: its bounces are exact, and the game's feel (speed, angles off the paddle) is tuned in `ball.ts`. The game has had rigid bodies all along (a kinematic ball and paddle, static bricks), so the [player](../player.md) now runs the physics system for it. But kinematic and static bodies make no contacts with each other, so nothing changes in the default mode.
+
+B swaps the ball's components with `setComponent`:
+- **Physics on.** A dynamic `rigid_body` (17 g, no gravity: the table is level) and a sphere collider with no friction and no restitution of its own. The bounce then comes from the contact materials: the ball's `ball-bearing` material is CAD Steel, restitution 0.6. The bricks, paddle and walls have their own CAD materials, and the larger restitution of the two wins (the bridge's combine rule is Max).
+  - The bricks and paddle now have box colliders, and the arena has box colliders for its three walls under a static body.
+  - Served, the ball gets its speed with `physics.setVelocity`.
+  - `onCollision` counts a hit on a brick (`struck`, which the brick's Logic Graph reads), and re-aims the ball off the paddle by where it hit, as in kinematic play.
+  - Each step, `ball.ts` keeps the speed between 0.7 and 1.4 times `speed`. Without that, steel's 0.6 restitution would stall the ball. It also keeps a minimum climb angle, holds the ball on the table's plane, and detects a lost ball.
+- **Physics off.** The kinematic body and the ball's own maths again.
+
+The HUD's `mode` slot shows which mode is on.
 
 ### How the pieces talk
 
@@ -228,6 +244,11 @@ cp /tmp/brickyard-web/* /home/azureuser/solidcraft/dist/web/game/play/brickyard/
   - When the runtime agent's player (with game-script and game-logic providers) is published, rebuild with `--player`, deploy, and check keys and score in Chromium and headlessly.
   - Move the Node checks into a Rust test that plays a level headlessly.
   - Switch to collision events once game-physics lands.
+
+### 2027-01-01 (physics mode)
+
+- On branch `game/physics-games`, added physics mode (B), collider boxes for the bricks and the paddle, and box colliders for the arena walls.
+- New player test `brickyard_ball_is_kinematic_by_default_and_bounces_by_its_materials_in_physics_mode`.
 
 ## Needs from others
 

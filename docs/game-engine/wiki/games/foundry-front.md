@@ -10,6 +10,8 @@ Playable first slice (2027-01-01), branch `game/foundry-front`. You can select u
 
 It runs in a web player built from this branch (the player registers the game's Rust behaviours, draws the HUD text and reads the mouse wheel). The deploy is at `/home/azureuser/solidcraft/dist/web/game/play/foundry-front/`. The runtime agent's player with TypeScript and Logic Graphs had not been published when this was written (see Notes for the integrator).
 
+**Physics: none, on purpose** (2027-01-01). Foundry Front stays kinematic. Its units move on the RTS grid by `game-foundry`'s own maths, so that a match is deterministic for a seed and cheap with hundreds of units. Its scenes have no `rigid_body` components, so the [player](../player.md) does not add the physics system at all (it is added only for games with rigid bodies). Physics could come later for cosmetic debris; the economy and combat must stay deterministic.
+
 ## How to play
 
 - **Camera**: WASD or the arrow keys pan. Moving the pointer to a screen edge scrolls too. Q/E, `-`/`=` or the mouse wheel zoom.

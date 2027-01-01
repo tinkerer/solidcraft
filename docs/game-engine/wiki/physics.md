@@ -6,7 +6,9 @@ Workstream 12 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 ## Status
 
-Working on branch `game/physics` (2027-01-01). The crate has bodies, colliders from components and baked CAD, kept joints with limits and motors, a vehicle helper, requests from behaviours, collision and trigger events, raycasts, transform write-back and a cross-platform `deterministic` feature. 12 tests pass, and the crate builds for wasm. TypeScript, Rust behaviours and Logic Graphs can call every request. Not yet plugged into the player or the editor's Game View (see "Needs from others").
+Working on branch `game/physics` (2027-01-01). The crate has bodies, colliders from components and baked CAD, kept joints with limits and motors, a vehicle helper, requests from behaviours, collision and trigger events, raycasts, transform write-back and a cross-platform `deterministic` feature. 12 tests pass, and the crate builds for wasm. TypeScript, Rust behaviours and Logic Graphs can call every request.
+
+On branch `game/physics-games` (2027-01-01) the bridge is plugged into the standalone player, native and web, and three games use it; see [Player and games](#player-and-games). That branch also adds scene joints, speed control and grip on the vehicle helper, and contact materials from CAD materials. The editor's Game View does not run it yet.
 
 ## Design
 
@@ -30,7 +32,8 @@ Working on branch `game/physics` (2027-01-01). The crate has bodies, colliders f
   - `from_cad` takes the object's `CadModel` and its baked model (`add_model` or `add_model_for`). A moving body gets each part's baked `convex_hulls`, or the hull of its mesh. A static one gets the triangles, falling back to hulls when a part has none or more than 1 M.
   - A flat set of points gets a thin box.
 - **Mass.** If `RigidBody.mass` is set, it is shared over the solid shapes by volume. Otherwise each CAD part's baked `mass` is shared over that part's pieces. Otherwise density is 1000 kg/m³. Triggers have no mass.
-- **Contact material.** A collider's `friction` and `restitution` apply, else the settings' defaults (0.6 and 0.05, as in Play mode).
+- **Contact material.** A collider's own `friction` and `restitution` apply first. Otherwise the object's game material applies (its `Material` component, or that of the object whose body the collider rides), if the host registered it with `add_contact_material(id, friction, restitution)`; the player registers every game material from its `cad_material`'s physical properties. Otherwise the settings' defaults apply (0.6 and 0.05, as in Play mode). The larger restitution of two touching colliders wins (combine rule Max), so a steel ball bounces off a concrete wall as steel does.
+- **Bodies with no solid shapes** (a pivot whose mesh has no collider) get mass `mass` (or 1 kg) with the inertia of a 0.3 m ball, so joints between them stay stable.
 - **Joints kept from assemblies.** A dynamic or kinematic object uses them when three things hold: its `CadModel` has `keep_joints`, it has a `from_cad` collider, and its baked model has joints.
   - Every part that is a joint's child gets its own dynamic body. The other parts ride on the object's body.
   - Each `BakedJoint` becomes a Rapier joint between the two bodies, about or along its frame's z axis. Supported kinds: `revolute`, `slider`/`prismatic`, `cylindrical`, `ball`, `planar` and `rigid`/`fixed`.
@@ -38,11 +41,20 @@ Working on branch `game/physics` (2027-01-01). The crate has bodies, colliders f
   - Parts of one object never collide with each other: they were designed to fit.
   - Joint values read 0 in the baked pose and keep whole turns.
   - A drive is `Velocity { rate }`, `Position { target }` (closes at up to 6 rad/s, held against load) or `Free`, with an optional `max_force`. Motors work like Play mode's: a firm rate motor capped by the force.
+- **Scene joints.** A `{"type": "custom", "kind": "joint", "data": {...}}` component (`SceneJointSpec`) on an object with its own dynamic body joins that body to another. This links rigs built from objects (one pivot object per CAD joint, as the games build them) without a `keep_joints` bake.
+  - Fields: `name`, `kind` (`revolute`, `slider`, `fixed`, `ball`; default revolute), `axis` (in the object's frame, default +Z), `anchor` (in the object's frame, default its origin), `limits` (rad or m), `drive` (`{mode, value, max_force}` at start), `collide` (default false), `enabled` (default true).
+  - The other side is the object named by `connected` (an object id). If `world` is true, it is a fixed point in the scene. Otherwise it is the nearest ancestor with a body.
+  - The joint reads 0 in the pose the scene was loaded in. The rest frames are kept per object, so a rebuilt body keeps its zero and limits.
+  - Joints are named on the chain's root (the object at the top of the chain of linked bodies, such as a tank) and on the object itself. `physics.joint` requests, `joints(id)` and `joint_value` find them there, as they find kept joints.
+  - Bodies linked by joints without `collide` never collide with each other.
+  - Changing the component (say, `enabled: false` or a new `connected`) rebuilds the joint on the next step. This is how the sandbox crane grabs and lets go.
 - **Vehicles.** A `{"type": "custom", "kind": "vehicle", "data": {...}}` component (`Vehicle`) turns inputs into joint drives or pushes:
   - `drive` and `steer` each run -1..1. Steer +1 turns right.
   - Tracked: the `left` joints run at (drive + steer) × `max_rate` and the `right` joints at (drive - steer) × `max_rate`.
   - Wheeled: the `drive` joints run at drive × `max_rate`, and the `steer` joints hold at steer × `max_steer`.
   - Rigid running gear (the Iron Tread tanks' track bands): `force` (N) pushes along the body's `forward` axis and `torque` (N·m) turns it about `up`.
+  - Speed control: with `max_speed` (m/s), `reverse_speed` and `max_turn_rate` (rad/s) set, `drive` and `steer` ask for a speed and a turn rate. The push closes the gap in about 0.15 s, capped by `force` and `torque`. Without them, `drive` and `steer` scale the force and torque directly.
+  - `grip` (0..1) cancels sideways sliding up to `grip × force`, like tracks biting into the ground.
   - Inputs come from the last `physics.vehicle` request, or else from the input actions `drive_action` and `steer_action`.
 - **Events.**
   - A solid contact that begins sends `GameEvent::Collision { a, b, impulse }` (ids sorted, impulse in N·s summed over the step). When it ends, `collision_end {a, b}` is sent.
@@ -55,6 +67,23 @@ Working on branch `game/physics` (2027-01-01). The crate has bodies, colliders f
   - Hull points are thinned to 2048. Sizes are clamped to 0.1 mm to 100 km, and magnitudes to 10⁶.
   - A NaN or other bad value drops that shape or request with a `physics.warning` message (each distinct problem is reported once). A body that diverges is removed with a warning. Nothing panics.
 - **Why not `crates/physics`' `World`?** Play mode's world is built once from a `dynamics::Model` of an assembly, in millimetres, with no spawning, triggers, forces or queries. A game adds and removes bodies every frame, so this crate drives Rapier directly with the same version and the same motor approach, and keeps Play mode untouched.
+
+## Player and games
+
+The [standalone player](player.md) adds a `PhysicsProvider` (`apps/solidcraft-player/src/providers.rs`) when any scene or prefab of the game has a `rigid_body`. The order is Rust behaviours, scripts, **physics**, Logic Graphs, so a script's requests act in the same step. Collisions reach scripts on the next step.
+- It feeds the bridge every CAD model's bake from the bundle, keyed as the bundle keys them, and registers every game material as a contact material (friction and restitution from its `cad_material`).
+- It is the same on native and web: the crate builds for wasm, and the provider list is shared.
+
+| Game | Physics |
+|---|---|
+| [Iron Tread](games/iron-tread.md#physics) | Tanks drive through the vehicle helper, with the running gear, turret and gun on scene-joint motors. Shells are dynamic bodies, and their collisions report the hits. Obstacles and the arena are static colliders. Tanks push loose crates. |
+| [Brickyard](games/brickyard.md#physics-mode) | Kinematic by default. B switches the ball to a dynamic body whose bounce comes from its CAD material (Steel). |
+| [Foundry Front](games/foundry-front.md) | None: an RTS with deterministic grid movement and no rigid bodies, so the player does not add the system. |
+| [Physics sandbox](games/physics-sandbox.md) | A demo: a CAD jib crane on joint motors that grabs crates, a CAD trebuchet that throws a stone, and stacks of crates. |
+
+**Why scene joints and not kept joints for the tanks.** Iron Tread bakes one `part` per object, so no bake holds the assembly's joints. A rig of pivot objects also lets the game hang cameras, muzzles and colliders on the moving parts. So the games copy each CAD joint's origin, axis and limits from the model manifest into a `joint` component on the pivot.
+
+**Why the wheels do not carry the hull.** A tank's road wheels are dynamic bodies on hinge joints, turned by the track motors. But they have no colliders: the hull's box collider rests on the ground. On a real tank the tracks carry the hull, and here each track is one rigid part of the hull. Carrying a 60 t hull on 12 wheel joints at 30 Hz would need very stiff joints. Tracks as chains of links would be the next step.
 
 ## API
 
@@ -69,6 +98,8 @@ Working on branch `game/physics` (2027-01-01). The crate has bodies, colliders f
 | `raycast(origin, direction, max_distance, exclude) -> Option<RayHit>` | `RayHit { object, body, point, normal, distance }`; triggers are not hit. |
 | `bodies()`, `notes()` | The objects with bodies, and the warnings so far. |
 | `Vehicle`, `VehicleKind`, `VEHICLE_KIND` | The vehicle component. |
+| `SceneJointSpec`, `StartDrive`, `JOINT_KIND` | The scene joint component. |
+| `add_contact_material(id, friction, restitution)` | A game material's contact values, for colliders on objects that use it. |
 | `requests::*` | Message names: `IMPULSE`, `TORQUE_IMPULSE`, `FORCE`, `SET_VELOCITY`, `JOINT`, `VEHICLE`, `RAYCAST`; plus `RAYCAST_HIT`, `COLLISION_END`, `TRIGGER_EXIT` and `WARNING_MESSAGE`. |
 
 ### Calling physics from behaviours
@@ -150,9 +181,19 @@ Each test is a short example:
   - wasm `cargo check`: passes for game-physics and game-script.
   - `cargo xtask layers` and `cargo xtask lists`: OK.
 
+### 2027-01-01 (player and games, branch `game/physics-games`)
+
+- The player's `PhysicsProvider` (see [Player and games](#player-and-games)).
+- Scene joints (`scene_joint.rs`), vehicle speed control and grip, contact materials from game materials, the Max restitution rule, and mass for bodies with no solid shapes.
+- New tests in `crates/game-physics/src/tests.rs`:
+  - `scene_joints_link_objects_into_a_mechanism`: a tank of pivots. The turret motor turns it, the gun stops at its limit, the vehicle helper drives it, the wheels turn, and a teleport carries the parts.
+  - `a_lever_on_a_world_joint_swings_and_throws`: a beam on a world joint with a counterweight on a fixed joint swings; bad joints are reported.
+- Iron Tread, Brickyard and the new physics sandbox use the bridge. Their headless tests are in `apps/solidcraft-player/src/tests.rs`.
+
 ## Needs from others
 
-- **[Player](player.md)**: add a `SystemProvider` that makes a `PhysicsSystem`. For every `CadModel` in the scene, feed it `bundle.baked_for(cad)` through `add_model_for`, and step it after the script and graph systems. The crate has no dependency on game-build, so the player does this wiring.
+- ~~**[Player](player.md)**: add a `SystemProvider` that makes a `PhysicsSystem`.~~ Done on `game/physics-games`.
+- **[Editor](editor.md)**: the Game View should add the same provider, so games with bodies play there as in the player.
 - **[Core](core.md)**: events emitted after physics in the last step of an `advance` are drained by the host before physics sees them. Events physics emits in the last step are likewise drained before the behaviours that run before physics see them. Game-script and game-logic have the same gap. A fix: `World` could keep the last step's events after `drain_events`, or give systems a sequence number to read from. Until then, put behaviours before physics: their requests act in the same step. Collisions reach them the next step, unless the host drains in between.
 - **[Rendering](rendering.md)**: an articulated object's jointed parts move on their own. Draw them at `PhysicsSystem::part_transforms(id)`; the object's transform is the root part's.
 - **[Build](build.md)**: joint frames and limits are used as baked. A `keep_joints` bake should keep `convex_hulls` per part; otherwise the hull of the whole part mesh is used.
