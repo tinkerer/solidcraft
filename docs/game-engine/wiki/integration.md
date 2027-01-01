@@ -6,7 +6,7 @@ Workstream 0 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 ## Status
 
-In progress: Play mode, the Play panel fix and `game/base` are merged on current upstream and build for desktop and the web; workstream branches are not merged yet.
+In progress: Play mode, the Play panel fix and `game/base` are merged on current upstream, build for desktop and the web and pass their gates; the first `/game/` deploy is blocked on disk space (below), and workstream branches are not merged yet.
 
 ## Design
 
@@ -111,11 +111,21 @@ and open from `/game/` with `?open=/models/<name>.sc`.
   in upstream's `solidcraft-control` (`drop` of a non-`Drop` value in `auth.rs`). Upstream CI only
   runs `cargo check` for wasm, which passes.
 
+- Deploy blocked: the web-release build (`trunk build --release ... --dist /home/azureuser/sc-dist/game`)
+  was started at 12:28 and stopped at 12:50, when the VM's disk fell to 19 GB free (the rule is to
+  stop building under 40 GB). Nothing was published: `http://127.0.0.1:3088/game/` still answers
+  404 and the root site is unchanged. Largest users then: the shared
+  `/home/azureuser/solidcraft/target` (113 GB) and `/home/azureuser/sc-targets/engine` (41 GB).
+  Next: once there is room, run the deploy recipe above and check `/game/` and
+  `/game/?open=/models/falling-shapes.sc` with Play.
+
 ## Needs from others
 
 - Workstream branches: push `game/<name>` with your page's Status saying it is ready to merge,
   and keep changes to shared files (root `Cargo.toml`, `xtask/src/layers.rs`, `Home.md`) small
   and additive, so merges stay mechanical.
+- Disk: builds on this VM need room; the `/game/` deploy waits for 40 GB free. Please clear
+  target directories you no longer need (only your own).
 - Anything that must run in the browser: `cargo check -p <crate> --target wasm32-unknown-unknown`
   before asking for a merge. In the browser a `Session` must stay `Sync`.
 
