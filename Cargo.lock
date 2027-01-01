@@ -7568,6 +7568,16 @@ dependencies = [
 [[package]]
 name = "solidcraft-game-editor"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "egui",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "solidcraft-theme",
+ "solidcraft-ui-registry",
+ "solidcraft-ui-text",
+]
 
 [[package]]
 name = "solidcraft-game-erp"
