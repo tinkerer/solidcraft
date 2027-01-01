@@ -7595,6 +7595,16 @@ version = "0.79.0"
 [[package]]
 name = "solidcraft-game-session"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "web-sys",
+]
 
 [[package]]
 name = "solidcraft-geom"
