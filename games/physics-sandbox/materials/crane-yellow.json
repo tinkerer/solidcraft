@@ -1,0 +1,11 @@
+{
+ "id": "crane-yellow",
+ "name": "Crane paint",
+ "description": "Tower and jib: yellow enamel on structural steel (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#e0b020",
+  "metallic": 0.3,
+  "roughness": 0.5
+ }
+}

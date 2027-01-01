@@ -1,0 +1,53 @@
+{
+ "title": "Physics sandbox yard",
+ "generator": "games/tools/build_models.py (physics_sandbox.yard)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 60000,
+    "width": 60000,
+    "height": 300,
+    "operation": "new",
+    "corner": [
+     -30000,
+     -30000,
+     -300
+    ],
+    "body_name": "Yard",
+    "name": "Yard"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Yard"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Yard"
+    ],
+    "color": "#8e8b83",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

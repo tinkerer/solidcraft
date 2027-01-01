@@ -1,0 +1,50 @@
+{
+ "title": "Physics sandbox stone ball",
+ "generator": "games/tools/build_models.py (physics_sandbox.stone)",
+ "commands": [
+  {
+   "command": "solid.sphere",
+   "params": {
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "radius": 150,
+    "body_name": "Stone",
+    "name": "Stone"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Granite",
+    "density_g_cm3": 2.7
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Stone"
+    ],
+    "material": "Granite"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Stone"
+    ],
+    "color": "#77726a",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

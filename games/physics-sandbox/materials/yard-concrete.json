@@ -1,0 +1,38 @@
+{
+ "id": "yard-concrete",
+ "name": "Yard concrete",
+ "description": "The yard's slab: weathered concrete (CAD material Concrete).",
+ "cad_material": "Concrete",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "grain",
+  "roughness": 0.95
+ },
+ "textures": {
+  "grain": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 12,
+     "octaves": 3,
+     "seed": 41,
+     "a": "#7d7a70",
+     "b": "#979389"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 6.0
+  }
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "id": "granite",
+ "name": "Granite",
+ "description": "Counterweight and stone ball (CAD material Granite).",
+ "cad_material": "Granite",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "speckle",
+  "roughness": 0.85
+ },
+ "textures": {
+  "speckle": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 24,
+     "octaves": 3,
+     "seed": 47,
+     "a": "#5f5a52",
+     "b": "#8e887c"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 1.0
+  }
+ }
+}

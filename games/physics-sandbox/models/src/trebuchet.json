@@ -1,0 +1,400 @@
+{
+ "title": "Physics sandbox trebuchet",
+ "generator": "games/tools/build_models.py (physics_sandbox.trebuchet)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 3000,
+    "width": 1600,
+    "height": 200,
+    "operation": "new",
+    "corner": [
+     -1500,
+     -800,
+     0
+    ],
+    "body_name": "Frame",
+    "name": "Frame"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 200,
+    "width": 200,
+    "height": 2900,
+    "operation": "join",
+    "corner": [
+     -100,
+     400,
+     200
+    ],
+    "targets": [
+     "Frame"
+    ],
+    "name": "Upright L"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 200,
+    "width": 200,
+    "height": 2900,
+    "operation": "join",
+    "corner": [
+     -100,
+     -600,
+     200
+    ],
+    "targets": [
+     "Frame"
+    ],
+    "name": "Upright R"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 6000,
+    "width": 200,
+    "height": 200,
+    "operation": "new",
+    "corner": [
+     -1500,
+     -100,
+     2900
+    ],
+    "body_name": "Arm",
+    "name": "Arm"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 500,
+    "width": 500,
+    "height": 40,
+    "operation": "join",
+    "corner": [
+     4000,
+     -250,
+     3100
+    ],
+    "targets": [
+     "Arm"
+    ],
+    "name": "Tray"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 500,
+    "width": 40,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     4000,
+     -250,
+     3140
+    ],
+    "targets": [
+     "Arm"
+    ],
+    "name": "Tray rim side 1"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 500,
+    "width": 40,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     4000,
+     210,
+     3140
+    ],
+    "targets": [
+     "Arm"
+    ],
+    "name": "Tray rim side 2"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 420,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     4000,
+     -210,
+     3140
+    ],
+    "targets": [
+     "Arm"
+    ],
+    "name": "Tray rim end 1"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 40,
+    "width": 420,
+    "height": 60,
+    "operation": "join",
+    "corner": [
+     4460,
+     -210,
+     3140
+    ],
+    "targets": [
+     "Arm"
+    ],
+    "name": "Tray rim end 2"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 700,
+    "width": 600,
+    "height": 700,
+    "operation": "new",
+    "corner": [
+     -1750,
+     -300,
+     1450
+    ],
+    "body_name": "Counterweight",
+    "name": "Counterweight"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 100,
+    "width": 100,
+    "height": 700,
+    "operation": "join",
+    "corner": [
+     -1450,
+     -50,
+     2150
+    ],
+    "targets": [
+     "Counterweight"
+    ],
+    "name": "Hanger"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Pine",
+    "density_g_cm3": 0.5
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Frame",
+     "Arm"
+    ],
+    "material": "Pine"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Granite",
+    "density_g_cm3": 2.7
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Counterweight"
+    ],
+    "material": "Granite"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Frame",
+     "Arm"
+    ],
+    "color": "#8a6a3e",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.85,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Counterweight"
+    ],
+    "color": "#6e6a62",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Frame",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Frame"
+    ],
+    "component": "Frame"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Arm",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Arm"
+    ],
+    "component": "Arm"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Counterweight",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Counterweight"
+    ],
+    "component": "Counterweight"
+   }
+  },
+  {
+   "command": "occurrence.ground",
+   "params": {
+    "occurrence": "Frame:1",
+    "grounded": true
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Arm pivot",
+    "flip": true,
+    "a": {
+     "occurrence": "Frame",
+     "point": [
+      0,
+      0,
+      3000
+     ],
+     "z": [
+      0,
+      -1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Arm",
+     "point": [
+      0,
+      0,
+      3000
+     ],
+     "z": [
+      0,
+      -1,
+      0
+     ]
+    },
+    "limits": [
+     [
+      -20,
+      75
+     ]
+    ]
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Counterweight hinge",
+    "flip": true,
+    "a": {
+     "occurrence": "Arm",
+     "point": [
+      -1400,
+      0,
+      2800
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Counterweight",
+     "point": [
+      -1400,
+      0,
+      2800
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "limits": [
+     [
+      -60,
+      60
+     ]
+    ]
+   }
+  }
+ ]
+}

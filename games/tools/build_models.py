@@ -28,11 +28,13 @@ sys.path.insert(0, HERE)
 import brickyard  # noqa: E402
 import foundry_front  # noqa: E402
 import iron_tread  # noqa: E402
+import physics_sandbox  # noqa: E402
 
 GAMES = {
     "brickyard": brickyard.DESIGNS,
     "iron-tread": iron_tread.DESIGNS,
     "foundry-front": foundry_front.DESIGNS,
+    "physics-sandbox": physics_sandbox.DESIGNS,
 }
 ROOT = os.path.dirname(HERE)
 

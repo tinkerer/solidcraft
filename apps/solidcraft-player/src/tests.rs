@@ -806,18 +806,31 @@ fn renderer_choice_and_headless_options() {
 
 // --- Iron Tread (games/iron-tread), played headless through its TypeScript behaviours ----------
 
-fn iron_tread(edit: impl FnOnce(&mut serde_json::Value)) -> Player {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../games/iron-tread/");
-    let mut game: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}game.json")).unwrap()).unwrap();
-    edit(&mut game);
-    let mut files = vec![("game.json".to_owned(), serde_json::to_vec(&game).unwrap())];
-    for name in ["rules", "shell", "tank"] {
-        files.push((format!("scripts/{name}.ts"), std::fs::read(format!("{root}scripts/{name}.ts")).unwrap()));
+/// A game folder of the repository (game.json, scripts, graphs, materials; no bakes), with
+/// `edit` applied to its game.json, started on `scene` (or its start scene).
+fn game_folder(game: &str, scene: Option<&str>, edit: impl FnOnce(&mut serde_json::Value)) -> Player {
+    let root = format!("{}/../../games/{game}/", env!("CARGO_MANIFEST_DIR"));
+    let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}game.json")).unwrap()).unwrap();
+    edit(&mut json);
+    let mut files = vec![("game.json".to_owned(), serde_json::to_vec(&json).unwrap())];
+    for folder in ["scripts", "graphs", "materials"] {
+        let Ok(dir) = std::fs::read_dir(format!("{root}{folder}")) else { continue };
+        for entry in dir {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            files.push((format!("{folder}/{name}"), std::fs::read(&path).unwrap()));
+        }
     }
-    let bundle = Bundle::from_files(files, "iron-tread").unwrap();
-    let mut player = Player::new(bundle, None, &default_providers()).unwrap();
+    let bundle = Bundle::from_files(files, game).unwrap();
+    let mut player = Player::new(bundle, scene, &default_providers()).unwrap();
     assert!(player.unhandled.is_empty(), "{:?}", player.unhandled);
     player.start().unwrap();
+    player
+}
+
+fn iron_tread(edit: impl FnOnce(&mut serde_json::Value)) -> Player {
+    let player = game_folder("iron-tread", None, edit);
+    assert!(player.system_names().iter().any(|n| n == "physics"), "{:?}", player.system_names());
     player
 }
 
@@ -857,22 +870,25 @@ fn iron_tread_drives_turns_the_turret_and_fires() {
     let n = secs(&p, 2.0);
     steps(&mut p, n, &["key:W"]);
     let x1 = object(&p, "Player tank").transform.translation[0];
-    assert!(x1 - x0 > 8.0, "W drives forward: {x0} -> {x1}");
-    // The road wheels turn on their axles (about +Y), the turret about +Z (Q: to the left).
+    assert!(x1 - x0 > 5.0, "W drives forward through the vehicle helper: {x0} -> {x1}");
+    let z = object(&p, "Player tank").transform.translation[2];
+    assert!(z.abs() < 0.1, "the hull rides on the ground: {z}");
+    // The road wheels turn on their joint motors (about +Y), the turret about +Z (Q: to the left).
     let wheel = object(&p, "Road wheel L1 pivot").transform.rotation;
-    assert!(wheel[1].abs() > 0.01 && wheel[0] == 0.0 && wheel[2] == 0.0, "{wheel:?}");
+    assert!(wheel[1].abs() > 0.01 && wheel[0].abs() < 0.01 && wheel[2].abs() < 0.01, "{wheel:?}");
     let n = secs(&p, 1.0);
     steps(&mut p, n, &["key:Q"]);
     let turret = angle_about_z(object(&p, "Turret pivot").transform.rotation);
-    assert!((turret - 0.7).abs() < 0.05, "turret at {turret} rad after 1 s at 0.7 rad/s");
+    assert!((turret - 0.7).abs() < 0.1, "turret at {turret} rad after 1 s at 0.7 rad/s");
     let n = secs(&p, 0.5);
     steps(&mut p, n, &["key:R"]);
     let gun = object(&p, "Gun pivot").transform.rotation;
     assert!(gun[1] < -0.01, "R raises the gun (about -Y): {gun:?}");
     // A and D steer; C switches to the gunner's sight.
-    let n = secs(&p, 0.5);
+    let n = secs(&p, 1.0);
     steps(&mut p, n, &["key:A"]);
-    assert!(angle_about_z(object(&p, "Player tank").transform.rotation) > 0.1);
+    let yaw = angle_about_z(object(&p, "Player tank").transform.rotation);
+    assert!(yaw > 0.1, "A turns the hull to the left: {yaw}");
     let chase = object(&p, "Camera").transform.translation;
     steps(&mut p, 1, &["key:C"]);
     let sight = object(&p, "Camera").transform.translation;
@@ -898,6 +914,10 @@ fn iron_tread_player_knocks_out_a_tank_and_scores() {
         props["properties"]["max_speed"] = json!(0.0);
         props["properties"]["reverse_speed"] = json!(0.0);
         props["properties"]["turn_rate"] = json!(0.0);
+        // Under physics the engine is the vehicle helper's: no push, no turn.
+        let vehicle = enemy["components"].as_array_mut().unwrap().iter_mut().find(|c| c["kind"] == "vehicle").unwrap();
+        vehicle["data"]["force"] = json!(0.0);
+        vehicle["data"]["torque"] = json!(0.0);
     });
     let n = secs(&p, 1.2);
     steps(&mut p, n, &[]);
@@ -963,4 +983,187 @@ fn a_games_hud_component_is_read_and_checked() {
     assert!(h.text.len() <= crate::hud::MAX_PANEL_TEXT && h.rect.is_none());
     game.scenes.first_mut().unwrap().objects.retain(|o| o.name != "Hud");
     assert!(crate::hud::of_world(&World::new(game, None).unwrap()).is_none());
+}
+
+// --- Physics in the games: Iron Tread's tanks, shells and crates, Brickyard's physics ball, the
+// physics sandbox (games/physics-sandbox) ------------------------------------------------------
+
+fn world_position(p: &Player, name: &str) -> [f64; 3] {
+    let o = object(p, name);
+    p.world.scene.world_transform(o.id).unwrap().translation
+}
+
+#[test]
+fn iron_tread_shells_collide_and_tanks_push_crates() {
+    // The player tank faces a crate stack 14 m ahead; an enemy with no engine sits beyond it.
+    let mut p = iron_tread(|g| {
+        moves(g, "Player tank", [-56.0, 9.0, 0.0], 0.0);
+        let objects = g["scenes"][0]["objects"].as_array_mut().unwrap();
+        objects.retain(|o| o["prefab"] != "Light tank");
+    });
+    let crate_at = world_position(&p, "Crate 1");
+    assert!((crate_at[0] + 42.0).abs() < 0.01, "{crate_at:?}");
+    // A shell is a physics body: it flies, touches something, and the game hears of it.
+    let n = secs(&p, 0.5);
+    steps(&mut p, n, &[]);
+    steps(&mut p, 2, &["key:Space"]);
+    assert!(p.world.scene.objects.iter().any(|o| o.name == "Shell" && o.components.iter().any(|c| matches!(c, Component::RigidBody(_)))));
+    let n = secs(&p, 1.5);
+    steps(&mut p, n, &[]);
+    assert!(count(&p, "collision") >= 1, "{:?}", p.event_counts);
+    assert_eq!(count(&p, "message:shell_hit"), 1, "{:?}", p.event_counts);
+    let hit = p.recent.iter().rev().find_map(|e| match e {
+        game_core::GameEvent::Message { name, data, .. } if name == "shell_hit" => Some(data.clone()),
+        _ => None,
+    });
+    let hit = hit.unwrap();
+    let struck = p.world.scene.get(game_core::ObjectId(hit["object"].as_u64().unwrap())).map(|o| o.name.clone());
+    assert!(struck.as_deref().is_some_and(|n| n.starts_with("Crate")), "the shell hit the crates in its way: {hit} {struck:?}");
+    // Driving into the stack shoves the crates along.
+    let n = secs(&p, 4.0);
+    steps(&mut p, n, &["key:W"]);
+    let moved = p.world.scene.objects.iter().filter(|o| o.tags.iter().any(|t| t == "crate")).filter(|o| {
+        let start = [-42.0, 9.0];
+        let t = o.transform.translation;
+        (t[0] - start[0]).hypot(t[1] - start[1]) > 1.0 && t[1] > 5.0
+    });
+    assert!(moved.count() >= 2, "the tank pushed the stack's crates");
+    let x = object(&p, "Player tank").transform.translation[0];
+    assert!(x > -50.0, "and kept going: {x}");
+}
+
+#[test]
+fn brickyard_ball_is_kinematic_by_default_and_bounces_by_its_materials_in_physics_mode() {
+    let kinematic = game_folder("brickyard", Some("level1"), |_| {});
+    let ball = object(&kinematic, "Ball");
+    assert!(ball.components.iter().any(|c| matches!(c, Component::RigidBody(b) if b.kind == game_core::BodyKind::Kinematic)));
+    let mut p = kinematic;
+    steps(&mut p, 2, &["key:Space"]);
+    let n = 90;
+    steps(&mut p, n, &[]);
+    assert_eq!(count(&p, "collision"), 0, "the kinematic ball moves by its own maths: {:?}", p.event_counts);
+
+    // B switches to physics on the paddle; the served ball bounces off walls and bricks.
+    let mut p = game_folder("brickyard", Some("level1"), |_| {});
+    steps(&mut p, 2, &["key:B"]);
+    let ball = object(&p, "Ball");
+    assert!(ball.components.iter().any(|c| matches!(c, Component::RigidBody(b) if b.kind == game_core::BodyKind::Dynamic)));
+    assert!(p.hud.slots.get("mode").is_some_and(|t| t.starts_with("Ball: physics")), "{:?}", p.hud.slots);
+    let y0 = object(&p, "Ball").transform.translation[1];
+    steps(&mut p, 2, &["key:Space"]);
+    let n = 60;
+    steps(&mut p, n, &[]);
+    let y1 = object(&p, "Ball").transform.translation[1];
+    assert!(y1 - y0 > 0.2, "the served physics ball flies up the table: {y0} -> {y1}");
+    let n = 240;
+    steps(&mut p, n, &[]);
+    assert!(count(&p, "collision") >= 1, "{:?}", p.event_counts);
+    let struck: f64 = p
+        .world
+        .scene
+        .objects
+        .iter()
+        .filter(|o| o.tags.iter().any(|t| t == "brick"))
+        .filter_map(|o| o.components.iter().find_map(|c| if let Component::Behaviour(b) = c { b.properties.get("struck")?.as_f64() } else { None }))
+        .sum();
+    let broken = count(&p, "despawned");
+    assert!(struck > 0.0 || broken > 0, "a brick was hit: {:?}", p.event_counts);
+}
+
+fn sandbox(edit: impl FnOnce(&mut serde_json::Value)) -> Player {
+    let p = game_folder("physics-sandbox", None, edit);
+    assert!(p.system_names().iter().any(|n| n == "physics"));
+    p
+}
+
+fn joint_angle_about(p: &Player, name: &str, axis: usize) -> f64 {
+    let q = object(p, name).transform.rotation;
+    2.0 * q[axis].atan2(q[3])
+}
+
+#[test]
+fn physics_sandbox_stacks_stand_and_the_crane_runs_on_joint_motors() {
+    let mut p = sandbox(|_| {});
+    let before: Vec<[f64; 3]> =
+        p.world.scene.objects.iter().filter(|o| o.tags.iter().any(|t| t == "crate")).map(|o| o.transform.translation).collect();
+    let n = 120;
+    steps(&mut p, n, &[]);
+    let after: Vec<[f64; 3]> =
+        p.world.scene.objects.iter().filter(|o| o.tags.iter().any(|t| t == "crate")).map(|o| o.transform.translation).collect();
+    for (a, b) in before.iter().zip(&after) {
+        assert!((a[0] - b[0]).abs() < 0.03 && (a[1] - b[1]).abs() < 0.03 && (a[2] - b[2]).abs() < 0.05, "stacked crates stand: {a:?} -> {b:?}");
+    }
+    // J slews the crane at 0.35 rad/s; the jib holds its height.
+    steps(&mut p, 60, &["key:J"]);
+    let slew = joint_angle_about(&p, "Slew pivot", 2);
+    assert!((slew - 0.35).abs() < 0.08, "slewed {slew} rad in 1 s");
+    let hook = world_position(&p, "Hoist pivot");
+    assert!(hook[2] > 5.0, "the hook hangs from the jib: {hook:?}");
+    // I luffs the jib up (about -Y), U lowers the hook on its slider.
+    steps(&mut p, 60, &["key:I"]);
+    let luff = -joint_angle_about(&p, "Luff pivot", 1);
+    assert!(luff > 0.08, "luffed up {luff} rad");
+    let z0 = world_position(&p, "Hoist pivot")[2];
+    steps(&mut p, 60, &["key:U"]);
+    let z1 = world_position(&p, "Hoist pivot")[2];
+    assert!(z0 - z1 > 0.5, "the hook came down: {z0} -> {z1}");
+    assert!(p.event_counts.get("message:physics.warning").is_none(), "{:?}", p.recent);
+}
+
+#[test]
+fn physics_sandbox_crane_lifts_a_crate() {
+    // A lone crate right under the hook's lowest reach.
+    let mut p = sandbox(|g| {
+        let objects = g["scenes"][0]["objects"].as_array_mut().unwrap();
+        let c = objects.iter_mut().find(|o| o["name"] == "Crate 1").unwrap();
+        c["transform"]["translation"] = json!([7.5, 0.0, 0.26]);
+        let objects = g["scenes"][0]["objects"].as_array_mut().unwrap();
+        objects.retain(|o| !o["name"].as_str().is_some_and(|n| ["Crate 2", "Crate 3", "Crate 4"].contains(&n)));
+    });
+    // Lower the hook onto it (5.43 m down to just above 0.51 m).
+    let n = secs(&p, 6.0);
+    steps(&mut p, n, &["key:U"]);
+    let hook = world_position(&p, "Hoist pivot");
+    assert!(hook[2] < 2.0, "{hook:?}");
+    steps(&mut p, 2, &["key:G"]);
+    assert_eq!(count(&p, "message:crate_grabbed"), 1, "{:?}", p.hud.slots);
+    let n = secs(&p, 2.0);
+    steps(&mut p, n, &["key:O"]);
+    let z = world_position(&p, "Crate 1")[2];
+    assert!(z > 1.0, "the crate rides up on the hook: {z}");
+    steps(&mut p, 2, &["key:G"]);
+    let n = secs(&p, 2.0);
+    steps(&mut p, n, &[]);
+    let z = world_position(&p, "Crate 1")[2];
+    assert!((z - 0.25).abs() < 0.1, "let go, it drops back to the ground: {z}");
+}
+
+#[test]
+fn physics_sandbox_trebuchet_throws_the_stone_into_the_wall() {
+    let mut p = sandbox(|_| {});
+    // It cocks itself, then T lets the arm go.
+    let n = secs(&p, 3.0);
+    steps(&mut p, n, &[]);
+    assert_eq!(count(&p, "message:trebuchet_ready"), 1, "{:?}", p.event_counts);
+    let arm = -joint_angle_about(&p, "Arm pivot", 1);
+    assert!((arm + 0.33).abs() < 0.05, "held cocked: {arm}");
+    let stone0 = world_position(&p, "Stone");
+    steps(&mut p, 2, &["key:T"]);
+    let n = secs(&p, 1.0);
+    steps(&mut p, n, &[]);
+    let arm = -joint_angle_about(&p, "Arm pivot", 1);
+    assert!(arm > 1.0, "the counterweight swung the arm up to its stop: {arm}");
+    let n = secs(&p, 4.0);
+    steps(&mut p, n, &[]);
+    let stone = world_position(&p, "Stone");
+    let flown = (stone[0] - stone0[0]).hypot(stone[1] - stone0[1]);
+    assert!(flown > 5.0, "the stone was thrown: {stone0:?} -> {stone:?}");
+    assert!(count(&p, "collision") >= 1 && count(&p, "message:stone_landed") + count(&p, "message:stone_hit") >= 1, "{:?}", p.event_counts);
+    // R brings the arm back and the stone into the tray.
+    steps(&mut p, 2, &["key:R"]);
+    let n = secs(&p, 4.0);
+    steps(&mut p, n, &[]);
+    assert_eq!(count(&p, "message:trebuchet_ready"), 2, "{:?}", p.event_counts);
+    let back = world_position(&p, "Stone");
+    assert!((back[0] - stone0[0]).abs() < 1.0 && (back[2] - stone0[2]).abs() < 1.0, "back in the tray: {back:?} vs {stone0:?}");
 }

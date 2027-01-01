@@ -1,0 +1,38 @@
+{
+ "id": "pine",
+ "name": "Pine",
+ "description": "The trebuchet's frame and arm: planed pine (CAD material Pine).",
+ "cad_material": "Pine",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "grain",
+  "roughness": 0.8
+ },
+ "textures": {
+  "grain": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 18,
+     "octaves": 3,
+     "seed": 43,
+     "a": "#7a5a32",
+     "b": "#a57d48"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 1.0
+  }
+ }
+}

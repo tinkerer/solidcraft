@@ -1,0 +1,10 @@
+{
+ "id": "crane-concrete",
+ "name": "Crane footing",
+ "description": "The crane's cast footing (CAD material Concrete).",
+ "cad_material": "Concrete",
+ "surface": {
+  "base_color": "#8d8a80",
+  "roughness": 0.9
+ }
+}

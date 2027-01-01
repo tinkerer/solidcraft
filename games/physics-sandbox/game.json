@@ -1,0 +1,2584 @@
+{
+ "format": "solidcraft-game/1",
+ "name": "Physics sandbox",
+ "version": "0.1.0",
+ "start_scene": "yard",
+ "input": {
+  "actions": [
+   {
+    "name": "slew",
+    "positive": [
+     "key:J",
+     "key:Left"
+    ],
+    "negative": [
+     "key:L",
+     "key:Right"
+    ]
+   },
+   {
+    "name": "luff",
+    "positive": [
+     "key:I",
+     "key:Up"
+    ],
+    "negative": [
+     "key:K",
+     "key:Down"
+    ]
+   },
+   {
+    "name": "hoist",
+    "positive": [
+     "key:O"
+    ],
+    "negative": [
+     "key:U"
+    ]
+   },
+   {
+    "name": "grab",
+    "positive": [
+     "key:G",
+     "pad:south"
+    ],
+    "negative": []
+   },
+   {
+    "name": "fire",
+    "positive": [
+     "key:T",
+     "key:Space"
+    ],
+    "negative": []
+   },
+   {
+    "name": "reload",
+    "positive": [
+     "key:R"
+    ],
+    "negative": []
+   },
+   {
+    "name": "camera",
+    "positive": [
+     "key:C",
+     "pad:north"
+    ],
+    "negative": []
+   }
+  ]
+ },
+ "prefabs": [],
+ "scenes": [
+  {
+   "name": "yard",
+   "settings": {
+    "gravity": [
+     0.0,
+     0.0,
+     -9.81
+    ],
+    "fixed_dt": 0.01667,
+    "ambient": [
+     0.33,
+     0.34,
+     0.38
+    ]
+   },
+   "objects": [
+    {
+     "id": 1,
+     "name": "Camera",
+     "transform": {
+      "translation": [
+       -16.0,
+       -24.0,
+       12.0
+      ],
+      "rotation": [
+       0.54395,
+       -0.1584,
+       -0.23039,
+       0.79117
+      ]
+     },
+     "components": [
+      {
+       "type": "camera",
+       "projection": {
+        "perspective": {
+         "fov_y": 0.9
+        }
+       },
+       "near": 0.1,
+       "far": 800.0,
+       "priority": 10,
+       "clear_color": [
+        0.62,
+        0.72,
+        0.84,
+        1.0
+       ]
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Sun",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       40.0
+      ],
+      "rotation": [
+       0.25,
+       0.3,
+       0.3,
+       0.87
+      ]
+     },
+     "components": [
+      {
+       "type": "light",
+       "kind": "directional",
+       "color": [
+        1.0,
+        0.96,
+        0.9
+       ],
+       "intensity": 50000.0,
+       "shadows": true
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "Yard",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/yard.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "yard-concrete"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      }
+     ],
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 4,
+     "name": "Yard collider",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -0.15
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         30.0,
+         30.0,
+         0.15
+        ]
+       }
+      }
+     ],
+     "parent": 3,
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 5,
+     "name": "Crane",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/crane.ts",
+       "properties": {
+        "slew_rate": 0.35,
+        "luff_rate": 0.15,
+        "hoist_rate": 0.8,
+        "slew_force": 4000000.0,
+        "luff_force": 12000000.0,
+        "hoist_force": 200000.0,
+        "reach": 0.9
+       }
+      }
+     ],
+     "tags": [
+      "crane"
+     ]
+    },
+    {
+     "id": 6,
+     "name": "Base",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crane.sc",
+       "keep_joints": true,
+       "part": "Base:1"
+      },
+      {
+       "type": "material",
+       "id": "crane-concrete"
+      }
+     ],
+     "parent": 5
+    },
+    {
+     "id": 7,
+     "name": "Crane frame collider 1",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.2
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.2
+        ]
+       }
+      }
+     ],
+     "parent": 5
+    },
+    {
+     "id": 8,
+     "name": "Slew pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.405
+      ]
+     },
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 10010.3,
+       "angular_damping": 0.2
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Slew",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "parent": 5
+    },
+    {
+     "id": 9,
+     "name": "Tower",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -0.405
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crane.sc",
+       "keep_joints": true,
+       "part": "Tower:1"
+      },
+      {
+       "type": "material",
+       "id": "crane-yellow"
+      }
+     ],
+     "parent": 8
+    },
+    {
+     "id": 10,
+     "name": "Slew collider 1",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       2.505
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         2.5
+        ]
+       }
+      }
+     ],
+     "parent": 8
+    },
+    {
+     "id": 11,
+     "name": "Slew collider 2",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       5.145
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.15,
+         0.15,
+         0.14
+        ]
+       }
+      }
+     ],
+     "parent": 8
+    },
+    {
+     "id": 12,
+     "name": "Luff pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       5.695
+      ]
+     },
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 13816.0,
+       "angular_damping": 0.2
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Luff",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.08727,
+         0.69813
+        ]
+       }
+      }
+     ],
+     "parent": 8
+    },
+    {
+     "id": 13,
+     "name": "Jib",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -6.1
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crane.sc",
+       "keep_joints": true,
+       "part": "Jib:1"
+      },
+      {
+       "type": "material",
+       "id": "crane-yellow"
+      }
+     ],
+     "parent": 12
+    },
+    {
+     "id": 14,
+     "name": "Luff collider 1",
+     "transform": {
+      "translation": [
+       3.25,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         4.75,
+         0.2,
+         0.2
+        ]
+       }
+      }
+     ],
+     "parent": 12
+    },
+    {
+     "id": 15,
+     "name": "Luff collider 2",
+     "transform": {
+      "translation": [
+       -1.0,
+       0.0,
+       0.45
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.4,
+         0.3,
+         0.25
+        ]
+       }
+      }
+     ],
+     "parent": 12
+    },
+    {
+     "id": 16,
+     "name": "Hoist pivot",
+     "transform": {
+      "translation": [
+       7.5,
+       0.0,
+       -0.205
+      ]
+     },
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 672.0,
+       "angular_damping": 0.2
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Hoist",
+        "kind": "slider",
+        "axis": [
+         0.0,
+         0.0,
+         1.0
+        ],
+        "limits": [
+         -4.4,
+         0.0
+        ]
+       }
+      }
+     ],
+     "parent": 12,
+     "tags": [
+      "hook"
+     ]
+    },
+    {
+     "id": 17,
+     "name": "Hook",
+     "transform": {
+      "translation": [
+       -7.5,
+       0.0,
+       -5.895
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crane.sc",
+       "keep_joints": true,
+       "part": "Hook:1"
+      },
+      {
+       "type": "material",
+       "id": "hook-steel"
+      }
+     ],
+     "parent": 16
+    },
+    {
+     "id": 18,
+     "name": "Hoist collider 1",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -0.205
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.2,
+         0.2,
+         0.2
+        ]
+       }
+      }
+     ],
+     "parent": 16
+    },
+    {
+     "id": 19,
+     "name": "Hoist collider 2",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -0.435
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.3,
+         0.3,
+         0.03
+        ]
+       }
+      }
+     ],
+     "parent": 16
+    },
+    {
+     "id": 20,
+     "name": "Trebuchet",
+     "transform": {
+      "translation": [
+       -4.0,
+       -12.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/trebuchet.ts",
+       "properties": {
+        "cocked": -0.33,
+        "tray": [
+         4.25,
+         0.0,
+         3.3
+        ],
+        "arm_force": 60000.0,
+        "stone": "Stone"
+       }
+      }
+     ],
+     "tags": [
+      "trebuchet"
+     ]
+    },
+    {
+     "id": 21,
+     "name": "Frame",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/trebuchet.sc",
+       "keep_joints": true,
+       "part": "Frame:1"
+      },
+      {
+       "type": "material",
+       "id": "pine"
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 22,
+     "name": "Trebuchet frame collider 1",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.1
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         1.5,
+         0.8,
+         0.1
+        ]
+       }
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 23,
+     "name": "Trebuchet frame collider 2",
+     "transform": {
+      "translation": [
+       0.0,
+       0.5,
+       1.65
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.1,
+         0.1,
+         1.45
+        ]
+       }
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 24,
+     "name": "Trebuchet frame collider 3",
+     "transform": {
+      "translation": [
+       0.0,
+       -0.5,
+       1.65
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.1,
+         0.1,
+         1.45
+        ]
+       }
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 25,
+     "name": "Arm pivot pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 127.2,
+       "angular_damping": 0.2
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Arm pivot",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         -1.0,
+         0.0
+        ],
+        "limits": [
+         -0.34907,
+         1.309
+        ]
+       }
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 26,
+     "name": "Arm",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/trebuchet.sc",
+       "keep_joints": true,
+       "part": "Arm:1"
+      },
+      {
+       "type": "material",
+       "id": "pine"
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 27,
+     "name": "Arm pivot collider 1",
+     "transform": {
+      "translation": [
+       1.5,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         3.0,
+         0.1,
+         0.1
+        ]
+       }
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 28,
+     "name": "Arm pivot collider 2",
+     "transform": {
+      "translation": [
+       4.25,
+       0.0,
+       0.12
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.02
+        ]
+       }
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 29,
+     "name": "Arm pivot collider 3",
+     "transform": {
+      "translation": [
+       4.25,
+       -0.23,
+       0.17
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.02,
+         0.03
+        ]
+       }
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 30,
+     "name": "Arm pivot collider 4",
+     "transform": {
+      "translation": [
+       4.25,
+       0.23,
+       0.17
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.02,
+         0.03
+        ]
+       }
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 31,
+     "name": "Arm pivot collider 5",
+     "transform": {
+      "translation": [
+       4.02,
+       0.0,
+       0.17
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.02,
+         0.21,
+         0.03
+        ]
+       }
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 32,
+     "name": "Arm pivot collider 6",
+     "transform": {
+      "translation": [
+       4.48,
+       0.0,
+       0.17
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.02,
+         0.21,
+         0.03
+        ]
+       }
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 33,
+     "name": "Counterweight hinge pivot",
+     "transform": {
+      "translation": [
+       -1.4,
+       0.0,
+       -0.2
+      ]
+     },
+     "components": [
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 812.7,
+       "angular_damping": 0.2
+      },
+      {
+       "type": "custom",
+       "kind": "joint",
+       "data": {
+        "name": "Counterweight hinge",
+        "kind": "revolute",
+        "axis": [
+         0.0,
+         1.0,
+         0.0
+        ],
+        "limits": [
+         -1.0472,
+         1.0472
+        ]
+       }
+      }
+     ],
+     "parent": 25
+    },
+    {
+     "id": 34,
+     "name": "Counterweight",
+     "transform": {
+      "translation": [
+       1.4,
+       0.0,
+       -2.8
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/trebuchet.sc",
+       "keep_joints": true,
+       "part": "Counterweight:1"
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      }
+     ],
+     "parent": 33
+    },
+    {
+     "id": 35,
+     "name": "Counterweight hinge collider 1",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.35,
+         0.3,
+         0.35
+        ]
+       }
+      }
+     ],
+     "parent": 33
+    },
+    {
+     "id": 36,
+     "name": "Counterweight hinge collider 2",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       -0.3
+      ]
+     },
+     "components": [
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.05,
+         0.05,
+         0.35
+        ]
+       }
+      }
+     ],
+     "parent": 33
+    },
+    {
+     "id": 37,
+     "name": "Stone",
+     "transform": {
+      "translation": [
+       0.25,
+       -12.0,
+       3.3
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/stone.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 38.2
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "sphere",
+        "radius": 0.15
+       }
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/stone.ts",
+       "properties": {}
+      }
+     ],
+     "tags": [
+      "stone"
+     ]
+    },
+    {
+     "id": 38,
+     "name": "Crate 1",
+     "transform": {
+      "translation": [
+       7.5,
+       0.0,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 39,
+     "name": "Crate 2",
+     "transform": {
+      "translation": [
+       7.5,
+       0.0,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 40,
+     "name": "Crate 3",
+     "transform": {
+      "translation": [
+       7.5,
+       0.0,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 41,
+     "name": "Crate 4",
+     "transform": {
+      "translation": [
+       7.5,
+       0.0,
+       1.79
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 42,
+     "name": "Crate 5",
+     "transform": {
+      "translation": [
+       5.3,
+       5.3,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 43,
+     "name": "Crate 6",
+     "transform": {
+      "translation": [
+       5.3,
+       5.3,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 44,
+     "name": "Crate 7",
+     "transform": {
+      "translation": [
+       5.3,
+       5.3,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 45,
+     "name": "Crate 8",
+     "transform": {
+      "translation": [
+       0.0,
+       7.5,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 46,
+     "name": "Crate 9",
+     "transform": {
+      "translation": [
+       0.0,
+       7.5,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 47,
+     "name": "Crate 10",
+     "transform": {
+      "translation": [
+       0.0,
+       7.5,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 48,
+     "name": "Crate 11",
+     "transform": {
+      "translation": [
+       0.0,
+       7.5,
+       1.79
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 49,
+     "name": "Crate 12",
+     "transform": {
+      "translation": [
+       0.0,
+       7.5,
+       2.3
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 50,
+     "name": "Crate 13",
+     "transform": {
+      "translation": [
+       5.3,
+       -5.3,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 51,
+     "name": "Crate 14",
+     "transform": {
+      "translation": [
+       5.3,
+       -5.3,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 52,
+     "name": "Crate 15",
+     "transform": {
+      "translation": [
+       -20.0,
+       -13.04,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 53,
+     "name": "Crate 16",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.52,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 54,
+     "name": "Crate 17",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.0,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 55,
+     "name": "Crate 18",
+     "transform": {
+      "translation": [
+       -20.0,
+       -11.48,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 56,
+     "name": "Crate 19",
+     "transform": {
+      "translation": [
+       -20.0,
+       -10.96,
+       0.26
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 57,
+     "name": "Crate 20",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.79,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 58,
+     "name": "Crate 21",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.27,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 59,
+     "name": "Crate 22",
+     "transform": {
+      "translation": [
+       -20.0,
+       -11.75,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 60,
+     "name": "Crate 23",
+     "transform": {
+      "translation": [
+       -20.0,
+       -11.23,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 61,
+     "name": "Crate 24",
+     "transform": {
+      "translation": [
+       -20.0,
+       -10.71,
+       0.77
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 62,
+     "name": "Crate 25",
+     "transform": {
+      "translation": [
+       -20.0,
+       -13.04,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 63,
+     "name": "Crate 26",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.52,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 64,
+     "name": "Crate 27",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.0,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 65,
+     "name": "Crate 28",
+     "transform": {
+      "translation": [
+       -20.0,
+       -11.48,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 66,
+     "name": "Crate 29",
+     "transform": {
+      "translation": [
+       -20.0,
+       -10.96,
+       1.28
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 67,
+     "name": "Crate 30",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.79,
+       1.79
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 68,
+     "name": "Crate 31",
+     "transform": {
+      "translation": [
+       -20.0,
+       -12.27,
+       1.79
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 69,
+     "name": "Crate 32",
+     "transform": {
+      "translation": [
+       -20.0,
+       -11.75,
+       1.79
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 70,
+     "name": "Crate 33",
+     "transform": {
+      "translation": [
+       -20.0,
+       -11.23,
+       1.79
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 71,
+     "name": "Crate 34",
+     "transform": {
+      "translation": [
+       -20.0,
+       -10.71,
+       1.79
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/crate.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "crate-pine"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "dynamic",
+       "mass": 63.1
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         0.25,
+         0.25,
+         0.25
+        ]
+       },
+       "friction": 0.7
+      }
+     ],
+     "tags": [
+      "crate"
+     ]
+    },
+    {
+     "id": 72,
+     "name": "Sandbox",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/sandbox.ts",
+       "properties": {}
+      }
+     ],
+     "tags": [
+      "rules"
+     ]
+    }
+   ]
+  }
+ ]
+}

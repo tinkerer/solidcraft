@@ -1,0 +1,11 @@
+{
+ "id": "hook-steel",
+ "name": "Hook steel",
+ "description": "The hook block: dark forged steel (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#3a3c40",
+  "metallic": 0.9,
+  "roughness": 0.4
+ }
+}

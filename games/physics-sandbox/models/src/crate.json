@@ -1,0 +1,71 @@
+{
+ "title": "Physics sandbox crate",
+ "generator": "games/tools/build_models.py (physics_sandbox.crate)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 500,
+    "width": 500,
+    "height": 500,
+    "operation": "new",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "body_name": "Crate",
+    "name": "Crate"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 520,
+    "width": 520,
+    "height": 60,
+    "operation": "join",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "targets": [
+     "Crate"
+    ],
+    "name": "Band"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Pine",
+    "density_g_cm3": 0.5
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Crate"
+    ],
+    "material": "Pine"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Crate"
+    ],
+    "color": "#b08850",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}
