@@ -1,239 +1,440 @@
-//! T-spline sheets: a T-spline surface (`solidcraft_geom::tspline`) as a surface body of NURBS
-//! faces. A T-mesh without T-junctions becomes one clamped tensor face; otherwise each Bézier
-//! element is a face, and the faces share their edges and vertices — a side that meets two
-//! neighbours is split at the T-point between them — so the sheet is one sewn open shell.
+//! The router's T-splines ([`solidcraft_kernel_api::TSplines`]), as `solidcraft_kernel::tspline`:
+//! a T-spline in the interface's plain form ([`TSplineDef`]) checked, its cage read, split and
+//! merged, its points' weights changed, its sides attached to edge chains or sketch curves, and its
+//! sheet built, by the kernel that runs the call. T-spline Surface saves and edits
+//! its T-spline through these; the stub build refuses every one.
+// The stub build answers without reading the arguments.
+#![cfg_attr(not(feature = "solidcore"), allow(unused_variables))]
 
-use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use solidcraft_kernel_api::OpKind;
+#[cfg(feature = "solidcore")]
+use solidcraft_kernel_api::TSplines;
+use solidcraft_kernel_api::continuity::Continuity;
+use solidcraft_kernel_api::record::Vec3;
 
-use solidcraft_geom::bspline::{BezierPatch, HPoint, NurbsSurface, SplineError, bezier_segment};
-use solidcraft_geom::tspline::TSpline;
-use truck_modeling as mt;
+pub use solidcraft_kernel_api::tspline::{
+    BAND_LEAST, BAND_MOST, CageSquare, FILL_SPANS, MAX_CHARTS, MAX_POINTS, MAX_VALENCE, MAX_WEIGHT, MIN_WEIGHT, TAddedLine, TAttached, TBand,
+    TBandSeam, TChain, TChart, TCurve, TDir, TFill, TFillFamily, TFillLayout, TFillRebased, TFillSaved, TFillSide, TFilled, TFlip, TJoin, TMarkClass,
+    TNet, TReplace, TReplaceFit, TReplaced, TReweighted, TRimMark, TRowCut, TRuled, TRun, TSeam, TSheetSide, TSide, TSplineDef, TSplineError, TSplit,
+    TStar, TTie, TTightCorners, TWeightChange, TWeightRange, sentence,
+};
 
-use crate::body::Body;
-use crate::spline_conv::{h4, nurbs_curve, nurbs_surface};
-use crate::{KernelError, Result, guard};
+#[cfg(not(feature = "solidcore"))]
+use crate::stub::NO_KERNEL;
+use crate::{Body, Result, Which, which};
+#[cfg(feature = "solidcore")]
+use solidcraft_kernel_solidcore::backend::Solidcore;
 
-/// A T-spline as a surface body (an open shell of NURBS faces whose normals follow
-/// `∂S/∂s × ∂S/∂t`).
-pub fn tspline_sheet(ts: &TSpline) -> Result<Body> {
-    let faces = if ts.mesh().is_regular() {
-        let n = ts.to_nurbs().and_then(|n| n.clamped()).map_err(spline_err)?;
-        guard("t-spline sheet", || tensor_face(&n).map(|f| vec![f]))?
-    } else {
-        let patches = ts.bezier_elements().map_err(spline_err)?;
-        guard("t-spline sheet", || patch_faces(&patches))?
-    };
-    Ok(crate::surfaces::surface_body(faces))
+/// The stub build's refusal.
+#[cfg(not(feature = "solidcore"))]
+fn no_kernel<T>() -> std::result::Result<T, TSplineError> {
+    Err(TSplineError::Unsupported(NO_KERNEL.into()))
 }
 
-fn spline_err(e: SplineError) -> KernelError {
-    KernelError::Invalid(format!("t-spline: {e}"))
+/// A flat cage over `size` (along x and y, its corner at the origin): `spans` squares each way,
+/// degree `degree` both ways.
+///
+/// # Errors
+/// [`TSplineError`]: a size, span count or degree the kernel refuses; always in the stub build.
+pub fn flat_cage(size: [f64; 2], spans: [usize; 2], degree: usize) -> std::result::Result<TSplineDef, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_flat_cage(size, spans, degree),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
 }
 
-fn fail(m: impl std::fmt::Display) -> KernelError {
-    KernelError::Failed(format!("t-spline sheet: {m}"))
+/// A flat polygon of `n` sides inscribed in the `size[0] × size[1]` ellipse round the origin (a
+/// corner on +y): `n` charts of `spans × spans` squares round one star point at the origin, degree
+/// `degree` both ways.
+///
+/// # Errors
+/// [`TSplineError`]: a side count, size, span count or degree the kernel refuses; always in the
+/// stub build.
+pub fn polygon_cage(n: usize, size: [f64; 2], spans: usize, degree: usize) -> std::result::Result<TSplineDef, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_polygon_cage(n, size, spans, degree),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
 }
 
-fn vertex(h: HPoint) -> Result<mt::Vertex> {
-    let p = h.project().ok_or_else(|| fail("a corner has no position"))?;
-    Ok(mt::builder::vertex(crate::body::p3(p)))
+/// The star points of `ts`, with the note each one's result needs: none on a cage of one chart.
+///
+/// # Errors
+/// As [`check`].
+pub fn stars(ts: &TSplineDef) -> std::result::Result<Vec<TStar>, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_stars(ts),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
 }
 
-/// One face from a clamped tensor surface, bounded by its four boundary curves.
-fn tensor_face(n: &NurbsSurface) -> Result<mt::Face> {
-    crate::spline_conv::tensor_face(n)
+/// The sides of the sheet `ts` makes: every chart side not joined to another, with the control
+/// points along it.
+///
+/// # Errors
+/// As [`check`].
+pub fn sides(ts: &TSplineDef) -> std::result::Result<Vec<TSheetSide>, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_sides(ts),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
 }
 
-/// A parameter point, exact (knot values are shared, so equal points have equal bits).
-type Key = (u64, u64);
-
-fn key(s: f64, t: f64) -> Key {
-    ((s + 0.0).to_bits(), (t + 0.0).to_bits())
+/// The name of the side of the sheet that chart `chart`'s side `side` lies on: the run of chart
+/// sides between two corners of the sheet, named by its lowest chart's side, as an attachment is
+/// saved. On a cage of one chart, `(0, side)`.
+///
+/// # Errors
+/// As [`check`]; a chart the cage does not have, a joined side, a loop round a ring of charts (not
+/// yet built); always in the stub build.
+pub fn sheet_run(ts: &TSplineDef, chart: usize, side: TSide) -> std::result::Result<(usize, TSide), TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_sheet_run(ts, chart, side),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
 }
 
-/// One face per Bézier patch, sharing vertices and edges; sides are split where a
-/// neighbour's corner lands on them.
-fn patch_faces(patches: &[BezierPatch]) -> Result<Vec<mt::Face>> {
-    // Corner parameters on each line of constant t (their s values) and of constant s.
-    let mut on_t: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
-    let mut on_s: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
-    for p in patches {
-        for s in p.s {
-            for t in p.t {
-                let (ks, kt) = key(s, t);
-                on_t.entry(kt).or_default().insert(ks);
-                on_s.entry(ks).or_default().insert(kt);
-            }
+/// The net of `ts` from one build: its lines, squares, frame points, star points and sheet sides.
+///
+/// # Errors
+/// As [`check`].
+pub fn net(ts: &TSplineDef) -> std::result::Result<TNet, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_net(ts),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// `ts` checked, as the kernel holds it: its points and weights as the kernel reads them back, its
+/// runs the maximal ones.
+///
+/// # Errors
+/// [`TSplineError::Invalid`]: a malformed mesh, or points or weights that do not match it; always
+/// in the stub build.
+pub fn check(ts: &TSplineDef) -> std::result::Result<TSplineDef, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_check(ts),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// Whether each control point of `ts` is a frame point: hidden, it follows the cage's edge.
+///
+/// # Errors
+/// As [`check`].
+pub fn frame_vertices(ts: &TSplineDef) -> std::result::Result<Vec<bool>, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_frame_vertices(ts),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// The cage's lines, as pairs of control point indices.
+///
+/// # Errors
+/// As [`check`].
+pub fn cage_lines(ts: &TSplineDef) -> std::result::Result<Vec<[usize; 2]>, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_cage_lines(ts),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// The cage's squares, with the surface's point at each one's middle.
+///
+/// # Errors
+/// As [`check`].
+pub fn cage_squares(ts: &TSplineDef) -> std::result::Result<Vec<CageSquare>, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_cage_squares(ts),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// `delta`, one move per control point, with the frame points' moves set so the edge follows the
+/// cage's edge points.
+///
+/// # Errors
+/// As [`check`].
+pub fn edge_shares(ts: &TSplineDef, delta: &mut [Vec3]) -> std::result::Result<(), TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_edge_shares(ts, delta),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// The weights of `ts` with the picked control points' changed by `change`, and the hidden frame
+/// points' weights and places with their share ([`TReweighted`]).
+///
+/// # Errors
+/// As [`check`]; picks, a factor or weights the kernel refuses (a weight outside [`MIN_WEIGHT`] to
+/// [`MAX_WEIGHT`] among them); always in the stub build.
+pub fn weighted(ts: &TSplineDef, picks: &[usize], change: TWeightChange<'_>) -> std::result::Result<TReweighted, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_weighted(ts, picks, change),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// The factors the picked control points' weights may be scaled by ([`TWeightRange`]).
+///
+/// # Errors
+/// As [`weighted`]'s picks; always in the stub build.
+pub fn weight_range(ts: &TSplineDef, picks: &[usize]) -> std::result::Result<TWeightRange, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_weight_range(ts, picks),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// `ts` with the squares that hold the parameter points `squares` split in four, each square
+/// `(chart, [s, t])`; a square in a star point's rings splits its cluster's rings ([`TSplit`]).
+///
+/// # Errors
+/// As [`check`]; a point in no square, a chart the cage does not have.
+pub fn split(ts: &TSplineDef, squares: &[(usize, [f64; 2])]) -> std::result::Result<TSplit, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_split(ts, squares),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// `ts` with the squares that hold the parameter points `squares` made one, each square
+/// `(chart, [s, t])`, all in one chart.
+///
+/// # Errors
+/// As [`check`]; squares that do not make a rectangle, or lie in two charts.
+pub fn merge(ts: &TSplineDef, squares: &[(usize, [f64; 2])]) -> std::result::Result<TSplineDef, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_merge(ts, squares),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// `ts` with the squares that hold the parameter points `squares` cut in two through their middles,
+/// along or across the row they make ([`TRowCut`]), each square `(chart, [s, t])`; a square in a
+/// star point's rings splits its cluster's rings ([`TSplit`]).
+///
+/// # Errors
+/// As [`split`]; squares that make no one row, with the tip to pick one.
+pub fn split_in_two(ts: &TSplineDef, squares: &[(usize, [f64; 2])], cut: TRowCut) -> std::result::Result<TSplit, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_split_in_two(ts, squares, cut),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// [`merge`], then the attachment rule for `sides` (`(chart, side, order)`), as
+/// [`attach_rule`] takes them, on its result ([`TRuled`]); with none, the merge alone.
+///
+/// # Errors
+/// As [`merge`] and [`attach_rule`]; a merge the rule would undo, naming the line, with a tip.
+pub fn merge_ruled(
+    ts: &TSplineDef,
+    squares: &[(usize, [f64; 2])],
+    sides: &[(usize, TSide, Continuity)],
+) -> std::result::Result<TRuled, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_merge_ruled(ts, squares, sides),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// `ts` as a surface body; with `one_face`, its grid lines carried across first so the sheet is one
+/// tensor face. Marks the Loft operation's family used, as a T-spline Surface's saved results name
+/// it (a sheet through control points, as a boundary patch is one through curves).
+///
+/// # Errors
+/// The kernel's refusal; always in the stub build.
+pub fn sheet(ts: &TSplineDef, one_face: bool) -> Result<Body> {
+    let _ = which(OpKind::Loft);
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => {
+            crate::held_kernel::only_solidcore(&[], OpKind::TSplines.name())?;
+            Solidcore.tspline_sheet(ts, one_face)
         }
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(crate::KernelError::Failed(format!("a T-spline sheet: {NO_KERNEL}"))),
     }
-    let mut verts: HashMap<Key, mt::Vertex> = HashMap::new();
-    let mut edges: HashMap<(Key, Key), mt::Edge> = HashMap::new();
-    let mut faces = Vec::with_capacity(patches.len());
-    for p in patches {
-        let mut wire: Vec<mt::Edge> = Vec::new();
-        for side in 0..4 {
-            // Side 0: t = t₀, 1: s = s₁, 2: t = t₁, 3: s = s₀; each runs with its parameter
-            // rising, sides 2 and 3 are walked backwards.
-            let (along_s, fixed, [lo, hi]) = match side {
-                0 => (true, p.t[0], p.s),
-                1 => (false, p.s[1], p.t),
-                2 => (true, p.t[1], p.s),
-                _ => (false, p.s[0], p.t),
-            };
-            let line = if along_s { on_t.get(&key(0.0, fixed).1) } else { on_s.get(&key(fixed, 0.0).0) };
-            let mut breaks: Vec<f64> = line.into_iter().flatten().map(|&b| f64::from_bits(b)).filter(|&x| x > lo && x < hi).collect();
-            breaks.insert(0, lo);
-            breaks.push(hi);
-            let ctrl = p.side(side);
-            let at = |x: f64| if along_s { key(x, fixed) } else { key(fixed, x) };
-            let mut pieces = Vec::with_capacity(breaks.len());
-            for w in breaks.windows(2) {
-                let &[x0, x1] = w else { continue };
-                let (ka, kb) = (at(x0), at(x1));
-                let e = if let Some(e) = edges.get(&(ka, kb)) {
-                    e.clone()
-                } else if let Some(e) = edges.get(&(kb, ka)) {
-                    e.inverse()
-                } else {
-                    let seg = bezier_segment(&ctrl, (x0 - lo) / (hi - lo), (x1 - lo) / (hi - lo)).map_err(spline_err)?;
-                    let (Some(&first), Some(&last)) = (seg.first(), seg.last()) else { return Err(fail("an empty side")) };
-                    let mut corner = |k: Key, h: HPoint| -> Result<mt::Vertex> {
-                        Ok(match verts.entry(k) {
-                            Entry::Occupied(e) => e.get().clone(),
-                            Entry::Vacant(e) => e.insert(vertex(h)?).clone(),
-                        })
-                    };
-                    let (va, vb) = (corner(ka, first)?, corner(kb, last)?);
-                    let curve = nurbs_curve(mt::KnotVec::bezier_knot(seg.len() - 1), &seg)?;
-                    let e = mt::Edge::try_new(&va, &vb, curve).map_err(fail)?;
-                    edges.insert((ka, kb), e.clone());
-                    e
-                };
-                pieces.push(e);
-            }
-            if side >= 2 {
-                pieces.reverse();
-                pieces.iter_mut().for_each(|e| *e = e.inverse());
-            }
-            wire.extend(pieces);
-        }
-        let [ps, pt] = p.degree;
-        let rows: Vec<Vec<mt::Vector4>> = (0..=ps).map(|i| (0..=pt).map(|j| h4(p.point(i, j))).collect()).collect();
-        let surf = nurbs_surface((mt::KnotVec::bezier_knot(ps), mt::KnotVec::bezier_knot(pt)), rows)?;
-        faces.push(mt::Face::try_new(vec![wire.into()], surf).map_err(fail)?);
-    }
-    Ok(faces)
 }
 
-#[cfg(test)]
-mod tests {
-    use solidcraft_geom::Vec3;
-    use solidcraft_geom::bspline::NurbsSurface;
-    use solidcraft_geom::tspline::{Cut, TSpline};
-    use truck_modeling as mt;
-
-    use super::tspline_sheet;
-    use crate::fuzz::Rng;
-
-    /// A rational bicubic with uneven knots over a 10 × 8 mm area, bulging up to ~3 mm.
-    fn surface(seed: u64) -> TSpline {
-        let mut rng = Rng::new(seed);
-        let ku = vec![0.0, 0.0, 0.0, 0.0, 0.2, 0.45, 0.5, 0.8, 1.0, 1.0, 1.0, 1.0];
-        let kv = vec![0.0, 0.0, 0.0, 0.0, 0.3, 0.6, 1.0, 1.0, 1.0, 1.0];
-        let (nu, nv) = (ku.len() - 4, kv.len() - 4);
-        let mut pts = Vec::new();
-        for j in 0..nv {
-            for i in 0..nu {
-                pts.push(Vec3::new(10.0 * i as f64 / (nu - 1) as f64, 8.0 * j as f64 / (nv - 1) as f64, 3.0 * rng.unit()));
-            }
+/// [`sheet`], with the notes its result carries from the same build: one per star point whose ring
+/// is degenerate. Marks the Loft operation's family used, as [`sheet`] does.
+///
+/// # Errors
+/// As [`sheet`].
+pub fn sheet_noted(ts: &TSplineDef, one_face: bool) -> Result<(Body, Vec<String>)> {
+    let _ = which(OpKind::Loft);
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => {
+            crate::held_kernel::only_solidcore(&[], OpKind::TSplines.name())?;
+            Solidcore.tspline_sheet_noted(ts, one_face)
         }
-        let w: Vec<f64> = (0..pts.len()).map(|_| 0.7 + 0.6 * rng.unit()).collect();
-        TSpline::from_nurbs(&NurbsSurface::new([3, 3], [ku, kv], &pts, &w).unwrap()).unwrap()
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(crate::KernelError::Failed(format!("a T-spline sheet: {NO_KERNEL}"))),
     }
+}
 
-    /// Distance from `p` to the T-spline: nearest of a sample grid, then Gauss–Newton.
-    fn distance(ts: &TSpline, p: Vec3) -> f64 {
-        let [ds, dt] = ts.domain();
-        let n = 24;
-        let mut best = (f64::MAX, 0.0, 0.0);
-        for i in 0..=n {
-            for j in 0..=n {
-                let (s, t) = (ds[0] + (ds[1] - ds[0]) * i as f64 / n as f64, dt[0] + (dt[1] - dt[0]) * j as f64 / n as f64);
-                let d = ts.eval(s, t).unwrap().dist(p);
-                if d < best.0 {
-                    best = (d, s, t);
-                }
-            }
+/// `ts` refined, without changing its surface, so each side in `sides` (`(chart, side, order)`, on
+/// a cage of several charts the whole side of the sheet it lies on) can be attached at its order,
+/// with the lines added first to close it to analysis-suitability ([`TRuled`]).
+///
+/// # Errors
+/// As [`check`]; an order the cage cannot take (G1 and up on a linear cage, G3 and up on any), a
+/// side [`sheet_run`] refuses, a cage of several charts that would need refining across its joins
+/// (not yet built).
+pub fn attach_rule(ts: &TSplineDef, sides: &[(usize, TSide, Continuity)]) -> std::result::Result<TRuled, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_attach_rule(ts, sides),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// Whether each control point of `ts` is locked by attaching `sides` (`(chart, side, order)`, as
+/// [`attach_rule`] takes them): the points the attachment sets, which a move may not take.
+///
+/// # Errors
+/// As [`check`]; an order past G2.
+pub fn locked(ts: &TSplineDef, sides: &[(usize, TSide, Continuity)]) -> std::result::Result<Vec<bool>, TSplineError> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_locked(ts, sides),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => no_kernel(),
+    }
+}
+
+/// The bodies whose edges the sides in `ties` run along.
+#[cfg(feature = "solidcore")]
+fn tied<'a>(ties: &[TTie<'a, Body>]) -> Vec<&'a Body> {
+    ties.iter()
+        .filter_map(|tie| match &tie.chain {
+            solidcraft_kernel_api::tspline::TChain::Edges { target, .. } => Some(*target),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `ts` as a surface body with its sides tied to edge chains of other bodies or to sketch curves
+/// (`ties`), with the
+/// cage as fitted, its locked points, how each side meets its chain, and the flip widgets. Marks
+/// the Loft operation's family used, as [`sheet`] does.
+///
+/// # Errors
+/// The kernel's refusal, naming its cause; always in the stub build.
+pub fn attached_sheet(ts: &TSplineDef, ties: &[TTie<'_, Body>]) -> Result<TAttached<Body>> {
+    let _ = which(OpKind::Loft);
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => {
+            crate::held_kernel::only_solidcore(&tied(ties), OpKind::TSplines.name())?;
+            Solidcore.tspline_attached_sheet(ts, ties)
         }
-        let (_, mut s, mut t) = best;
-        for _ in 0..60 {
-            let [q, a, b] = ts.derivs(s, t).unwrap();
-            let r = q - p;
-            let (aa, ab, bb) = (a.dot(a), a.dot(b), b.dot(b));
-            let det = aa * bb - ab * ab;
-            if det.abs() < 1e-30 {
-                break;
-            }
-            let (ga, gb) = (a.dot(r), b.dot(r));
-            s = (s - (bb * ga - ab * gb) / det).clamp(ds[0], ds[1]);
-            t = (t - (aa * gb - ab * ga) / det).clamp(dt[0], dt[1]);
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(crate::KernelError::Failed(format!("an attached T-spline sheet: {NO_KERNEL}"))),
+    }
+}
+
+/// The opening `fill` names filled with a T-spline sheet, sewn into its body or a body of its own
+/// ([`TFilled`]); a saved fill built again from the start its rim gives now plus its offsets. Marks
+/// the Loft operation's family used, as [`sheet`] does.
+///
+/// # Errors
+/// The kernel's refusal, naming its cause and a way out; always in the stub build.
+pub fn fill(fill: &TFill<'_, Body>) -> Result<TFilled<Body>> {
+    let _ = which(OpKind::Loft);
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => {
+            crate::held_kernel::only_solidcore(&[fill.target], OpKind::TSplines.name())?;
+            Solidcore.tspline_fill(fill)
         }
-        ts.eval(s, t).unwrap().dist(p)
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(crate::KernelError::Failed(format!("a T-spline fill: {NO_KERNEL}"))),
     }
+}
 
-    fn check_sheet(ts: &TSpline, faces: usize) {
-        let body = tspline_sheet(ts).unwrap();
-        assert!(body.is_surface());
-        assert_eq!(body.shell_count(), 1);
-        assert_eq!(body.face_count(), faces);
-        let shell = &body.solid.boundaries()[0];
-        assert_eq!(shell.shell_condition(), mt::ShellCondition::Oriented, "neighbours share edges, run opposite ways");
-        let euler = body.vertex_count() as i64 - body.edge_count() as i64 + body.face_count() as i64;
-        assert_eq!(euler, 1, "one sewn sheet (a disc)");
-        let mesh = body.tessellate(0.01).unwrap();
-        assert!(!mesh.triangles.is_empty());
-        // Mesh points lie on the surface (not merely within the tessellation tolerance).
-        let step = (mesh.positions.len() / 300).max(1);
-        let worst = mesh.positions.iter().step_by(step).map(|p| distance(ts, *p)).fold(0.0, f64::max);
-        eprintln!("t-spline sheet: {faces} faces, {} mesh points, farthest checked {worst:e} mm from the surface", mesh.positions.len());
-        assert!(worst < 1e-6, "a mesh point is {worst} mm off the T-spline");
+/// `cage`, the cage of the fill `fill` names, after an edit of its grid, rebased: closed under its
+/// sides' rule, the start solved on it, the offsets its absolute points less the start
+/// ([`TFillRebased`]).
+///
+/// # Errors
+/// The kernel's refusal, naming its cause; always in the stub build.
+pub fn fill_rebase(fill: &TFill<'_, Body>, cage: &TSplineDef) -> Result<TFillRebased> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_fill_rebase(fill, cage),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(crate::KernelError::Failed(format!("rebasing a T-spline fill: {NO_KERNEL}"))),
     }
+}
 
-    #[test]
-    fn regular_tspline_becomes_one_nurbs_face() {
-        check_sheet(&surface(1), 1);
-    }
-
-    #[test]
-    fn tspline_with_t_junctions_becomes_sewn_bezier_faces() {
-        let ts = surface(2).refine(&[Cut::S { s: 0.33, t0: 0.3, t1: 0.6 }, Cut::T { t: 0.45, s0: 0.2, s1: 0.45 }]).unwrap();
-        assert!(!ts.mesh().is_regular());
-        let n = ts.bezier_elements().unwrap().len();
-        check_sheet(&ts, n);
-    }
-
-    #[test]
-    fn hostile_tsplines_never_panic() {
-        let base = surface(3);
-        let n = base.mesh().vertices().len();
-        let mesh = base.mesh().clone();
-        // Every control point at one place, enormous coordinates, a needle-thin patch.
-        let cases: Vec<Vec<Vec3>> = vec![
-            vec![Vec3::new(1.0, 2.0, 3.0); n],
-            (0..n).map(|k| Vec3::new(1e300, -1e300, k as f64 * 1e299)).collect(),
-            (0..n).map(|k| Vec3::new(k as f64 * 1e-12, 0.0, 0.0)).collect(),
-        ];
-        for pts in cases {
-            let Ok(ts) = TSpline::new(mesh.clone(), [3, 3], &pts, &vec![1.0; n]) else { continue };
-            if let Ok(body) = tspline_sheet(&ts) {
-                let _ = body.tessellate(0.01);
-            }
-            if let Ok(r) = ts.refine(&[Cut::S { s: 0.33, t0: 0.3, t1: 0.6 }])
-                && let Ok(body) = tspline_sheet(&r)
-            {
-                let _ = body.tessellate(0.01);
-            }
+/// The face `replace` names replaced by a T-spline sheet sewn into its body ([`TReplaced`]); a saved
+/// replacement built again from the start and fit on its grid plus its offsets. Marks the Loft
+/// operation's family used, as [`sheet`] does.
+///
+/// # Errors
+/// The kernel's refusal, naming its cause and a way out; always in the stub build.
+pub fn replace(replace: &TReplace<'_, Body>) -> Result<TReplaced<Body>> {
+    let _ = which(OpKind::Loft);
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => {
+            crate::held_kernel::only_solidcore(&[replace.target], OpKind::TSplines.name())?;
+            Solidcore.tspline_replace(replace)
         }
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(crate::KernelError::Failed(format!("a T-spline replacement: {NO_KERNEL}"))),
+    }
+}
+
+/// [`fill_rebase`] for a replacement ([`TReplace`]).
+///
+/// # Errors
+/// The kernel's refusal, naming its cause; always in the stub build.
+pub fn replace_rebase(replace: &TReplace<'_, Body>, cage: &TSplineDef) -> Result<TFillRebased> {
+    match which(OpKind::TSplines) {
+        #[cfg(feature = "solidcore")]
+        Which::Solidcore => Solidcore.tspline_replace_rebase(replace, cage),
+        #[cfg(not(feature = "solidcore"))]
+        Which::Stub => Err(crate::KernelError::Failed(format!("rebasing a T-spline replacement: {NO_KERNEL}"))),
     }
 }

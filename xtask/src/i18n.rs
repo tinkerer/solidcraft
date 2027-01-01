@@ -24,7 +24,11 @@ const DIR: &str = "assets/locales";
 
 /// Catalogs delivered complete: a missing message here fails `--check`. English is the source
 /// catalog and is checked implicitly; keep this in step with `COMPLETE` in `ui-egui::i18n`.
-const COMPLETE: &[&str] = &["ja", "zh"];
+const COMPLETE: &[&str] = &["ar", "he", "ja", "vi", "zh"];
+
+/// Languages that write their own punctuation with no space around it ("、", "（…）"), so a message
+/// that starts or ends with a space in English has no space to keep there.
+const SPACELESS: &[&str] = &["ja", "zh", "zh-TW"];
 
 /// What `run` found.
 #[derive(Default)]
@@ -33,12 +37,16 @@ struct Report {
     missing: BTreeMap<String, Vec<String>>,
     /// Command label → the command ids that use it, for labels English does not carry.
     untranslated: BTreeMap<String, Vec<String>>,
+    /// Locale id → the messages that lost the one space English starts or ends with.
+    edges: BTreeMap<String, Vec<String>>,
 }
 
 impl Report {
     /// Gaps that must be repaired (complete catalogs only; partial catalogs are reported).
     fn problems(&self) -> usize {
-        self.missing.iter().filter(|(id, _)| COMPLETE.contains(&id.as_str())).map(|(_, m)| m.len()).sum::<usize>() + self.untranslated.len()
+        self.missing.iter().filter(|(id, _)| COMPLETE.contains(&id.as_str())).map(|(_, m)| m.len()).sum::<usize>()
+            + self.untranslated.len()
+            + self.edges.values().map(Vec::len).sum::<usize>()
     }
 
     /// Gaps in catalogs that are still allowed to be partial.
@@ -47,7 +55,39 @@ impl Report {
     }
 }
 
+/// Whether a translation dropped the one space its English message starts or ends with.
+///
+/// The code joins such a message to other text: the list separator ", ", or the sentence " It asks
+/// for {requested}." that follows another. Without the space the texts run together ("a,b",
+/// "allowed.It asks"). Two spaces ("  Keys") are an indent, not a join, and are left alone.
+fn lost_edge_space(english: &str, text: &str) -> bool {
+    let lost_start = english.starts_with(' ') && !english.starts_with("  ") && !text.starts_with(char::is_whitespace);
+    let lost_end = english.ends_with(' ') && !english.ends_with("  ") && !text.ends_with(char::is_whitespace);
+    lost_start || lost_end
+}
+
+/// The registry flags. CI splits the check so the fast repository job never builds the app:
+/// that job passes `--no-registry` (catalog coverage only), and the job that already built
+/// `solidcraft-cli` passes `--cli <binary>` (everything, command labels included). With neither
+/// the registry is read through `cargo run`, as before. A registry that cannot be read still
+/// fails the check; only an explicit `--no-registry` skips it.
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
+    let cli = match args.iter().position(|a| *a == "--cli") {
+        Some(i) => Some(args.get(i + 1).ok_or("--cli needs the path of a built solidcraft-cli")?.to_string()),
+        None => None,
+    };
+    if args.contains(&"--no-registry") {
+        if cli.is_some() || args.contains(&"--add-missing") {
+            return Err("--no-registry cannot be combined with --cli or --add-missing".into());
+        }
+        println!("i18n: catalog coverage only; command labels are checked where solidcraft-cli is built (--cli)");
+        return run_with_registry(root, args, || Ok(Vec::new()));
+    }
+    run_with_registry(root, args, || crate::features::registry(cli.as_deref()))
+}
+
+/// Resolve the command registry before reporting success or writing any catalog.
+fn run_with_registry(root: &Path, args: &[&str], registry: impl FnOnce() -> Result<Vec<Value>, String>) -> Result<(), String> {
     let english = read(root, "en")?;
     let mut catalogs: Vec<(String, Map<String, Value>)> = Vec::new();
     for id in locales(root)? {
@@ -64,10 +104,22 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         if !missing.is_empty() {
             report.missing.insert(id.clone(), missing);
         }
+        if !SPACELESS.contains(&id.as_str()) {
+            let lost: Vec<String> = messages
+                .iter()
+                .filter(
+                    |(key, text)| matches!((english.get(*key), text.as_str()), (Some(Value::String(en)), Some(text)) if lost_edge_space(en, text)),
+                )
+                .map(|(key, _)| key.clone())
+                .collect();
+            if !lost.is_empty() {
+                report.edges.insert(id.clone(), lost);
+            }
+        }
     }
 
     let known: Vec<&str> = english.values().filter_map(Value::as_str).collect();
-    for (label, ids) in labels_needing_translation(&known) {
+    for (label, ids) in labels_needing_translation(&known, registry()?) {
         report.untranslated.insert(label, ids);
     }
 
@@ -77,26 +129,32 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
         return Ok(());
     }
 
-    print_report(&report);
+    let labels = !args.contains(&"--no-registry");
+    print_report(&report, labels);
 
     if args.contains(&"--check") {
         if report.problems() > 0 {
             return Err(format!(
-                "{} message(s) missing from a complete catalog and {} command label(s) with no English entry \
-                 (see above); `cargo xtask i18n --add-missing` writes the labels into en.json",
+                "{} message(s) missing from a complete catalog, {} command label(s) with no English entry and {} message(s) that lost \
+                 the space English starts or ends with (see above); `cargo xtask i18n --add-missing` writes the labels into en.json",
                 report.missing.iter().filter(|(id, _)| COMPLETE.contains(&id.as_str())).map(|(_, m)| m.len()).sum::<usize>(),
-                report.untranslated.len()
+                report.untranslated.len(),
+                report.edges.values().map(Vec::len).sum::<usize>()
             ));
         }
         if report.reported_only() > 0 {
             println!(
-                "i18n: every complete catalog ({}) carries every English message and every command label is translatable; \
+                "i18n: every complete catalog ({}) carries every English message; {}; \
                  {} message(s) are still missing from the partial catalogs (de, ko)",
                 COMPLETE.join(", "),
+                if labels { "every command label is translatable" } else { "command labels not checked here" },
                 report.reported_only()
             );
         } else {
-            println!("i18n: every catalog carries every English message; every command label is translatable");
+            println!(
+                "i18n: every catalog carries every English message; {}",
+                if labels { "every command label is translatable" } else { "command labels not checked here" }
+            );
         }
     }
     Ok(())
@@ -122,8 +180,36 @@ fn locales(root: &Path) -> Result<Vec<String>, String> {
 fn read(root: &Path, locale: &str) -> Result<Map<String, Value>, String> {
     let path = root.join(DIR).join(format!("{locale}.json"));
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // Messages still in assets/locales/pending/ count: they are folded on main. So do the shared
+    // crates' messages, which the app's build merges into the same catalog.
+    let pending = crate::pending::locale_messages(root, locale)?;
+    let shared = crate::pending::shared_messages(root, locale)?;
     match serde_json::from_str(&text) {
-        Ok(Value::Object(map)) => Ok(map),
+        Ok(Value::Object(mut map)) => {
+            // The app's build merges the three sources into one catalog, so an id may live in one
+            // of them only; a repeat would silently keep one text, so it is an error here.
+            let app = format!("{DIR}/{locale}.json");
+            let mut from: BTreeMap<String, String> = map.keys().map(|id| (id.clone(), app.clone())).collect();
+            let pending_name = format!("{}/*.json", crate::pending::LOCALES_PENDING);
+            let shared_name = format!("{}/{locale}.json", crate::pending::SHARED_LOCALES);
+            let mut problems = Vec::new();
+            let sources = pending
+                .into_iter()
+                .map(|(id, text)| (id, Value::String(text), &pending_name))
+                .chain(shared.into_iter().map(|(id, text)| (id, text, &shared_name)));
+            for (id, text, source) in sources {
+                if let Some(first) = from.get(&id) {
+                    problems.push(format!("i18n: `{id}` ({locale}) is in both {first} and {source} (one catalog holds each id)"));
+                } else {
+                    from.insert(id.clone(), source.clone());
+                    map.insert(id, text);
+                }
+            }
+            if !problems.is_empty() {
+                return Err(problems.join("\n"));
+            }
+            Ok(map)
+        }
         Ok(_) => Err(format!("{}: a catalog must be a JSON object", path.display())),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
@@ -133,11 +219,8 @@ fn read(root: &Path, locale: &str) -> Result<Map<String, Value>, String> {
 ///
 /// The registry is read through `solidcraft-cli commands` so the report comes from the real
 /// command table, never from a copy of it.
-fn labels_needing_translation(known: &[&str]) -> BTreeMap<String, Vec<String>> {
+fn labels_needing_translation(known: &[&str], commands: Vec<Value>) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let Ok(commands) = registry() else {
-        return out;
-    };
     for command in commands {
         let (Some(id), Some(label)) = (command["id"].as_str(), command["label"].as_str()) else {
             continue;
@@ -151,17 +234,6 @@ fn labels_needing_translation(known: &[&str]) -> BTreeMap<String, Vec<String>> {
         }
     }
     out
-}
-
-fn registry() -> Result<Vec<Value>, String> {
-    let out = crate::cargo()
-        .args(["run", "-q", "--release", "-p", "solidcraft-cli", "--", "commands"])
-        .output()
-        .map_err(|e| format!("solidcraft-cli: {e}"))?;
-    if !out.status.success() {
-        return Err(format!("solidcraft-cli commands failed:\n{}", String::from_utf8_lossy(&out.stderr)));
-    }
-    serde_json::from_slice(&out.stdout).map_err(|e| format!("commands JSON: {e}"))
 }
 
 /// Write one `cmd.<command id>` entry per still-untranslated label into the English catalog and
@@ -194,10 +266,16 @@ fn add_missing(root: &Path, report: &mut Report) -> Result<usize, String> {
     Ok(added)
 }
 
-fn print_report(report: &Report) {
+fn print_report(report: &Report, labels: bool) {
     for (locale, missing) in &report.missing {
         println!("i18n: {locale} is missing {} English message(s):", missing.len());
         for id in missing {
+            println!("      {id}");
+        }
+    }
+    for (locale, ids) in &report.edges {
+        println!("i18n: {locale} dropped the space English starts or ends with in {} message(s); restore it:", ids.len());
+        for id in ids {
             println!("      {id}");
         }
     }
@@ -209,7 +287,11 @@ fn print_report(report: &Report) {
         println!("i18n: run `cargo xtask i18n --add-missing` to add them to en.json, then translate them.");
     }
     if report.problems() == 0 {
-        println!("i18n: catalogs complete; every command label is translatable");
+        if labels {
+            println!("i18n: catalogs complete; every command label is translatable");
+        } else {
+            println!("i18n: catalog coverage ok (command labels not checked here)");
+        }
     }
 }
 
@@ -217,17 +299,122 @@ fn print_report(report: &Report) {
 mod tests {
     use super::*;
 
+    fn catalog_root() -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!("solidcraft-i18n-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        std::fs::create_dir_all(root.join(DIR)).unwrap();
+        std::fs::write(root.join(DIR).join("en.json"), "{\"cmd.known\":\"Known\"}\n").unwrap();
+        root
+    }
+
+    #[test]
+    fn registry_errors_fail_every_mode_without_writing_catalogs() {
+        let root = catalog_root();
+        let english = root.join(DIR).join("en.json");
+        let before = std::fs::read(&english).unwrap();
+        let errors = [
+            format!("solidcraft-cli: {}", std::io::Error::from(std::io::ErrorKind::NotFound)),
+            "solidcraft-cli commands failed:\ncompiler failed".to_owned(),
+            format!("commands JSON: {}", serde_json::from_slice::<Vec<Value>>(b"not JSON").unwrap_err()),
+        ];
+        for mode in [None, Some("--check"), Some("--add-missing")] {
+            let args: Vec<&str> = mode.into_iter().collect();
+            for error in &errors {
+                let result = run_with_registry(&root, &args, || Err(error.clone()));
+                assert_eq!(result, Err(error.clone()), "mode {mode:?} must retain the registry failure");
+                assert_eq!(std::fs::read(&english).unwrap(), before, "a registry failure must not rewrite the catalog");
+            }
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_id_in_two_catalog_sources_is_rejected_naming_both() {
+        let root = catalog_root();
+        let shared = root.join(crate::pending::SHARED_LOCALES);
+        std::fs::create_dir_all(&shared).unwrap();
+        std::fs::write(shared.join("en.json"), "{\"cmd.known\":\"Other\",\"cmd.fresh\":\"Fresh\"}\n").unwrap();
+        let error = run_with_registry(&root, &["--check"], || Ok(Vec::new())).unwrap_err();
+        assert!(
+            error.contains("`cmd.known`") && error.contains("assets/locales/en.json") && error.contains("crates/ui-text/locales/en.json"),
+            "{error}"
+        );
+        assert!(!error.contains("cmd.fresh"), "{error}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn known_labels_and_repeated_command_ids_stay_deduplicated() {
+        let commands = vec![
+            serde_json::json!({"id":"known","label":"Known"}),
+            serde_json::json!({"id":"zeta","label":"New"}),
+            serde_json::json!({"id":"alpha","label":"New"}),
+            serde_json::json!({"id":"zeta","label":"New"}),
+        ];
+        assert_eq!(labels_needing_translation(&["Known"], commands), BTreeMap::from([("New".into(), vec!["zeta".into(), "alpha".into()])]));
+    }
+
+    #[test]
+    fn a_valid_registry_still_checks_and_adds_missing_labels() {
+        let root = catalog_root();
+        let commands = vec![serde_json::json!({"id":"zeta","label":"New"}), serde_json::json!({"id":"alpha","label":"New"})];
+        let error = run_with_registry(&root, &["--check"], || Ok(commands.clone())).unwrap_err();
+        assert!(error.contains("1 command label(s) with no English entry"), "{error}");
+        run_with_registry(&root, &["--add-missing"], || Ok(commands.clone())).unwrap();
+        let english: Value = serde_json::from_slice(&std::fs::read(root.join(DIR).join("en.json")).unwrap()).unwrap();
+        assert_eq!(english["cmd.known"], "Known");
+        assert_eq!(english["cmd.alpha"], "New", "the lowest command id still names a shared label");
+        assert!(english.get("cmd.zeta").is_none());
+        run_with_registry(&root, &["--check"], || Ok(commands)).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn report_counts_both_kinds_of_gap() {
         let report = Report {
             missing: BTreeMap::from([("zh".into(), vec!["a".into(), "b".into()])]),
             untranslated: BTreeMap::from([("Flange".into(), vec!["sheet.flange".into()])]),
+            edges: BTreeMap::from([("pl".into(), vec!["forms.selection.separator".into()])]),
         };
-        assert_eq!(report.problems(), 3);
+        assert_eq!(report.problems(), 4);
+    }
+
+    #[test]
+    fn a_translation_that_drops_the_space_english_joins_with_is_refused() {
+        let root = catalog_root();
+        let write = |locale: &str, text: &str| std::fs::write(root.join(DIR).join(format!("{locale}.json")), text).unwrap();
+        write("en", "{\"a.indent\":\"  Value\",\"a.more\":\" It asks for {n}.\",\"a.sep\":\", \"}\n");
+        write("es", "{\"a.indent\":\"Valor\",\"a.more\":\"Solicita {n}.\",\"a.sep\":\", \"}\n");
+        write("pl", "{\"a.indent\":\"Wartość\",\"a.more\":\" Żąda {n}.\",\"a.sep\":\",\"}\n");
+        write("ja", "{\"a.indent\":\"値\",\"a.more\":\"要求値は {n} です。\",\"a.sep\":\"、\"}\n");
+        let error = run_with_registry(&root, &["--check"], || Ok(Vec::new())).unwrap_err();
+        assert!(error.contains("2 message(s) that lost the space"), "{error}");
+        assert!(lost_edge_space(", ", ",") && lost_edge_space(" It asks.", "Solicita."));
+        assert!(!lost_edge_space("  Value", "Valor") && !lost_edge_space(", ", "، ") && !lost_edge_space(" a", "\na"));
+        write("es", "{\"a.indent\":\"Valor\",\"a.more\":\" Solicita {n}.\",\"a.sep\":\", \"}\n");
+        write("pl", "{\"a.indent\":\"Wartość\",\"a.more\":\" Żąda {n}.\",\"a.sep\":\", \"}\n");
+        run_with_registry(&root, &["--check"], || Ok(Vec::new())).unwrap();
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn an_empty_report_has_no_problems() {
         assert_eq!(Report::default().problems(), 0);
+    }
+
+    #[test]
+    fn no_registry_skips_label_discovery_and_conflicts_are_refused() {
+        let root = catalog_root();
+        run(&root, &["--check", "--no-registry"]).unwrap();
+        assert!(run(&root, &["--check", "--no-registry", "--cli", "x"]).is_err());
+        assert!(run(&root, &["--add-missing", "--no-registry"]).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_cli_fails_the_check() {
+        let root = catalog_root();
+        let error = run(&root, &["--check", "--cli", "/nonexistent/solidcraft-cli"]).unwrap_err();
+        assert!(error.starts_with("solidcraft-cli:"), "{error}");
     }
 }

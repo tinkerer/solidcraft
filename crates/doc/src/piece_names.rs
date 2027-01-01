@@ -15,15 +15,27 @@ pub(crate) fn piece_parts(n: &str) -> Option<(&str, Vec<&str>)> {
     Some((stem, around.map(split_top_level).unwrap_or_default()))
 }
 
+/// The numeric tie-breaker suffix (`"2"` for `F2:side:c1#2` or `"1"` for
+/// `F2:side:c1#[F4:split:right]#1`), `None` when `n` does not end with `#k` after a non-empty stem.
+pub(crate) fn tie_number_str(n: &str) -> Option<&str> {
+    let i = n.rfind('#')?;
+    let digits = n.get(i + 1..)?;
+    (i > 0 && !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then_some(digits)
+}
+
+/// Whether `n` ends with a numbered tie-breaker piece suffix (`#k`, e.g. `F2:side:c1#2` or
+/// `F2:side:c1#[F4:split:right]#1`) with a non-empty face stem before it.
+pub(crate) fn has_tie_number(n: &str) -> bool {
+    tie_number_str(n).is_some()
+}
+
 /// `n` as stem and qualifier contents: `stem#[…]`, `stem#[…]#k` (a numbered tie) or `stem#k` (an
 /// older design's numbered piece, no contents).
 fn piece_split(n: &str) -> Option<(&str, Option<&str>)> {
     let mut rest = n;
     let mut numbered = false;
-    if let Some(i) = rest.rfind('#')
-        && let Some(digits) = rest.get(i + 1..)
-        && !digits.is_empty()
-        && digits.bytes().all(|b| b.is_ascii_digit())
+    if has_tie_number(rest)
+        && let Some(i) = rest.rfind('#')
     {
         rest = rest.get(..i)?;
         numbered = true;
@@ -57,15 +69,17 @@ fn matching_open(s: &str, close: usize) -> Option<usize> {
     None
 }
 
-/// `s` split at the commas outside brackets (a qualifier's list of faces).
+/// `s` split at the commas outside brackets and parentheses (a qualifier's list of faces).
 fn split_top_level(s: &str) -> Vec<&str> {
     let mut out = Vec::new();
-    let (mut depth, mut from) = (0usize, 0usize);
+    let (mut depth, mut parens, mut from) = (0usize, 0usize, 0usize);
     for (i, b) in s.bytes().enumerate() {
         match b {
             b'[' => depth += 1,
             b']' => depth = depth.saturating_sub(1),
-            b',' if depth == 0 => {
+            b'(' => parens += 1,
+            b')' => parens = parens.saturating_sub(1),
+            b',' if depth == 0 && parens == 0 => {
                 out.extend(s.get(from..i).filter(|x| !x.is_empty()));
                 from = i + 1;
             }
@@ -80,7 +94,13 @@ fn split_top_level(s: &str) -> Vec<&str> {
 /// numbered pieces of older designs), so pieces of a split edge, or of an edge between split
 /// faces, match.
 pub(crate) fn strip_edge_piece(n: &str) -> String {
-    let n = strip_edge_number(n);
+    strip_qualifiers(strip_edge_number(n))
+}
+
+/// A name without any face's piece qualifiers (`#[…]`, and the numbered pieces of older designs),
+/// wherever they are in it: the face a piece name is a piece of, with every face it names
+/// unqualified too. An edge's own number (`~k`) stays.
+pub(crate) fn strip_qualifiers(n: &str) -> String {
     let mut out = String::with_capacity(n.len());
     let bytes = n.as_bytes();
     let mut i = 0;
@@ -128,6 +148,13 @@ pub(crate) fn strip_edge_piece(n: &str) -> String {
         }
     }
     out
+}
+
+/// An edge name without its own number or its place around a sheet's rim (`#[rim:4:l1]~3`): the
+/// name of the faces it is an edge of.
+pub(crate) fn strip_edge_place(n: &str) -> &str {
+    let base = strip_edge_number(n);
+    base.strip_suffix(']').and_then(|b| b.rsplit_once("#[rim:")).map_or(base, |(faces, _)| faces)
 }
 
 /// An edge name without its own number (`~k`).

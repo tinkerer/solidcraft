@@ -41,8 +41,8 @@ it with +Z would reverse the normal. `Plane::flipped` reverses an in-plane axis
 and therefore the derived normal; validation does not choose an orientation.
 
 The future Stage A request adapter must preserve the existing
-[`inspect.section`][section-command] conventions: `offset` follows the named
-plane's normal; `at` is the world Z/Y/X coordinate for XY/XZ/YZ respectively;
+[`inspect.section`][section-command] conventions: `offset` runs against the
+named plane's normal (a positive offset cuts more away); `at` is the world Z/Y/X coordinate for XY/XZ/YZ respectively;
 `offset` and `at` are mutually exclusive; `flip` changes the cut direction without
 moving the requested plane. These request fields are not part of W01a's DTO.
 
@@ -248,6 +248,6 @@ fonts, profiles and PDF are not prerequisites for standalone section work.
 [producer-pr]: https://github.com/tangency-labs/solidcraft/pull/2068
 [section-source]: ../crates/geom/src/section.rs
 [tests-source]: ../crates/geom/src/section_tests.rs
-[plane-source]: ../crates/geom/src/plane.rs
-[segment-source]: ../crates/geom/src/profile.rs
+[plane-source]: ../solidcore/crates/cad-values/src/plane.rs
+[segment-source]: ../solidcore/crates/cad-values/src/profile.rs
 [section-command]: ../crates/engine/src/cmd/section.rs

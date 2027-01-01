@@ -1,15 +1,16 @@
 //! Change a placed standard part through the existing, undoable `parts.resize` command.
 
+use crate::dialogs::tool_body::ToolBody;
+use crate::tool_form::Field;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use solidcraft_engine::{Sel, doc::Document};
+use solidcraft_engine::{Sel, cmd::part_diameter_mm, doc::Document};
 
 use crate::SolveApp;
 use crate::dialogs::Kind;
 use crate::dialogs_parts::Family;
 use crate::selection::SelInput;
-use crate::ui_kit::{choice_row, row};
 
 /// The active catalogue configuration belongs to the shared part, not its placements.
 pub(crate) fn configuration(app: &SolveApp, component: u64) -> Option<String> {
@@ -18,12 +19,16 @@ pub(crate) fn configuration(app: &SolveApp, component: u64) -> Option<String> {
     if size.is_empty() {
         return None;
     }
-    Some(configuration_name(size, part.length))
+    Some(configuration_name(&part.family, size, part.length))
 }
 
-fn configuration_name(size: &str, length: Option<f64>) -> String {
+/// An inch family's length is in fractional inches (`1/2-13 UNC×2 in`), a metric one's in mm.
+fn configuration_name(family: &str, size: &str, length: Option<f64>) -> String {
     match length.filter(|length| length.is_finite() && *length > 0.0) {
-        Some(length) => format!("{size}×{length}"),
+        Some(length) => match solidcraft_engine::cmd::part_length_label(family, length) {
+            Some(label) => format!("{size}×{label}"),
+            None => format!("{size}×{length}"),
+        },
         None => size.to_owned(),
     }
 }
@@ -39,8 +44,14 @@ pub(crate) fn browser_label(app: &SolveApp, component: u64, name: &str) -> Strin
 pub struct Resize {
     pub component: u64,
     pub size: usize,
+    /// The thread's pitch, as `dialogs_parts::Pt` counts them: 0 the coarse one.
+    pub pitch: usize,
     pub length: Option<f64>,
     original_size: usize,
+    original_pitch: usize,
+    /// The part's thread is cut into its body, not cosmetic.
+    pub modeled: bool,
+    original_modeled: bool,
     family: Family,
     source: Arc<Document>,
 }
@@ -58,12 +69,16 @@ impl std::fmt::Debug for Resize {
 
 /// Resolve a whole definition, including bodies displayed through an occurrence path.
 pub fn component_for_bodies(app: &SolveApp, bodies: &[String]) -> Option<u64> {
-    let state = app.session.world_state();
+    component_for_bodies_where(app, bodies, |doc, c| doc.parts.contains_key(&c))
+}
+
+pub(crate) fn component_for_bodies_where(app: &SolveApp, bodies: &[String], wanted: impl Fn(&Document, u64) -> bool) -> Option<u64> {
+    let state = crate::open_meshing::session_world(&app.session);
     let mut component = None;
     for name in bodies {
         let body = state.bodies.iter().find(|b| b.name == *name)?;
         let id = app.session.doc.model_body_component(body);
-        if !app.session.doc.parts.contains_key(&id) || component.is_some_and(|c| c != id) {
+        if !wanted(&app.session.doc, id) || component.is_some_and(|c| c != id) {
             return None;
         }
         component = Some(id);
@@ -72,19 +87,24 @@ pub fn component_for_bodies(app: &SolveApp, bodies: &[String]) -> Option<u64> {
 }
 
 pub fn selected_component(app: &SolveApp) -> Option<u64> {
-    if app.session.selection.is_empty() {
+    selected_component_where(app, |doc, c| doc.parts.contains_key(&c))
+}
+
+/// The one component the selection stands for, if `wanted` accepts it.
+pub fn selected_component_where(app: &SolveApp, wanted: impl Fn(&Document, u64) -> bool) -> Option<u64> {
+    if !app.session.has_selection() {
         let [id] = app.tree.picked_components.as_slice() else { return None };
-        return app.session.doc.parts.contains_key(id).then_some(*id);
+        return wanted(&app.session.doc, *id).then_some(*id);
     }
     let mut bodies = Vec::new();
     let mut component = None;
-    for sel in &app.session.selection {
+    for sel in &app.session.selected_items().unwrap_or_default() {
         match sel {
             Sel::Body { name } => bodies.push(name.clone()),
             Sel::Face { body, .. } | Sel::Edge { body, .. } | Sel::Vertex { body, .. } => bodies.push(body.clone()),
             Sel::Occurrence { path } => {
                 let id = app.session.occurrence_placement(path).ok()?.component;
-                if !app.session.doc.parts.contains_key(&id) || component.is_some_and(|c| c != id) {
+                if !wanted(&app.session.doc, id) || component.is_some_and(|c| c != id) {
                     return None;
                 }
                 component = Some(id);
@@ -93,7 +113,7 @@ pub fn selected_component(app: &SolveApp) -> Option<u64> {
         }
     }
     if !bodies.is_empty() {
-        let id = component_for_bodies(app, &bodies)?;
+        let id = component_for_bodies_where(app, &bodies, &wanted)?;
         if component.is_some_and(|c| c != id) {
             return None;
         }
@@ -112,18 +132,35 @@ impl Resize {
                 *label = diameter.to_string();
             }
         }
-        let size = family.sizes.iter().position(|(s, row)| match family.id.as_str() {
-            "dowel_pin" => part
-                .size
-                .trim_start_matches(['d', 'D', 'Ø'])
-                .trim()
-                .parse::<f64>()
-                .ok()
-                .is_some_and(|d| row.get("d").and_then(Value::as_f64) == Some(d)),
-            "bearing" => s == part.size.trim(),
-            _ => s.eq_ignore_ascii_case(&part.size),
-        })?;
-        Some(Self { component, size, original_size: size, length: part.length, family, source: app.session.doc.clone() })
+        let fine = (0..family.sizes.len()).find_map(|size| {
+            let count = crate::dialogs_parts::fine_pitches(&family, size).len();
+            let named =
+                |pitch: &usize| crate::dialogs_parts::pitched_size(&family, size, *pitch).is_some_and(|s| s.eq_ignore_ascii_case(part.size.trim()));
+            (1..=count).find(named).map(|pitch| (size, pitch))
+        });
+        let coarse = || {
+            family.sizes.iter().position(|(s, _)| match family.id.as_str() {
+                "dowel_pin" | "dowel_pin_gost" | "shoulder_screw" | "wood_screw" => {
+                    part_diameter_mm(&part.size).is_some_and(|v| part_diameter_mm(s) == Some(v))
+                }
+                "bearing" => s == part.size.trim(),
+                _ => s.eq_ignore_ascii_case(&part.size),
+            })
+        };
+        let (size, pitch) = fine.or_else(|| coarse().map(|size| (size, 0)))?;
+        let modeled = part.thread.as_deref() == Some("modeled");
+        Some(Self {
+            component,
+            size,
+            pitch,
+            original_size: size,
+            original_pitch: pitch,
+            length: part.length,
+            modeled,
+            original_modeled: modeled,
+            family,
+            source: app.session.doc.clone(),
+        })
     }
 
     fn current(&self, app: &SolveApp) -> Result<(), String> {
@@ -136,11 +173,14 @@ impl Resize {
     fn lengths(&self) -> Option<Vec<f64>> {
         // A future library family may give each size its own lengths.
         let row = &self.family.sizes.get(self.size)?.1;
-        let mut lengths: Vec<f64> = match row.get("lengths").and_then(Value::as_array) {
+        let own = row.get("lengths").and_then(Value::as_array);
+        let mut lengths: Vec<f64> = match own {
             Some(values) => values.iter().filter_map(|v| v.as_f64().or_else(|| v.get("length").and_then(Value::as_f64))).collect(),
             None => self.family.lengths.clone()?,
         };
-        if let Some(current) = self.length {
+        // A size with its own lengths takes only those: a length carried over from another size
+        // (an M6 tee nut's 13.3 for an M8) is not one of them, and the list falls back to its first.
+        if let Some(current) = self.length.filter(|_| own.is_none() || self.size == self.original_size) {
             lengths.push(current);
         }
         lengths.retain(|l| l.is_finite() && *l > 0.0 && *l <= 2000.0);
@@ -157,42 +197,73 @@ pub fn start(app: &SolveApp, id: &str) -> Option<(Kind, Vec<SelInput>)> {
     Some((Kind::PartSize(Resize::new(app, selected_component(app)?)?), vec![]))
 }
 
+/// Change Part Size has no standard part to work on: say what it takes, not the command's
+/// "`component` must be an id or a name" (#8735).
+pub(crate) fn needs_a_part(app: &mut SolveApp) {
+    let hint = tr!(app, "ui.part_size_needs_a_part").to_owned();
+    app.set_status(hint, true);
+}
+
 /// Select the context menu's exact target before using the normal command-start lifecycle.
 pub fn open(app: &mut SolveApp, component: u64) {
     if Resize::new(app, component).is_none() {
-        app.set_status("Select an inserted standard part to change its size", true);
+        needs_a_part(app);
         return;
     }
-    app.session.selection.clear();
+    app.session.clear_selection();
     app.tree.picked_components = vec![component];
     app.start("parts.resize");
 }
 
-pub fn rows(app: &SolveApp, ui: &mut egui::Ui, k: &mut Resize) -> bool {
-    row(ui, "Type", |ui| {
-        ui.add(egui::Label::new(format!("{} ({})", k.family.name, k.family.standard)).wrap());
-    });
+pub fn rows(app: &SolveApp, host: &mut impl ToolBody, k: &mut Resize) -> bool {
+    let family = format!("{} ({})", crate::dialogs_parts::family_name(&k.family), k.family.standard);
+    host.show([Field::value("family", "Type", &family)]);
     let sizes: Vec<&str> = k.family.sizes.iter().map(|s| s.0.as_str()).collect();
-    choice_row(ui, "Size", "part_resize_size", &mut k.size, &sizes);
+    let shown = k.size;
+    host.show([Field::choice("part_resize_size", "Size", &mut k.size, &sizes)]);
+    if k.size != shown {
+        k.pitch = 0;
+    }
+    let pitches = crate::dialogs_parts::pitch_labels(&k.family, k.size);
+    if !pitches.is_empty() {
+        let pitches: Vec<&str> = pitches.iter().map(String::as_str).collect();
+        host.show([Field::choice("part_resize_pitch", tr!("parts.dimension.pitch"), &mut k.pitch, &pitches)]);
+    }
     if let Some(lengths) = k.lengths() {
         let mut index = k.length.and_then(|l| lengths.iter().position(|x| *x == l)).unwrap_or(0);
-        let labels: Vec<String> = lengths.iter().map(|l| crate::prefs::show_mm(app, *l, 1)).collect();
+        let labels: Vec<String> = lengths.iter().map(|l| crate::dialogs_parts::length_label(app, &k.family.id, *l)).collect();
         let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-        choice_row(ui, "Length", "part_resize_length", &mut index, &labels);
+        host.show([Field::choice("part_resize_length", "Length", &mut index, &labels)]);
         k.length = lengths.get(index).copied();
     }
-    if let Some((size, _)) = k.family.sizes.get(k.size) {
-        row(ui, "Configuration", |ui| {
-            ui.label(configuration_name(size, k.length));
-        });
+    host.show(crate::dialogs_parts::thread_fields(&k.family, &mut k.modeled));
+    if let Some(size) = crate::dialogs_parts::pitched_size(&k.family, k.size, k.pitch) {
+        host.show([Field::value("configuration", "Configuration", &configuration_name(&k.family.id, &size, k.length))]);
     }
-    crate::ui_kit::text(ui, crate::i18n::tr("ui.part_size_shared"), crate::ui_kit::Text::Hint("part_size_shared"));
+    host.show([Field::hint("part_size_shared", tr!("ui.part_size_shared"))]);
     false
+}
+
+/// The live preview's commands: a modelled thread takes seconds to cut, so a resize that would
+/// cut one, asked for or kept from the part as it is, shows a cosmetic thread; OK cuts it.
+pub(crate) fn preview(k: &Resize, cmds: &mut [(String, Value)]) {
+    for (id, p) in cmds {
+        let modeled = match p.get("thread") {
+            Some(thread) => thread.as_str() == Some("modeled"),
+            None => k.original_modeled,
+        };
+        if id == "parts.resize"
+            && modeled
+            && let Value::Object(m) = p
+        {
+            m.insert("thread".into(), json!("cosmetic"));
+        }
+    }
 }
 
 pub fn commands(app: &SolveApp, k: &Resize) -> Result<Vec<(String, Value)>, String> {
     k.current(app)?;
-    let (size, _) = k.family.sizes.get(k.size).ok_or("Pick a part size")?;
+    let size = crate::dialogs_parts::pitched_size(&k.family, k.size, k.pitch).ok_or("Pick a part size")?;
     let mut params = json!({"component":k.component,"size":size});
     if let Some(length) = k.length {
         if !length.is_finite() || length <= 0.0 || length > 2000.0 {
@@ -200,7 +271,10 @@ pub fn commands(app: &SolveApp, k: &Resize) -> Result<Vec<(String, Value)>, Stri
         }
         params["length"] = json!(length);
     }
-    if k.size == k.original_size && k.source.parts.get(&k.component).is_some_and(|part| part.length == k.length) {
+    if k.modeled != k.original_modeled {
+        params["thread"] = json!(if k.modeled { "modeled" } else { "cosmetic" });
+    } else if k.size == k.original_size && k.pitch == k.original_pitch && k.source.parts.get(&k.component).is_some_and(|part| part.length == k.length)
+    {
         return Ok(Vec::new());
     }
     Ok(vec![("parts.resize".into(), params)])
@@ -211,7 +285,22 @@ pub fn commands(app: &SolveApp, k: &Resize) -> Result<Vec<(String, Value)>, Stri
 mod tests {
     use super::*;
     use crate::context_menu::{self, Target};
-    use solidcraft_engine::{Session, geom::Vec3};
+    use cad_values::Vec3;
+    use solidcraft_engine::Session;
+    use solidcraft_engine::geom::MeshGeom;
+
+    /// The placements as they are after a resize (#24143): the ones named `{from}:{n}` follow the part's
+    /// default name to `{to}:{n}`; everything else about them is as it was.
+    fn renamed(occurrences: &[solidcraft_engine::doc::Occurrence], from: &str, to: &str) -> Vec<solidcraft_engine::doc::Occurrence> {
+        let mut out = occurrences.to_vec();
+        for o in &mut out {
+            let n = o.name.strip_prefix(from).and_then(|r| r.strip_prefix(':')).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+            if let Some(n) = n.map(str::to_string) {
+                o.name = format!("{to}:{n}");
+            }
+        }
+        out
+    }
 
     fn part(family: &str, size: &str, length: Option<f64>) -> (SolveApp, u64) {
         let mut app = SolveApp::new(Session::default(), crate::Services::default());
@@ -248,6 +337,59 @@ mod tests {
         crate::dialogs::cancel(app);
     }
 
+    /// The Modeled thread checkbox starts on how the part was made, and a change of it alone
+    /// reaches `parts.resize`; leaving everything as it was runs nothing.
+    #[test]
+    fn the_modeled_thread_checkbox_changes_a_placed_part() {
+        let (mut app, id) = part("hex_nut", "M6", None);
+        open(&mut app, id);
+        assert!(!editor(&app).modeled);
+        assert!(crate::dialogs::apply_commands(&app, app.dialog.as_ref().unwrap()).unwrap().is_empty());
+        let Kind::PartSize(k) = &mut app.dialog.as_mut().unwrap().kind else { panic!("not a part-size dialog") };
+        k.modeled = true;
+        let commands = crate::dialogs::apply_commands(&app, app.dialog.as_ref().unwrap()).unwrap();
+        assert_eq!(commands[0].1["thread"], "modeled", "{commands:?}");
+        apply(&mut app);
+        assert_eq!(app.session.doc.parts.get(&id).and_then(|p| p.thread.clone()).as_deref(), Some("modeled"));
+        open(&mut app, id);
+        assert!(editor(&app).modeled, "it reopens on the thread the part has");
+        let Kind::PartSize(k) = &mut app.dialog.as_mut().unwrap().kind else { panic!("not a part-size dialog") };
+        k.modeled = false;
+        let commands = crate::dialogs::apply_commands(&app, app.dialog.as_ref().unwrap()).unwrap();
+        assert_eq!(commands[0].1["thread"], "cosmetic", "{commands:?}");
+    }
+
+    /// #42212: Change Part Size opens on the pitch a part has and changes it alone, keeping the length.
+    #[test]
+    fn change_part_size_shows_and_changes_the_pitch() {
+        let (mut app, id) = part("hex_bolt", "M10x1", Some(40.0));
+        assert_eq!(configuration(&app, id).as_deref(), Some("M10x1×40"));
+        open(&mut app, id);
+        let k = editor(&app);
+        assert_eq!((k.family.sizes[k.size].0.as_str(), k.pitch, k.length), ("M10", 2, Some(40.0)));
+        assert!(crate::dialogs::apply_commands(&app, app.dialog.as_ref().unwrap()).unwrap().is_empty(), "nothing changed yet");
+        let Kind::PartSize(k) = &mut app.dialog.as_mut().unwrap().kind else { panic!("not a part-size dialog") };
+        k.pitch = 0;
+        apply(&mut app);
+        let saved = &app.session.doc.parts[&id];
+        assert_eq!((saved.size.as_str(), saved.length), ("M10", Some(40.0)));
+    }
+
+    /// A part with a modelled thread previews a new size with a cosmetic thread, though the
+    /// command leaves `thread` out; OK's command still leaves it out, so the thread stays modelled.
+    #[test]
+    fn a_resize_preview_of_a_modeled_part_stays_cosmetic() {
+        let (mut app, id) = part("hex_nut", "M6", None);
+        app.run("parts.resize", json!({"component": id, "thread": "modeled"})).unwrap();
+        open(&mut app, id);
+        let Kind::PartSize(k) = &mut app.dialog.as_mut().unwrap().kind else { panic!("not a part-size dialog") };
+        k.size += 1;
+        let preview = crate::dialogs::preview_commands(&app, app.dialog.as_ref().unwrap()).unwrap();
+        assert_eq!(preview[0].1["thread"], "cosmetic", "{preview:?}");
+        let commands = crate::dialogs::apply_commands(&app, app.dialog.as_ref().unwrap()).unwrap();
+        assert!(commands[0].1.get("thread").is_none(), "{commands:?}");
+    }
+
     #[test]
     fn part_size_browser_configuration_edits_the_same_part_and_follows_history_and_reopen() {
         let (mut app, component) = part("socket_head_cap_screw", "M6", Some(20.0));
@@ -260,7 +402,7 @@ mod tests {
         let before = app.session.doc.clone();
         let undo = app.session.undo.len();
         let mut h = crate::scenario::Harness::new();
-        h.app = app;
+        *h.app = app;
         h.app.home.open = false;
         for id in [first, second] {
             h.app.tree.collapsed.insert(format!("o:{id}"));
@@ -288,7 +430,7 @@ mod tests {
         apply(&mut h.app);
         h.frames(3);
         assert_eq!(crate::browser::drawn_rows().iter().filter(|(label, _, _, _)| label.ends_with("[M8×25]")).count(), 2);
-        assert_eq!(h.app.session.doc.occurrences, occurrences);
+        assert_eq!(h.app.session.doc.occurrences, renamed(&occurrences, "SHCS M6x20", "SHCS M8x25"));
         assert_eq!(h.app.session.doc.assembly.joints, joints);
         assert_eq!(h.app.session.undo.len(), undo + 1);
         assert_eq!(h.app.session.active_occurrence_path, Some(vec![second]));
@@ -303,7 +445,7 @@ mod tests {
         reopened.execute("doc.open", &json!({"path":file})).unwrap();
         let reopened = SolveApp::new(reopened, Default::default());
         assert_eq!(configuration(&reopened, component).as_deref(), Some("M8×25"));
-        assert_eq!(reopened.session.doc.occurrences, occurrences);
+        assert_eq!(reopened.session.doc.occurrences, renamed(&occurrences, "SHCS M6x20", "SHCS M8x25"));
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_file(file.with_extension("solidcraft.bak"));
     }
@@ -336,7 +478,7 @@ mod tests {
         assert_eq!(app.session.undo.len(), undo);
         change(&mut app, "M6", Some(30.0));
         apply(&mut app);
-        assert_eq!(app.session.doc.occurrences, occurrences);
+        assert_eq!(app.session.doc.occurrences, renamed(&occurrences, "SHCS M5x20.5", "SHCS M6x30"));
         assert_eq!(app.session.doc.parts[&id].size, "M6");
         assert_eq!(app.session.doc.parts[&id].length, Some(30.0));
         assert_eq!(app.session.undo.len(), undo + 1);
@@ -361,8 +503,8 @@ mod tests {
         change(&mut app, "M8", Some(25.0));
         apply(&mut app);
         assert_eq!(app.session.doc.assembly.joints, joints);
-        assert_eq!(app.session.doc.occurrences, occurrences);
-        let state = app.session.world_state();
+        assert_eq!(app.session.doc.occurrences, renamed(&occurrences, "SHCS M6x20", "SHCS M8x25"));
+        let state = app.session.world_state().unwrap();
         let body = state.bodies.iter().find(|b| app.session.doc.model_body_component(b) == id).unwrap();
         let bounds = body.mesh().bounds();
         assert!((bounds.max.z - 18.0).abs() < 1e-6 && (bounds.min.z + 15.0).abs() < 1e-6);
@@ -371,7 +513,7 @@ mod tests {
     #[test]
     fn part_size_resolves_body_face_and_occurrence_contexts_and_rejects_mixed_targets() {
         let (mut app, id) = part("hex_nut", "M5", None);
-        let body = app.session.world_state().bodies.iter().find(|b| app.session.doc.model_body_component(b) == id).unwrap().name.clone();
+        let body = app.session.world_state().unwrap().bodies.iter().find(|b| app.session.doc.model_body_component(b) == id).unwrap().name.clone();
         menu(&mut app, Target::Body { name: body.clone() });
         assert_eq!(editor(&app).component, id);
         crate::dialogs::cancel(&mut app);
@@ -383,9 +525,53 @@ mod tests {
         menu(&mut app, Target::Occurrence { path: vec![occurrence] });
         assert_eq!(editor(&app).component, id);
         assert!(component_for_bodies(&app, &["missing".into()]).is_none());
-        app.session.selection = vec![Sel::Body { name: body }, Sel::Plane { name: "XY".into() }];
+        app.session.selection = vec![Sel::Body { name: body }, Sel::Plane { name: "XY".into(), feature: None }];
         assert!(selected_component(&app).is_none());
         assert!(!context_menu::items(&app, &Target::Component { id: 0 }).iter().any(|i| i.id == "parts.resize"));
+    }
+
+    /// Change Part Size started with no standard part selected (nothing, or a plain body), as
+    /// the command search starts it, says what it works on instead of the command's
+    /// "`component` must be an id or a name"; Standard Parts opens the Insert Part dialog instead
+    /// of doing nothing (#8735).
+    #[test]
+    fn part_size_without_a_part_explains_itself_and_standard_parts_opens_the_library() {
+        let mut app = SolveApp::new(Session::default(), crate::Services::default());
+        app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
+        let body = crate::open_meshing::session_world(&app.session).bodies.first().map(|b| b.name.clone()).unwrap();
+        for selection in [vec![], vec![Sel::Body { name: body }]] {
+            app.session.selection = selection;
+            app.status = None;
+            let (doc, undo) = (app.session.doc.clone(), app.session.undo.len());
+            app.start("parts.resize");
+            assert!(app.dialog.is_none());
+            let (text, _, error) = app.status.clone().expect("a status message");
+            assert!(error);
+            assert_eq!(text, tr!(app, "ui.part_size_needs_a_part"));
+            // Nothing ran: the design and its history are as they were, and no message carries
+            // the command's own error.
+            assert_eq!(app.session.doc, doc);
+            assert_eq!(app.session.undo.len(), undo);
+            assert!(app.messages.iter().all(|m| !m.text.contains("must be an id or a name")));
+        }
+        app.session.selection.clear();
+        // Standard Parts looks the library over first, and Insert Part opens on the part picked
+        // there (`parts_gallery`).
+        app.start("parts.library");
+        assert!(app.parts_gallery.open, "the gallery, not the dialog, comes first");
+        app.parts_gallery.open = false;
+        app.parts_pick = Some(crate::parts_gallery::Pick { family: "hex_nut".into(), size: None, grade: None });
+        app.start("parts.library");
+        assert!(matches!(app.dialog.as_ref().map(|d| &d.kind), Some(Kind::Part(_))));
+
+        let (mut app, id) = part("hex_nut", "M5", None);
+        // Run as a command (a script, an agent), Standard Parts still only lists the library.
+        let listing = app.run("parts.library", json!({})).unwrap();
+        assert!(listing.get("families").is_some() && app.dialog.is_none());
+        // With a standard part picked, Change Part Size opens on it rather than saying it needs one.
+        app.tree.picked_components = vec![id];
+        app.start("parts.resize");
+        assert_eq!(editor(&app).component, id);
     }
 
     #[test]
@@ -427,12 +613,40 @@ mod tests {
     fn part_size_round_trips_all_builtin_families_without_adding_a_length_to_rings() {
         for (family, size, length) in [
             ("socket_head_cap_screw", "M5", Some(20.0)),
+            ("button_head_cap_screw", "M5", Some(20.0)),
+            ("countersunk_socket_screw", "M5", Some(20.0)),
             ("hex_bolt", "M5", Some(20.0)),
             ("hex_nut", "M5", None),
             ("washer", "M5", None),
             ("set_screw", "M5", Some(10.0)),
             ("dowel_pin", "6", Some(20.0)),
             ("bearing", "608", None),
+            ("hex_bolt_gost", "M6", Some(20.0)),
+            ("socket_head_cap_screw_gost", "M6", Some(20.0)),
+            ("set_screw_gost", "M6", Some(10.0)),
+            ("hex_nut_gost", "M6", None),
+            ("hex_nut_thin_gost", "M6", None),
+            ("washer_gost", "M6", None),
+            ("washer_large_gost", "M6", None),
+            ("dowel_pin_gost", "6", Some(20.0)),
+            ("hex_nut_thin", "M6", None),
+            ("coupling_nut", "M6", None),
+            ("washer_large", "M6", None),
+            ("washer_extra_large", "M6", None),
+            ("hex_nut_flange", "M6", None),
+            ("parallel_pin_unhardened", "2", Some(10.0)),
+            ("hex_cap_screw_inch", "1/2-13 UNC", Some(2.0 * 25.4)),
+            ("socket_head_cap_screw_inch", "#10-32 UNF", Some(0.5 * 25.4)),
+            ("button_head_cap_screw_inch", "#10-32 UNF", Some(0.5 * 25.4)),
+            ("countersunk_socket_screw_inch", "#10-32 UNF", Some(0.5 * 25.4)),
+            ("set_screw_cup_inch", "#10-32 UNF", Some(0.25 * 25.4)),
+            ("hex_nut_inch", "1/2-13 UNC", None),
+            ("machine_screw_nut_inch", "#10-32 UNF", None),
+            ("washer_sae", "1/2", None),
+            ("washer_uss", "1/2", None),
+            ("lock_washer_inch", "#10", None),
+            ("wood_screw", "4", Some(30.0)),
+            ("tee_nut", "M6", Some(13.3)),
         ] {
             let (app, id) = part(family, size, length);
             let k = Resize::new(&app, id).unwrap();
@@ -441,6 +655,24 @@ mod tests {
             assert_eq!(k.length, length);
             assert!(commands(&app, &k).unwrap().is_empty(), "confirming unchanged values does not rebuild");
         }
+    }
+
+    /// A tee nut's heights are its size's own: an M6's 13.3 is not offered for an M8, whose
+    /// list falls back to its first height, which the engine takes.
+    #[test]
+    fn part_size_drops_a_height_the_new_tee_nut_size_does_not_have() {
+        let (mut app, id) = part("tee_nut", "M6", Some(13.3));
+        let mut k = Resize::new(&app, id).unwrap();
+        assert!(k.lengths().unwrap().contains(&13.3));
+        k.size = k.family.sizes.iter().position(|(s, _)| s == "M8").unwrap();
+        assert_eq!(k.lengths().unwrap(), [12.75, 16.75]);
+        k.length = k.lengths().unwrap().first().copied();
+        let commands = commands(&app, &k).unwrap();
+        assert_eq!((commands[0].1["size"].as_str(), commands[0].1["length"].as_f64()), (Some("M8"), Some(12.75)));
+        for (id, params) in commands {
+            app.run(&id, params).unwrap();
+        }
+        assert_eq!(app.session.doc.parts[&id].length, Some(12.75));
     }
 
     #[test]
@@ -461,8 +693,12 @@ mod tests {
         for (family, size, canonical, length) in [
             ("dowel_pin", "D6", "6", Some(20.0)),
             ("dowel_pin", "Ø6", "6", Some(20.0)),
+            ("dowel_pin", "⌀6", "6", Some(20.0)),
             ("dowel_pin", "6.0", "6", Some(20.0)),
+            ("dowel_pin_gost", "Ø6", "6", Some(40.0)),
+            ("shoulder_screw", "D6", "6", Some(40.0)),
             ("bearing", " 608 ", "608", None),
+            ("wood_screw", "4.0", "4", Some(30.0)),
         ] {
             let (mut app, id) = part(family, size, length);
             let before = app.session.doc.clone();
@@ -474,7 +710,9 @@ mod tests {
             apply(&mut app);
             assert_eq!(app.session.doc, before);
             assert_eq!(app.session.undo.len(), undo);
-            assert_eq!(app.session.doc.parts[&id].size, size);
+            // Copied diameters and wood screws save the catalogue spelling.
+            let saved = if family == "wood_screw" || size.starts_with('⌀') { canonical } else { size.trim() };
+            assert_eq!(app.session.doc.parts[&id].size, saved);
         }
     }
 
@@ -483,7 +721,7 @@ mod tests {
         let (mut app, id) = part("socket_head_cap_screw", "M5", Some(20.5));
         app.run("document.units", json!({"units":"in"})).unwrap();
         let mut h = crate::scenario::Harness::new();
-        h.app = app;
+        *h.app = app;
         h.app.home.open = false;
         menu(&mut h.app, Target::Component { id });
         h.frames(3);
@@ -495,11 +733,28 @@ mod tests {
         assert_eq!(commands[0].1["length"], 20.5);
     }
 
+    /// #10316: an inch part's lengths are fractional inches in a millimetre design too, and the
+    /// command still takes millimetres.
+    #[test]
+    fn part_size_shows_an_inch_part_in_fractional_inches() {
+        let (app, id) = part("hex_cap_screw_inch", "1/2-13 UNC", Some(1.5 * 25.4));
+        assert_eq!(configuration(&app, id).as_deref(), Some("1/2-13 UNC×1-1/2 in"));
+        let mut h = crate::scenario::Harness::new();
+        *h.app = app;
+        h.app.home.open = false;
+        menu(&mut h.app, Target::Component { id });
+        h.frames(3);
+        assert!(h.widget_near("1-1/2 in", "Length").is_some());
+        change(&mut h.app, "5/8-11 UNC", Some(2.0 * 25.4));
+        let commands = crate::dialogs::apply_commands(&h.app, h.app.dialog.as_ref().unwrap()).unwrap();
+        assert_eq!((commands[0].1["size"].as_str(), commands[0].1["length"].as_f64()), (Some("5/8-11 UNC"), Some(50.8)));
+    }
+
     #[test]
     fn part_size_real_widgets_change_size_length_and_confirm_once() {
         let (app, id) = part("socket_head_cap_screw", "M5", Some(20.5));
         let mut h = crate::scenario::Harness::new();
-        h.app = app;
+        *h.app = app;
         h.app.home.open = false;
         h.frames(3);
         let undo = h.app.session.undo.len();

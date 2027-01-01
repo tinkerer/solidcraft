@@ -6,9 +6,10 @@
 //! and chamfers on random edges, shells, holes and patterns. Every step is checked: the command
 //! succeeds, every body is a sound solid, and the volume moves the right way.
 
+use cad_values::Vec3;
 use serde::Serialize;
 use serde_json::{Value, json};
-use solidcraft_geom::Vec3;
+use solidcraft_geom::MeshGeom;
 use solidcraft_kernel::fuzz::Rng;
 pub use solidcraft_kernel::fuzz::{BoolCase, boolean_case, boolean_shapes};
 
@@ -64,8 +65,6 @@ pub struct Run {
     pub unsupported: Vec<(String, String)>,
     /// Steps whose generated parameters a command refused.
     pub rejected: usize,
-    pub boolean_fallbacks: std::collections::BTreeMap<solidcraft_kernel::BooleanStrategy, usize>,
-    pub boolean_reports_truncated: bool,
 }
 
 impl Run {
@@ -83,15 +82,29 @@ fn classify(e: &EngineError) -> Outcome {
     let msg = e.to_string();
     match e {
         EngineError::Internal(..) => Outcome::new("panic", msg),
-        EngineError::BadParams { .. } | EngineError::Disabled(..) | EngineError::UnknownCommand(_) => Outcome::new("rejected", msg),
-        // A failed boolean is a failure even when it says "not supported" (the planar fallback on
-        // curved bodies): those are the cases to fix. Features the kernel doesn't do yet (a
-        // fillet between curved faces) are limitations.
+        EngineError::Panel(_)
+        | EngineError::BadParams { .. }
+        | EngineError::Disabled(..)
+        | EngineError::FileChangedOnDisk(_)
+        | EngineError::Refused { .. }
+        | EngineError::Cancelled(_)
+        | EngineError::UnknownCommand(_)
+        | EngineError::LinkCycle { .. } => Outcome::new("rejected", msg),
+        // A failed boolean is a failure even when it says "not supported": those are the cases
+        // to fix. Features the kernel doesn't do yet are limitations.
         // Picks the generator got wrong (a centroid off its face).
-        EngineError::Other(_) if msg.starts_with("invalid input") => Outcome::new("rejected", msg),
-        EngineError::Other(_) if msg.contains("boolean") => Outcome::new("failed", msg),
-        EngineError::Other(_) if msg.contains("not supported") || msg.contains("only ") => Outcome::new("unsupported", msg),
-        EngineError::Other(_) => Outcome::new("failed", msg),
+        EngineError::Other(_) | EngineError::Feature(_) | EngineError::RefusedFaces(_) if msg.starts_with("invalid input") => {
+            Outcome::new("rejected", msg)
+        }
+        EngineError::Other(_) | EngineError::Feature(_) | EngineError::RefusedFaces(_) if msg.contains("boolean") => Outcome::new("failed", msg),
+        EngineError::Other(_) | EngineError::Feature(_) | EngineError::RefusedFaces(_)
+            if msg.contains("not supported") || msg.contains("only ") || solidcraft_kernel::blend_too_large(&msg) =>
+        {
+            Outcome::new("unsupported", msg)
+        }
+        EngineError::Other(_) | EngineError::Feature(_) | EngineError::RefusedFaces(_) | EngineError::Plugin(_) | EngineError::PluginFailed(_) => {
+            Outcome::new("failed", msg)
+        }
     }
 }
 
@@ -294,55 +307,11 @@ pub fn run_with(seed: u64, max_steps: usize, on_step: &mut dyn FnMut(&Step)) -> 
     run_session(seed, max_steps, on_step).0
 }
 
-/// What a seed builds, as recorded in the robustness goldens (`tests/robustness/goldens.json`):
-/// the steps, how it ended (with the start of the message when it did not end ok) and, for the
-/// design it left, its bodies' total volume and area and their face, edge and shell counts.
-pub fn golden(seed: u64, max_steps: usize) -> Value {
-    let (run, s) = run_session(seed, max_steps, &mut |_| {});
-    let st = s.model.state();
-    let (mut volume, mut area, mut faces, mut edges, mut shells) = (0.0, 0.0, 0, 0, 0);
-    let mut measured = true;
-    for b in &st.bodies {
-        match solidcraft_kernel::measure(&b.body) {
-            Ok(m) => {
-                volume += m.volume;
-                area += m.area;
-                faces += m.faces;
-                edges += m.edges;
-                shells += m.shells;
-            }
-            Err(_) => measured = false,
-        }
-    }
-    let round = |x: f64| (x * 1e6).round() / 1e6;
-    json!({
-        "steps": run.steps.iter().map(|st| st.kind).collect::<Vec<_>>(),
-        "outcome": run.outcome.kind,
-        "error": (run.outcome.kind != "ok").then(|| gist(&run.outcome.detail)),
-        "unsupported": run.unsupported.len(),
-        "rejected": run.rejected,
-        "bodies": st.bodies.len(),
-        "volume": measured.then(|| round(volume)),
-        "area": measured.then(|| round(area)),
-        "faces": faces,
-        "edges": edges,
-        "shells": shells,
-    })
-}
-
 /// [`run_with`], and the session the run left.
 fn run_session(seed: u64, max_steps: usize, on_step: &mut dyn FnMut(&Step)) -> (Run, Session) {
     let mut r = Rng::new(seed);
     let mut s = Session::default();
-    let mut run = Run {
-        seed,
-        steps: Vec::new(),
-        outcome: Outcome::ok(),
-        unsupported: Vec::new(),
-        rejected: 0,
-        boolean_fallbacks: Default::default(),
-        boolean_reports_truncated: false,
-    };
+    let mut run = Run { seed, steps: Vec::new(), outcome: Outcome::ok(), unsupported: Vec::new(), rejected: 0 };
     let mut last_feature: Option<String> = None;
     let n = 2 + r.below(max_steps.max(2) - 1);
     let mut tries = 0;
@@ -367,12 +336,6 @@ fn run_session(seed: u64, max_steps: usize, on_step: &mut dyn FnMut(&Step)) -> (
             continue;
         }
         let kind = st.kind;
-        for result in s.model.results.iter().skip(before).filter(|result| result.error.is_none()) {
-            run.boolean_reports_truncated |= result.boolean_diagnostics.truncated;
-            for event in &result.boolean_diagnostics.events {
-                *run.boolean_fallbacks.entry(event.strategy).or_default() += 1;
-            }
-        }
         run.steps.push(st);
         if out.kind != "ok" {
             run.outcome = out;
@@ -388,19 +351,14 @@ fn run_session(seed: u64, max_steps: usize, on_step: &mut dyn FnMut(&Step)) -> (
 /// Run fixed steps (a recorded or minimised design): the index and outcome of the first step
 /// that isn't ok (or the last step's, ok).
 pub fn replay(steps: &[Step]) -> (usize, Outcome) {
-    let (index, outcome, _) = replay_session(steps);
-    (index, outcome)
-}
-
-fn replay_session(steps: &[Step]) -> (usize, Outcome, Session) {
     let mut s = Session::default();
     for (i, st) in steps.iter().enumerate() {
         let out = apply(&mut s, st);
         if out.kind != "ok" {
-            return (i, out, s);
+            return (i, out);
         }
     }
-    (steps.len().saturating_sub(1), Outcome::ok(), s)
+    (steps.len().saturating_sub(1), Outcome::ok())
 }
 
 /// The start of a message, to tell failures apart (numbers vary between versions of a case).
@@ -431,16 +389,8 @@ pub fn minimise(run: &Run) -> Run {
             }
         }
     }
-    let (_, outcome, session) = replay_session(&steps);
-    let mut boolean_fallbacks = std::collections::BTreeMap::new();
-    let mut boolean_reports_truncated = false;
-    for result in &session.model.results {
-        boolean_reports_truncated |= result.boolean_diagnostics.truncated;
-        for event in &result.boolean_diagnostics.events {
-            *boolean_fallbacks.entry(event.strategy).or_default() += 1;
-        }
-    }
-    Run { seed: run.seed, steps, outcome, unsupported: Vec::new(), rejected: 0, boolean_fallbacks, boolean_reports_truncated }
+    let (_, outcome) = replay(&steps);
+    Run { seed: run.seed, steps, outcome, unsupported: Vec::new(), rejected: 0 }
 }
 
 #[cfg(test)]
@@ -474,6 +424,23 @@ mod tests {
             assert!((got - want).abs() <= 5e-5 * want, "{name}: {got} versus analytic {want}");
         }
         assert_eq!(m.merged.face_types, BTreeMap::from([("cone".into(), 1), ("cylinder".into(), 2), ("plane".into(), 4), ("sphere".into(), 1)]));
+    }
+
+    /// A fillet too large for its faces is the kernel's limit, not a bug, whatever its words say of
+    /// support; any other failure of a fillet stays one.
+    #[test]
+    fn a_blend_too_large_for_its_faces_is_unsupported_not_failed() {
+        let mut s = Session::default();
+        let run = |s: &mut Session, c: &str, p: Value| s.execute(c, &p).map(|_| ());
+        assert!(run(&mut s, "solid.box", json!({"length": 20, "width": 20, "height": 20, "center": [0, 0, 0]})).is_ok());
+        let mut around = Vec::new();
+        for (a, b) in [(10, 10), (10, -10), (-10, 10), (-10, -10)] {
+            around.extend([json!([0, a, b]), json!([a, 0, b]), json!([a, b, 0])]);
+        }
+        let Err(refused) = run(&mut s, "solid.fillet", json!({"edges": around, "radius": 15})) else { panic!("R15 on every edge of a 20 mm cube") };
+        assert!(!refused.to_string().contains("not supported"), "{refused}");
+        assert_eq!(classify(&refused).kind, "unsupported", "{refused}");
+        assert_eq!(classify(&EngineError::Other("the operation failed: SMLib fillet: operation: SMLib status 1001".into())).kind, "failed");
     }
 
     /// The recorded seed-67 design: a notched extrusion with bores and a boss,
