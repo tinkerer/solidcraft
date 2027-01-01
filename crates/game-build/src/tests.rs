@@ -240,7 +240,7 @@ fn small_bundle(name: &str, version: &str) -> Vec<u8> {
 
 fn zip_names(path: &std::path::Path) -> Vec<(String, Option<u32>)> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(std::fs::read(path).unwrap())).unwrap();
-    (0..z.len()).map(|i| z.by_index(i).map(|f| (f.name().to_owned(), f.unix_mode())).unwrap()).collect()
+    (0..z.len()).map(|i| z.by_index(i).map(|f| (f.name().unwrap().into_owned(), f.unix_mode())).unwrap()).collect()
 }
 
 #[test]
