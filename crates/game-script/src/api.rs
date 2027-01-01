@@ -8,6 +8,12 @@ use solidcraft_game_core::{Component, GameError, GameEvent, ObjectId, Transform,
 pub const ENGINE_MESSAGE_PREFIXES: &[&str] = &["physics.", "script."];
 /// The message the physics bridge reads to push a body (see the scripting wiki page).
 pub const IMPULSE_MESSAGE: &str = "physics.impulse";
+/// The physics requests a behaviour may send with [`BehaviourCtx::physics_request`] (the contract
+/// is `solidcraft_game_physics::requests`; the physics wiki page lists each one's data).
+pub const PHYSICS_REQUESTS: &[&str] =
+    &["physics.force", "physics.impulse", "physics.joint", "physics.raycast", "physics.set_velocity", "physics.torque_impulse", "physics.vehicle"];
+/// The most bytes of JSON one physics request may carry.
+pub const MAX_PHYSICS_REQUEST_BYTES: usize = 16 * 1024;
 /// The message a behaviour's error is reported with, for the Game View's console.
 pub const ERROR_MESSAGE: &str = "script.error";
 /// The most messages one step may queue for single objects.
@@ -254,6 +260,28 @@ impl<'a> BehaviourCtx<'a> {
         }
         let data = json!({"target": target.0, "impulse": impulse, "point": point});
         self.world.emit(GameEvent::Message { name: IMPULSE_MESSAGE.to_owned(), from: Some(self.me), data });
+        Ok(())
+    }
+
+    /// Sends a physics request ([`PHYSICS_REQUESTS`]): `data` is a JSON object, and without a
+    /// `target` the request acts on this object. Physics reads it in the same step when it runs
+    /// after behaviours. The answer to `physics.raycast` comes back as a message.
+    pub fn physics_request(&mut self, name: &str, data: Json) -> Result<(), GameError> {
+        if !PHYSICS_REQUESTS.contains(&name) {
+            return Err(GameError::Invalid(format!("{name:?} is not a physics request ({})", PHYSICS_REQUESTS.join(", "))));
+        }
+        if !data.is_object() {
+            return Err(GameError::Invalid(format!("{name}: the data must be an object")));
+        }
+        if data.to_string().len() > MAX_PHYSICS_REQUEST_BYTES {
+            return Err(GameError::Invalid(format!("{name}: more than {MAX_PHYSICS_REQUEST_BYTES} bytes of data")));
+        }
+        if let Some(target) = data.get("target").and_then(Json::as_u64)
+            && !self.exists(ObjectId(target))
+        {
+            return Err(GameError::NoObject(ObjectId(target)));
+        }
+        self.world.emit(GameEvent::Message { name: name.to_owned(), from: Some(self.me), data });
         Ok(())
     }
 

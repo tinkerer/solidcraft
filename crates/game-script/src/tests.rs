@@ -458,6 +458,60 @@ fn collisions_reach_both_ts_objects() {
 }
 
 #[test]
+fn physics_requests_reach_the_bridge() {
+    const DRIVER: &str = r#"
+export function onStart(self: Self) {
+  physics.addForce(self, [0, 0, 10]);
+  physics.applyTorqueImpulse(self, [0, 0, 1]);
+  physics.setVelocity(self, [1, 0, 0]);
+  physics.driveJoint(self, "Turret yaw", 0.5, 2000);
+  physics.holdJoint(self, "Barrel pitch", 0.1);
+  physics.freeJoint(self, "Hatch");
+  physics.drive(self, 1, -0.5);
+  physics.raycast([0, 0, 2], [1, 0, 0], { maxDistance: 50, reply: "aim", tag: 3 });
+}
+"#;
+    let mut w = world(vec![GameObject::new(ObjectId(1), "Tank").with(ts("scripts/drive.ts", json!({})))]);
+    let mut sys = ScriptSystem::new(BehaviourRegistry::new());
+    sys.add_script("scripts/drive.ts", DRIVER);
+    step(&mut w, &mut sys, 1);
+    assert!(sys.errors().is_empty(), "{:?}", sys.errors());
+    let sent: Vec<(String, Json)> = w
+        .events()
+        .iter()
+        .filter_map(|e| match e {
+            GameEvent::Message { name, from: Some(ObjectId(1)), data } if name.starts_with("physics.") => Some((name.clone(), data.clone())),
+            _ => None,
+        })
+        .collect();
+    let names: Vec<&str> = sent.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "physics.force",
+            "physics.torque_impulse",
+            "physics.set_velocity",
+            "physics.joint",
+            "physics.joint",
+            "physics.joint",
+            "physics.vehicle",
+            "physics.raycast"
+        ]
+    );
+    assert_eq!(sent[3].1, json!({"target": 1, "joint": "Turret yaw", "drive": "velocity", "value": 0.5, "max_force": 2000}));
+    assert_eq!(sent[6].1, json!({"target": 1, "drive": 1, "steer": -0.5}));
+    assert_eq!(sent[7].1["reply"], json!("aim"));
+    // Rust behaviours use the same call; only physics requests pass, with object data.
+    let mut shared = crate::api::Shared::new(0);
+    let mut ctx = BehaviourCtx::new(&mut w, &mut shared, ObjectId(1), 0, 0.0);
+    assert!(ctx.physics_request("physics.impulse", json!({"impulse": [0, 0, 1]})).is_ok());
+    assert!(ctx.physics_request("script.error", json!({})).is_err());
+    assert!(ctx.physics_request("physics.force", json!(5)).is_err());
+    assert!(ctx.physics_request("physics.force", json!({"target": 999, "force": [1, 0, 0]})).is_err());
+    assert!(ctx.physics_request("physics.raycast", json!({"tag": "x".repeat(MAX_PHYSICS_REQUEST_BYTES)})).is_err());
+}
+
+#[test]
 fn hostile_calls_fail_cleanly() {
     const HOSTILE: &str = r#"
 export function onStep(self: Self) {
@@ -503,9 +557,23 @@ fn module_exports_are_blanked_in_place() {
 
 #[test]
 fn game_d_ts_declares_the_whole_api() {
-    for name in
-        ["world", "input", "physics", "time", "random", "onStart", "onStep", "onCollision", "onMessage", "applyImpulse", "spawn", "despawn", "send"]
-    {
+    for name in [
+        "world",
+        "input",
+        "physics",
+        "time",
+        "random",
+        "onStart",
+        "onStep",
+        "onCollision",
+        "onMessage",
+        "applyImpulse",
+        "driveJoint",
+        "raycast",
+        "spawn",
+        "despawn",
+        "send",
+    ] {
         assert!(GAME_D_TS.contains(name), "{name}");
     }
     // The shipped copy in the docs is the same file.
