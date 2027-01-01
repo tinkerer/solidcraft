@@ -1,0 +1,161 @@
+{
+ "title": "Brickyard glass brick",
+ "generator": "games/tools/build_models.py (brickyard.brick_glass)",
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "BL",
+    "expression": "60 mm",
+    "comment": "brick length (X)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "BW",
+    "expression": "24 mm",
+    "comment": "brick depth (Y)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "BH",
+    "expression": "20 mm",
+    "comment": "brick height (Z)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "BC",
+    "expression": "2 mm",
+    "comment": "top edge chamfer"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "name": "Brick outline"
+   }
+  },
+  {
+   "command": "sketch.draw.dimensioned",
+   "params": {
+    "command": "sketch.rectangle.center",
+    "params": {
+     "center": [
+      0,
+      0
+     ],
+     "corner": [
+      30,
+      12
+     ]
+    },
+    "dimensions": {
+     "width": "BL",
+     "height": "BW"
+    }
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "BH",
+    "operation": "new",
+    "sketch": "Brick outline",
+    "body_name": "Brick",
+    "name": "Brick"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      0,
+      12,
+      20
+     ],
+     [
+      0,
+      -12,
+      20
+     ],
+     [
+      30,
+      0,
+      20
+     ],
+     [
+      -30,
+      0,
+      20
+     ]
+    ],
+    "distance": "BC",
+    "name": "Brick top chamfer"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      30,
+      12,
+      10
+     ],
+     [
+      -30,
+      12,
+      10
+     ],
+     [
+      30,
+      -12,
+      10
+     ],
+     [
+      -30,
+      -12,
+      10
+     ]
+    ],
+    "distance": "BC",
+    "name": "Brick corner chamfer"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Brick"
+    ],
+    "material": "Glass"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Brick"
+    ],
+    "color": "#9fd8ea",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.05,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

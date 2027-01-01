@@ -41,8 +41,8 @@ def ball():
     return s
 
 
-def brick():
-    s = Script("Brickyard brick")
+def _brick(title, material, colour, metallic, roughness):
+    s = Script(title)
     s.param("BL", "60 mm", "brick length (X)")
     s.param("BW", "24 mm", "brick depth (Y)")
     s.param("BH", "20 mm", "brick height (Z)")
@@ -58,8 +58,46 @@ def brick():
     s.extrude("Brick", "BH", name="Brick", sketch="Brick outline")
     s.chamfer("Brick top chamfer", [[0, 12, 20], [0, -12, 20], [30, 0, 20], [-30, 0, 20]], "BC")
     s.chamfer("Brick corner chamfer", [[30, 12, 10], [-30, 12, 10], [30, -12, 10], [-30, -12, 10]], "BC")
-    s.material(["Brick"], "Concrete")
-    s.colour(["Brick"], "#b5523b", 0.0, 0.8)
+    s.material(["Brick"], material)
+    s.colour(["Brick"], colour, metallic, roughness)
+    return s
+
+
+def brick():
+    # Clay brick: two hits in the game (its material is Concrete, the nearest CAD material).
+    return _brick("Brickyard brick", "Concrete", "#b5523b", 0.0, 0.8)
+
+
+def brick_steel():
+    # Steel brick: the same outline in Steel, so it weighs 3.3 times as much; three hits.
+    return _brick("Brickyard steel brick", "Steel", "#6f7c8a", 1.0, 0.3)
+
+
+def brick_glass():
+    # Glass brick: breaks at the first hit and throws shards.
+    return _brick("Brickyard glass brick", "Glass", "#9fd8ea", 0.0, 0.05)
+
+
+def glass_shard():
+    s = Script("Brickyard glass shard")
+    s.param("GS", "4 mm", "shard thickness (Z)")
+    # A splinter: an uneven triangle, thin, so a broken brick scatters recognisable pieces.
+    s.profile_extrude("Shard", "XY", [[-9, -5], [10, -2], [-3, 7]], "GS", name="Shard")
+    s.material(["Shard"], "Glass")
+    s.colour(["Shard"], "#9fd8ea", 0.0, 0.05)
+    return s
+
+
+def segment():
+    s = Script("Brickyard display segment")
+    s.param("SL", "36 mm", "segment length (X)")
+    s.param("SW", "8 mm", "segment width (Y)")
+    s.param("SH", "4 mm", "segment height (Z)")
+    # One bar of a seven-segment digit; the score and level read out in CAD bars.
+    s.box("Segment", "SL", "SW", "SH", corner=["-SL/2", "-SW/2", 0])
+    s.chamfer("Segment ends", [[18, 0, 4], [-18, 0, 4]], 2, body="Segment")
+    s.material(["Segment"], "ABS Plastic")
+    s.colour(["Segment"], "#ffb020", 0.0, 0.4)
     return s
 
 
@@ -87,5 +125,9 @@ DESIGNS = {
     "paddle": paddle,
     "ball": ball,
     "brick": brick,
+    "brick-steel": brick_steel,
+    "brick-glass": brick_glass,
+    "glass-shard": glass_shard,
+    "segment": segment,
     "arena": arena,
 }

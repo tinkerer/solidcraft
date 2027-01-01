@@ -1,0 +1,39 @@
+{
+ "id": "clay-brick",
+ "name": "Clay brick",
+ "description": "Fired clay, red with a mottled face. Brickyard's two-hit brick (CAD material Concrete).",
+ "cad_material": "Concrete",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "mottle",
+  "metallic": 0.0,
+  "roughness": 0.85
+ },
+ "textures": {
+  "mottle": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 6,
+     "octaves": 3,
+     "seed": 5,
+     "a": "#9c4431",
+     "b": "#c4644b"
+    },
+    "size": 128
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 0.06
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "title": "Brickyard glass shard",
+ "generator": "games/tools/build_models.py (brickyard.glass_shard)",
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "GS",
+    "expression": "4 mm",
+    "comment": "shard thickness (Z)"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "name": "Shard sketch"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -9,
+      -5
+     ],
+     [
+      10,
+      -2
+     ],
+     [
+      -3,
+      7
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "GS",
+    "operation": "new",
+    "sketch": "Shard sketch",
+    "body_name": "Shard",
+    "name": "Shard"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Shard"
+    ],
+    "material": "Glass"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Shard"
+    ],
+    "color": "#9fd8ea",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.05,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

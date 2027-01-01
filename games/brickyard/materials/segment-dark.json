@@ -1,0 +1,11 @@
+{
+ "id": "segment-dark",
+ "name": "Display segment, dark",
+ "description": "An unlit bar of the score display.",
+ "cad_material": "ABS Plastic",
+ "surface": {
+  "base_color": "#2a2520",
+  "metallic": 0.0,
+  "roughness": 0.6
+ }
+}
