@@ -7597,6 +7597,11 @@ dependencies = [
 [[package]]
 name = "solidcraft-game-erp"
 version = "0.79.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "solidcraft-game-logic"
