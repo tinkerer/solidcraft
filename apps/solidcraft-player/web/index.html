@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <title>SolidCraft game</title>
+  <!-- The player's wasm imports one host function from "env" (the script engine's clock). -->
+  <script type="importmap">{ "imports": { "env": "./env.js" } }</script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d0f14; color: #d8dce4; overflow: hidden;
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #player { display: block; width: 100vw; height: 100vh; touch-action: none; outline: none; }
+    #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 18px;
+      border-radius: 6px; background: rgba(20, 23, 30, 0.9); max-width: 80vw; text-align: center; }
+    #status.hidden { display: none; }
+    #status.error { color: #ffb4a8; }
+    #hud { position: fixed; left: 12px; top: 10px; display: none; white-space: pre; pointer-events: none;
+      font: 600 15px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #f2f4f8;
+      text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+  </style>
+</head>
+<body>
+  <canvas id="player" tabindex="0"></canvas>
+  <div id="hud"></div>
+  <div id="status">Loading…</div>
+  <noscript>This game needs JavaScript and WebAssembly.</noscript>
+  <script type="module">
+    const status = document.getElementById("status");
+    try {
+      const player = await import("./solidcraft_player.js");
+      await player.default();
+      document.getElementById("player").focus();
+    } catch (e) {
+      status.className = "error";
+      status.textContent = "The player could not start: " + e;
+    }
+  </script>
+</body>
+</html>
