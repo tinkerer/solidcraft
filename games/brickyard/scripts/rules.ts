@@ -25,7 +25,7 @@ const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g"];
 const DIGITS = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
 
 const STATUS: { [phase: string]: string } = {
-  title: "Brickyard: Left/Right or A/D (or the mouse) moves, Space serves",
+  title: "Brickyard: Left/Right or A/D moves, Space or a click serves",
   over: "Game over. Space plays again",
   won: "All three levels cleared! Space plays again",
 };

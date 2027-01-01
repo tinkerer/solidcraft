@@ -6,11 +6,11 @@ Workstream 14 of [GameEngine.md](../../../../GameEngine.md) · [wiki home](../Ho
 
 ## Status
 
-In progress: the whole game (3 levels, title, 7 designs, 2 Logic Graphs, 3 TypeScript behaviours, 9 game materials) is on `game/brickyard`. It builds with `solidcraft-cli game build` and renders in the phase-1 web and native players. It becomes playable there once the player runs TypeScript and Logic Graph behaviours. Blocked on those player providers; meanwhile the rules play through all three levels in a Node stand-in.
+Playable: the whole game (title, 3 levels, 7 designs, 2 Logic Graphs, 3 TypeScript behaviours, 9 game materials) runs in the phase-2 standalone player, in the browser at <http://127.0.0.1:3088/game/play/brickyard/> and headlessly. Keys, serving, bricks, glass shards, score, lives, levels and the HUD all work. The mouse does not move the paddle yet: the player does not feed the pointer to the input map (see Needs from others).
 
 ## How to play
 
-- **Left / Right** or **A / D** (or the left stick) slide the paddle. Moving the **mouse** puts the paddle under the pointer, once the player feeds the pointer to `pointer:x` (see Needs from others).
+- **Left / Right** or **A / D** (or the left stick) slide the paddle. Moving the **mouse** will put the paddle under the pointer once the player feeds the pointer to `pointer:x` (see Needs from others); today it does not.
 - **Space**, the **left mouse button** or the pad's south button serves the ball. On the title, and after a game ends, the first press starts a new game and the next one serves.
 - Break every brick to go to the next level. Level 3 cleared wins the game. A ball that gets past the paddle costs one of three lives.
 - The bricks:
@@ -24,7 +24,7 @@ In progress: the whole game (3 levels, title, 7 designs, 2 Logic Graphs, 3 TypeS
   A hit that leaves a brick standing scores 1 point.
 - The ball gets faster with every brick: 0.6, 0.7 or 0.8 m/s at the start of levels 1, 2 and 3, plus 0.012 m/s per brick, up to 1.25 m/s.
 - The paddle angles the ball: from the centre it goes straight up, and from the ends up to 60 degrees off.
-- Score (four digits, left), lives (three balls, right) and level (one digit, right) are read out on the table itself, as seven-segment digits made of CAD bars.
+- Score (four digits, left), lives (three balls, right) and level (one digit, right) are read out on the table itself, as seven-segment digits made of CAD bars, and in the player's HUD at the top left (with what to press on the title and at the end).
 
 ## Design
 
@@ -41,6 +41,7 @@ games/brickyard/
   scripts/rules.ts       TypeScript: score, lives, levels, ball speed, the display
   scripts/shard.ts       TypeScript: a flying glass shard
 games/tools/brickyard_game.py   writes game.json, graphs/ and materials/ (--check: fails if stale)
+games/tools/brickyard_check.py  plays the built bundle headlessly in solidcraft-player and checks the rules
 ```
 
 `game.json` is generated because it is long (the level scenes hold every brick, and every digit holds 7 segments), and because layouts, sizes and scores must agree between scenes, prefabs and graphs. To change a layout, a score or a hit count, edit `LAYOUTS` or `BRICKS` in `brickyard_game.py` and run it. The scripts are written by hand; the numbers they share with the generator (arena, paddle and brick sizes) are named at the top of both.
@@ -105,14 +106,14 @@ The ball and paddle are kinematic. That way the game does not depend on the phys
 - At a brick, it is pushed out along the shallower overlap and reflected on that axis, and it adds 1 to the brick's `struck`. It hits at most one brick per sub-step and each brick once per step.
 - A path closer than 20 degrees to the walls' line is steepened, so the ball never crawls sideways for ever.
 - Past the paddle by 0.1 m it sends `ball_lost` and attaches again.
-- It listens for `ball_reset`.
+- It listens for `ball_reset`, and for `score` to learn the rules' phase: it serves only in `play`, so the press that starts a game on the title (or after the end) does not also serve.
 
 **Rules** (`scripts/rules.ts`). It keeps the phase (`title`, `play`, `over`, `won`), score, lives, level and bricks broken on `self.state`.
 - `brick_broken` adds points × level and raises the ball's `speed` property. On the next step, if no `brick` is left, it places the next layout and sends `ball_reset`, or after level 3 it sends `game_won`.
 - `brick_dented` adds 1.
 - `ball_lost` takes a life. At 0 lives it sends `game_over`.
 - Launch in `title`, `over` or `won` starts a new game.
-- Each change lights the digits, by switching each segment's `material` between `segment-lit` and `segment-dark` and dimming lost lives. It also broadcasts `score` `{score, lives, level, phase}`, which the headless report and a future HUD can read.
+- Each change lights the digits, by switching each segment's `material` between `segment-lit` and `segment-dark` and dimming lost lives. It also broadcasts `score` `{score, lives, level, phase}`, and sends two `hud` messages for the player's HUD: slot `score` ("Score 120   Lives 2   Level 1") and slot `status` (what to press on the title, after game over and after winning; empty in play).
 
 **Shard** (`scripts/shard.ts`): it flies out in a random direction, falls under gravity, skitters on the floor, spins about Z, and removes itself after `life`.
 
@@ -143,7 +144,7 @@ The brick hears about a hit through a behaviour property, not a message. A messa
 | `concrete-floor` | Concrete | dark grainy concrete |
 | `segment-lit`, `segment-dark` | ABS Plastic | glowing amber (emission), dark brown |
 
-The phase-1 flat renderer does not read material files yet. It gives each id a colour from a fixed palette, which is why the screenshots show a blue table and green digits.
+The phase-2 player's PBR renderer reads these files: red clay, grey steel, pale blue glass, amber lit segments. The phase-1 flat renderer (`?renderer=flat`) still picks each id's colour from a fixed palette.
 
 ## API
 
@@ -152,6 +153,7 @@ Messages (broadcast unless noted), for anything that wants to follow the game:
 | Message | From | Data |
 |---|---|---|
 | `score` | rules | `{score, lives, level, phase}` on every change |
+| `hud` | rules | `{slot: "score" or "status", text}` on every change (the player's HUD) |
 | `brick_broken` | brick graph | its points |
 | `brick_dented` | brick graph | hits left |
 | `ball_served`, `ball_lost` | ball | null |
@@ -162,24 +164,47 @@ Input actions: `move` (Right/D/stick positive, Left/A negative), `launch` (Space
 
 ## How to try it
 
+Play it: <http://127.0.0.1:3088/game/play/brickyard/> (the title; press Space or click to start, Space again to serve). `?game=level2.json` or `?game=level3.json` opens a level directly. If the page only says "This page's version of the app is no longer kept", a service worker from the SolidCraft app at `/` has taken the page over: open it in a fresh profile, or clear the site's service workers (see Needs from others).
+
 ```sh
 # Regenerate (only after editing the generators) and check nothing is stale
 python3 games/tools/brickyard_game.py --check
 SOLIDCRAFT_CLI=/home/azureuser/sc-bin/solidcraft-cli python3 games/tools/build_models.py --build --only brickyard/brick-steel
 
-# Build the web folder (bundle, player.json, index.html; add --player <web player dist>)
-/home/azureuser/sc-bin/solidcraft-cli-game game build games/brickyard --target web --out /tmp/brickyard-web
+# Build the web folder: bundle, player.json and the web player's files
+/home/azureuser/sc-bin/solidcraft-cli-game game build games/brickyard --target web \
+  --player /home/azureuser/sc-bin/player-web --out /tmp/brickyard-web
 
-# Headless (a player with script and graph providers runs the game; the phase-1 one only loads it)
-solidcraft-player /tmp/brickyard-web/game.scgame --headless --frames 600 --scene level1 --hold key:Space@5..6
+# Headless checks in the native player (4 cases: serving, scoring, game over, the paddle)
+python3 games/tools/brickyard_check.py --player /home/azureuser/sc-bin/solidcraft-player \
+  --bundle /tmp/brickyard-web/game.scgame
 
-# In the browser: the bundle plus a web player's files in one folder, served
+# One headless run, by hand (JSON report with events, HUD text and final positions)
+/home/azureuser/sc-bin/solidcraft-player /tmp/brickyard-web/game.scgame --headless --frames 600 \
+  --scene level1 --hold key:Space@5..6
+
+# In the browser, from your own folder
 python3 -m http.server 3471 -d /tmp/brickyard-web    # http://127.0.0.1:3471/
+
+# Deploy
+cp /tmp/brickyard-web/* /home/azureuser/solidcraft/dist/web/game/play/brickyard/
 ```
 
-Deployed (phase-1 player, renders but does not run behaviours): `/home/azureuser/solidcraft/dist/web/game/play/brickyard/`, served at <http://127.0.0.1:3088/game/play/brickyard/>. A `level3.json` next to `player.json` (`{"bundle": "game.scgame", "scene": "level3"}`) opens a level directly with `?game=level3.json`.
-
 ## Progress log
+
+### 2027-01-01 (later: playable)
+
+- The runtime agent published the phase-2 player (`sc-bin/solidcraft-player`, `sc-bin/player-web`) with the script and Logic Graph providers and a HUD. Brickyard now plays in it, unchanged apart from:
+  - `rules.ts` writes score, lives, level and what to press to the HUD (`hud` messages, slots `score` and `status`);
+  - `ball.ts` serves only in the `play` phase. Before, the press that started a game on the title also served the ball for one step, and the reset put it back (a stray `ball_served`).
+  - `games/tools/brickyard_check.py`: four headless cases in the real player.
+- Built with `solidcraft-cli-game game build games/brickyard --target web --player sc-bin/player-web` (no warnings) and deployed to `dist/web/game/play/brickyard/` with `level1.json`, `level2.json`, `level3.json`.
+- Checked:
+  - `brickyard_check.py` against `sc-bin/solidcraft-player`: 4 of 4 pass. The player reports the systems `rust-behaviours`, `scripts`, `logic graphs`, no unhandled behaviours, no missing models and no behaviour errors. In level 1, one serve breaks a glass brick (10 points, 5 shards spawned and removed), and the unmoved paddle loses a ball. From level 3, three lost balls give `game_over`, and the next press starts a new game at level 1. Holding A takes the paddle to its left limit (−0.34 m).
+  - In Chromium (a private headless Playwright, SwiftShader WebGL, service workers blocked) at <http://127.0.0.1:3088/game/play/brickyard/>: the title shows the legend and the HUD. A click starts the game, Space serves, ArrowLeft moves the paddle, and the HUD goes from `Score 0   Lives 3` to `Score 10   Lives 2` to `Score 20   Lives 1`. The table's digits and life lamps follow. Level 3 (`?game=level3.json`) shows the steel frame, and glass shards flying from a broken brick, with `Score 30` (10 × level 3). Screenshots are in `/home/azureuser/sc-dist/brickyard-evidence/`: `web-1-title.png`, `web-2-started.png`, `web-3-left.png`, `web-4-served.png`, `web-5-after.png` and `web-level3.png`.
+  - The Node stand-in still plays title to `game_won` with the changed scripts (7720 points, 146 broken, 120 dented).
+  - Not run: cargo gates (this branch changes no Rust).
+- Not working yet: the mouse does not move the paddle (no `pointer:x` axis from the player). The shared Playwright browser still gets the "no longer kept" page from the app's service worker at `/`.
 
 ### 2027-01-01
 
@@ -207,11 +232,10 @@ Deployed (phase-1 player, renders but does not run behaviours): `/home/azureuser
 ## Needs from others
 
 - **[Player](../player.md)**:
-  - Run TypeScript (`game-script`) and Logic Graph (`game-logic`) behaviours (`SystemProvider`s). Brickyard does nothing without them.
-  - Feed the pointer to the input map as an axis, `set_axis("pointer:x", x)` (and `pointer:y`), as `InputBinding`'s docs already name it. Then `aim` moves the paddle by mouse.
-  - Until game-render is in, colour flat-shaded objects from `materials/<id>.json`'s `surface.base_color`, not from the palette.
+  - ~~Run TypeScript and Logic Graph behaviours~~: done in the phase-2 player.
+  - Feed the pointer to the input map as an axis as well as `InputState::pointer`: `set_axis("pointer:x", x)` and `pointer:y`, the names `InputBinding`'s docs already give (`web.rs` and `native.rs` set only `input.pointer` today). Then `aim` moves the paddle by mouse.
 - **[Scripting](../scripting.md)**: a `world.loadScene(name)` (through `World::request_scene`) would let the rules move between the level scenes instead of spawning layouts. An `input.pointer` would let scripts read the mouse without the `pointer:x` axis.
-- **[Integration](../integration.md)**: the service workers deployed at `/` and `/game/` on :3088 still take over `/game/play/brickyard/` and show "This page's version of the app is no longer kept". Redeploying with `971b2a9c398` (network for sites beside the app) should fix that.
+- **[Integration](../integration.md)**: in a browser that opened the app at `/` before, the service worker on :3088 still takes over `/game/play/brickyard/` and shows "This page's version of the app is no longer kept" (seen in the shared Playwright browser on 2027-01-01, later in the day). Redeploying the app with `971b2a9c398` (network for sites beside the app) should fix that. A fresh profile plays the game.
 - **[CAD assets](../cad-assets.md)**: four new Brickyard designs are in the manifest, and in `attribution/pending/game-cad-assets.md` through the generator; the table on that page does not list them yet.
 
 ## Open questions

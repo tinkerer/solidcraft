@@ -8,7 +8,8 @@
 // decides when it breaks. Past the paddle the ball is lost: `ball_lost` goes to the rules.
 //
 // Properties: speed (m/s, the rules raise it as bricks break), radius (m).
-// Messages in: `ball_reset` (back onto the paddle).
+// Messages in: `ball_reset` (back onto the paddle), `score` (the rules' phase: the ball serves
+// only in `play`, so the press that starts a game on the title or after the end does not serve).
 
 const ARENA_HALF_X = 0.4;
 const ARENA_TOP_Y = 0.5;
@@ -35,8 +36,11 @@ export function onStart(self: Self) {
   serve(self, world.find("Paddle"));
 }
 
-export function onMessage(self: Self, name: string) {
-  if (name === "ball_reset") {
+export function onMessage(self: Self, name: string, data: Json) {
+  if (name === "score" && data !== null && typeof data === "object" && !Array.isArray(data)) {
+    const phase = (data as { [k: string]: Json }).phase;
+    if (typeof phase === "string") self.state.phase = phase;
+  } else if (name === "ball_reset") {
     self.state.attached = true;
     self.state.vx = 0;
     self.state.vy = 0;
@@ -61,7 +65,8 @@ export function onStep(self: Self, dt: number) {
   const r = num(self.props.radius, 0.008);
   if (self.state.attached) {
     serve(self, paddle);
-    if (input.pressed("launch")) {
+    const phase = self.state.phase;
+    if (input.pressed("launch") && (phase === undefined || phase === "play")) {
       // Off at a slight random angle, so no two serves are the same.
       const a = random.range(-0.35, 0.35);
       self.state.vx = speed * Math.sin(a);
