@@ -67,6 +67,100 @@
     despawn(): void {
       h.despawn(this.id);
     }
+    joint(name: string): Joint | null {
+      return h.joint(this.id, name) == null ? null : new Joint(this.id, name);
+    }
+    joints(): string[] {
+      return h.joints(this.id);
+    }
+    bakedJoint(name: string): any {
+      const j = this.joint(name);
+      return j == null ? null : j.baked;
+    }
+    get animation(): Animator {
+      return new Animator(this.id);
+    }
+  }
+
+  class Joint {
+    readonly object: number;
+    readonly name: string;
+    constructor(object: number, name: string) {
+      this.object = object;
+      this.name = name;
+    }
+    private get data(): any {
+      const d = h.joint(this.object, this.name);
+      if (d == null) throw new Error("the joint " + this.name + " is gone");
+      return d;
+    }
+    get kind(): string {
+      return this.data.kind;
+    }
+    get value(): number {
+      return this.data.value;
+    }
+    set value(v: number) {
+      h.jointSet(this.object, this.name, v);
+    }
+    get target(): number | null {
+      const t = this.data.target;
+      return t === undefined ? null : t;
+    }
+    get speed(): number {
+      return this.data.speed;
+    }
+    get velocity(): number {
+      return this.data.velocity;
+    }
+    get limits(): number[] | null {
+      const l = this.data.limits;
+      return l === undefined ? null : l;
+    }
+    get baked(): any {
+      const d = this.data;
+      return { name: d.name, kind: d.kind, parent: d.parent, child: d.child, frame: d.frame, limits: d.limits === undefined ? null : d.limits };
+    }
+    driveTo(target: number, speed?: number): void {
+      h.jointDrive(this.object, this.name, target, speed === undefined ? 0 : speed);
+    }
+    stop(): void {
+      h.jointStop(this.object, this.name);
+    }
+  }
+
+  class Animator {
+    readonly object: number;
+    constructor(object: number) {
+      this.object = object;
+    }
+    play(clip: string, options?: any): void {
+      h.anim(this.object, "play", clip, options == null ? {} : options);
+    }
+    stop(): void {
+      h.anim(this.object, "stop");
+    }
+    seek(t: number): void {
+      h.anim(this.object, "seek", t);
+    }
+    pause(): void {
+      h.anim(this.object, "speed", 0);
+    }
+    resume(speed?: number): void {
+      h.anim(this.object, "speed", speed === undefined ? 1 : speed);
+    }
+    get speed(): number {
+      return h.anim(this.object, "state").speed;
+    }
+    set speed(s: number) {
+      h.anim(this.object, "speed", s);
+    }
+    get state(): any {
+      return h.anim(this.object, "state");
+    }
+    clips(): string[] {
+      return h.anim(this.object, "clips");
+    }
   }
 
   class Self extends GameObject {

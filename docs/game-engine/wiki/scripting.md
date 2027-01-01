@@ -127,6 +127,41 @@ scripts.add_script("scripts/mover.ts", include_str!("mover.ts"));
 world.step(&mut [&mut scripts /*, physics, graphs */], dt)?;
 ```
 
+### Joints and animation
+
+Behaviours reach the joints an object kept from its CAD assembly and its animation clips (design
+on the [animation](animation.md) page). Values are radians (revolute, cylindrical) or metres
+(slider); they are clamped to the joint's limits.
+
+| TypeScript | Rust (`BehaviourCtx`) | What |
+|---|---|---|
+| `obj.joint(name)` | `joint(id, name)` | a `Joint` handle (null if the object has no such joint) / the `Joint` |
+| `obj.joints()` | `joint_names(id)` | the object's joint names |
+| `obj.bakedJoint(name)`, `joint.baked` | `baked_joint(id, name)` | kind, parent and child part, frame (+Z is the axis), limits, as baked |
+| `joint.value`, `joint.value = v` | `set_joint(id, name, v)` | read, or place now (ends a drive) |
+| `joint.driveTo(target, speed?)` | `drive_joint(id, name, target, speed)` | move toward a target at `speed`/s (0: in one step) |
+| `joint.stop()` | `stop_joint(id, name)` | end the drive where it is |
+| `joint.target`, `.speed`, `.velocity`, `.limits`, `.kind` | fields of `Joint` | the drive and the joint's data |
+| `obj.animation.play(clip, {fade, speed, from})` | `play_clip(id, clip, PlayOptions)` | start a clip, cross-fading over `fade` s |
+| `obj.animation.stop()` | `stop_clip(id)` | |
+| `obj.animation.seek(t)` | `seek_clip(id, t)` | show the clip at `t` now; no events fire |
+| `obj.animation.pause()`, `.resume(speed?)`, `.speed` | `set_clip_speed(id, s)` | |
+| `obj.animation.state` | `animation_state(id)` | `{clip, time, length, speed, playing, finished, blend}` |
+| `obj.animation.clips()` | `clip_names(id)` | |
+
+Clip events arrive in `onMessage` under their own names (from the clip's object, data
+`{clip, time, data}`), with `animation_finished` when a `once` clip ends and `hud` when a HUD track
+changes. Drives and clips move in `AnimationSystem`, which the player runs after the behaviours,
+so a `driveTo` in `onStep` starts moving in the same step.
+
+```ts
+export function onStep(self: Self, dt: number) {
+  const yaw = self.joint("turret_yaw");
+  if (yaw) yaw.driveTo(yaw.value + input.action("turn") * 0.5, 1.2);
+  if (input.pressed("open")) self.animation.play("hatch_open", { fade: 0.2 });
+}
+```
+
 ## How to try it
 
 ```
@@ -140,6 +175,13 @@ To type-check a game's scripts in an editor, put [`game.d.ts`](../game.d.ts) nex
 `tsconfig.json`'s `files`).
 
 ## Progress log
+
+### 2027-01-01 (joints and animation, branch `game/animation-api`)
+
+- The joint and animation API above, in `game.d.ts` (both copies), the prelude, the host
+  functions and `BehaviourCtx`. Test `behaviours_drive_joints_and_play_clips`: a TypeScript
+  module and a Rust behaviour each drive a joint, read the baked joint, play a clip, hear its event
+  and `animation_finished`, seek and pause it, and a NaN drive is a hook error.
 
 ### 2027-01-01 (later)
 

@@ -601,3 +601,124 @@ export function onStep(self: Self, dt: number) {
     assert!(score == 10 * broken || score == 10 * (broken - 1), "score {score}, broken {broken}");
     assert_eq!(props.get("lost").and_then(Json::as_u64).unwrap_or(0), 0, "the autopilot paddle never misses");
 }
+
+/// Joints and clips from both kinds of behaviour: a TypeScript module drives a joint, reads the
+/// kept joint's baked data, plays a clip and hears its events; a Rust behaviour does the same
+/// through `BehaviourCtx`.
+#[test]
+fn behaviours_drive_joints_and_play_clips() {
+    use solidcraft_game_core::animation::ANIMATION_KIND;
+    use solidcraft_game_core::joint::JOINTS_KIND;
+    use solidcraft_game_core::{AnimationSystem, PlayOptions};
+
+    const TURRET: &str = r#"
+export function onStart(self: Self) {
+  const j = self.joint("turret")!;
+  j.driveTo(1, 2);
+  self.state.kind = j.kind;
+  self.state.baked = self.bakedJoint("turret")!.parent;
+  self.state.names = self.joints();
+  self.state.none = self.joint("nope") === null;
+  self.state.clips = self.animation.clips();
+  self.animation.play("raise");
+}
+export function onStep(self: Self) {
+  self.state.value = self.joint("turret")!.value;
+  self.state.time = self.animation.state.time;
+}
+export function onMessage(self: Self, name: string) {
+  if (name === "raised") self.state.raised = true;
+  if (name === "animation_finished") {
+    const lift = self.joint("lift")!;
+    lift.value = 5;
+    self.state.lift = lift.value;
+  }
+}
+"#;
+    let joints = json!({"joints": [
+        {"name": "turret", "kind": "revolute", "parent": "Hull", "child": "Turret"},
+        {"name": "lift", "kind": "slider", "parent": "Turret", "child": "Barrel", "limits": [0.0, 0.15]}
+    ]});
+    let anim = json!({"clips": [{"name": "raise", "tracks": [
+        {"property": "joint", "name": "lift", "keys": [{"t": 0, "v": 0}, {"t": 0.2, "v": 0.05, "event": "raised"}, {"t": 0.3, "v": 0.1}]}
+    ]}]});
+    let tank = |id: u64, behaviour: Component| {
+        GameObject::new(ObjectId(id), format!("Tank{id}"))
+            .with(behaviour)
+            .with(Component::Custom { kind: JOINTS_KIND.into(), data: joints.clone() })
+            .with(Component::Custom { kind: ANIMATION_KIND.into(), data: anim.clone() })
+    };
+
+    #[derive(Default)]
+    struct Gunner {
+        log: Vec<String>,
+    }
+    impl Behaviour for Gunner {
+        fn on_start(&mut self, ctx: &mut BehaviourCtx<'_>) -> Result<(), GameError> {
+            let me = ctx.id();
+            ctx.drive_joint(me, "turret", -1.0, 0.0)?;
+            self.log.push(ctx.baked_joint(me, "lift")?.child);
+            ctx.play_clip(me, "raise", PlayOptions { speed: 2.0, ..PlayOptions::default() })?;
+            if ctx.set_joint(me, "nope", 1.0).is_err() {
+                self.log.push("refused".into());
+            }
+            Ok(())
+        }
+        fn on_message(&mut self, ctx: &mut BehaviourCtx<'_>, name: &str, _data: &Json, _from: Option<ObjectId>) -> Result<(), GameError> {
+            if name == "animation_finished" {
+                let me = ctx.id();
+                let s = ctx.animation_state(me)?;
+                ctx.set_property("finished_at", json!(s.time))?;
+                ctx.seek_clip(me, 0.0)?;
+                ctx.set_clip_speed(me, 0.0)?;
+            }
+            Ok(())
+        }
+    }
+
+    let mut w = world(vec![tank(1, ts("scripts/turret.ts", json!({}))), tank(2, rs("gunner"))]);
+    let mut reg = BehaviourRegistry::new();
+    reg.register_default::<Gunner>("gunner");
+    let mut scripts = ScriptSystem::new(reg);
+    scripts.add_script("scripts/turret.ts", TURRET);
+    let mut anim_sys = AnimationSystem::new();
+    for _ in 0..8 {
+        let mut systems: [&mut dyn System; 2] = [&mut scripts, &mut anim_sys];
+        if let Err(e) = w.step(&mut systems, 0.1) {
+            panic!("step: {e}");
+        }
+    }
+    assert!(scripts.errors().is_empty(), "{:?}", scripts.errors());
+    assert!(anim_sys.errors().is_empty(), "{:?}", anim_sys.errors());
+    let joint = |id: u64, name: &str| solidcraft_game_core::joint::joint(&w, ObjectId(id), name).map(|j| j.value).unwrap_or(f64::NAN);
+    // TypeScript: driven at 2 rad/s to 1 rad; the clip ran, fired `raised`, finished, and then the
+    // script set the lift past its limit (clamped to 0.15), which the finished clip leaves alone.
+    let Some(st) = scripts.ts_state(ObjectId(1), 0) else { panic!("no state") };
+    assert_eq!(st["kind"], json!("revolute"));
+    assert_eq!(st["baked"], json!("Hull"));
+    assert_eq!(st["names"], json!(["turret", "lift"]));
+    assert_eq!(st["none"], json!(true));
+    assert_eq!(st["clips"], json!(["raise"]));
+    assert_eq!(st["raised"], json!(true));
+    assert!(close(joint(1, "turret"), 1.0));
+    assert_eq!(st["lift"], json!(0.15));
+    assert!(close(joint(1, "lift"), 0.15));
+    // Rust: a drive of speed 0 arrives in one step; the clip at double speed finished, and the
+    // behaviour sought it back to the start and paused it.
+    assert!(close(joint(2, "turret"), -1.0));
+    assert!(close(joint(2, "lift"), 0.0));
+    let s = solidcraft_game_core::animation::state(&w, ObjectId(2)).unwrap_or_default();
+    assert!(s.clip == "raise" && close(s.time, 0.0) && !s.playing, "{s:?}");
+    let finished = w.scene.get(ObjectId(2)).and_then(|o| match o.component("behaviour") {
+        Some(Component::Behaviour(b)) => b.properties.get("finished_at").cloned(),
+        _ => None,
+    });
+    assert_eq!(finished, Some(json!(0.3)));
+    // Hostile calls from TypeScript are errors in the hook, not crashes.
+    let mut w2 = world(vec![tank(1, ts("scripts/bad.ts", json!({})))]);
+    let mut scripts2 = ScriptSystem::new(BehaviourRegistry::new());
+    scripts2.add_script("scripts/bad.ts", "export function onStep(self: Self) { self.joint(\"turret\")!.driveTo(NaN, 1); }");
+    step(&mut w2, &mut scripts2, 1);
+    assert_eq!(scripts2.errors().len(), 1);
+    assert!(scripts2.errors()[0].message.contains("finite"), "{:?}", scripts2.errors());
+}

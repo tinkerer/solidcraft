@@ -2,7 +2,9 @@
 //! `random` (game.d.ts) are thin wrappers that reach these same functions through the host, so a
 //! Rust behaviour and a TypeScript one can do exactly the same things.
 use serde_json::{Map, Value as Json, json};
-use solidcraft_game_core::{Component, GameError, GameEvent, ObjectId, Transform, Vec3, World};
+use solidcraft_game_core::animation::{self, AnimationState, PlayOptions};
+use solidcraft_game_core::joint::{self, Joint};
+use solidcraft_game_core::{BakedJoint, Component, GameError, GameEvent, ObjectId, Transform, Vec3, World};
 
 /// Message names that belong to the engine: they go to their systems, not to `onMessage`.
 pub const ENGINE_MESSAGE_PREFIXES: &[&str] = &["physics.", "script."];
@@ -255,6 +257,62 @@ impl<'a> BehaviourCtx<'a> {
         let data = json!({"target": target.0, "impulse": impulse, "point": point});
         self.world.emit(GameEvent::Message { name: IMPULSE_MESSAGE.to_owned(), from: Some(self.me), data });
         Ok(())
+    }
+
+    /// A joint of an object (kept from its CAD assembly, or written in its `joints` component).
+    pub fn joint(&self, id: ObjectId, name: &str) -> Result<Joint, GameError> {
+        joint::joint(self.world, id, name)
+    }
+
+    /// The names of an object's joints (empty if it has none).
+    pub fn joint_names(&self, id: ObjectId) -> Result<Vec<String>, GameError> {
+        joint::joint_names(self.world, id)
+    }
+
+    /// The fixed data of a kept joint: kind, parts, frame and limits, as baked.
+    pub fn baked_joint(&self, id: ObjectId, name: &str) -> Result<BakedJoint, GameError> {
+        self.joint(id, name).map(|j| j.baked())
+    }
+
+    /// Places a joint now (clamped to its limits; ends a drive); returns the value set.
+    pub fn set_joint(&mut self, id: ObjectId, name: &str, value: f64) -> Result<f64, GameError> {
+        joint::set_joint(self.world, id, name, value)
+    }
+
+    /// Drives a joint toward `target` at `speed` per second (0: in one step).
+    pub fn drive_joint(&mut self, id: ObjectId, name: &str, target: f64, speed: f64) -> Result<(), GameError> {
+        joint::drive_joint(self.world, id, name, target, speed)
+    }
+
+    pub fn stop_joint(&mut self, id: ObjectId, name: &str) -> Result<(), GameError> {
+        joint::stop_joint(self.world, id, name)
+    }
+
+    /// Starts one of an object's animation clips (optionally cross-fading from what plays).
+    pub fn play_clip(&mut self, id: ObjectId, clip: &str, options: PlayOptions) -> Result<(), GameError> {
+        animation::play(self.world, id, clip, options)
+    }
+
+    pub fn stop_clip(&mut self, id: ObjectId) -> Result<(), GameError> {
+        animation::stop(self.world, id)
+    }
+
+    /// Puts an object's clip at time `t` and shows that pose now (no events fire).
+    pub fn seek_clip(&mut self, id: ObjectId, t: f64) -> Result<(), GameError> {
+        animation::seek(self.world, id, t)
+    }
+
+    /// Clip seconds per game second from now on (0 pauses).
+    pub fn set_clip_speed(&mut self, id: ObjectId, speed: f64) -> Result<(), GameError> {
+        animation::set_speed(self.world, id, speed)
+    }
+
+    pub fn animation_state(&self, id: ObjectId) -> Result<AnimationState, GameError> {
+        animation::state(self.world, id)
+    }
+
+    pub fn clip_names(&self, id: ObjectId) -> Result<Vec<String>, GameError> {
+        animation::clip_names(self.world, id)
     }
 
     /// An input action's value this step, -1..1.

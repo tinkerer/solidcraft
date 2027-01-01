@@ -62,6 +62,90 @@ interface GameObject {
   send(name: string, data?: Json): void;
   /** Removes the object and its children at the end of the step. */
   despawn(): void;
+  /** One of the object's joints (kept from its CAD assembly), or null if it has none by that name. */
+  joint(name: string): Joint | null;
+  /** The names of the object's joints. */
+  joints(): string[];
+  /** The fixed data of a kept joint, as the build baked it, or null. */
+  bakedJoint(name: string): BakedJoint | null;
+  /** The object's animation clips (its `animation` component). Calls throw if it has none. */
+  readonly animation: Animator;
+}
+
+/** A joint as the build kept it from the design's assembly. */
+interface BakedJoint {
+  readonly name: string;
+  /** `revolute`, `slider`, `cylindrical`, `rigid`, `ball`, `planar`. */
+  readonly kind: string;
+  /** The baked part paths it joins. */
+  readonly parent: string;
+  readonly child: string;
+  /** The joint frame in the parent part's frame; its +Z is the axis. */
+  readonly frame: Transform;
+  /** Lower and upper value (radians or metres), or null. */
+  readonly limits: [number, number] | null;
+}
+
+/** A joint of an object. Values are radians (revolute, cylindrical) or metres (slider). */
+interface Joint {
+  readonly name: string;
+  readonly kind: string;
+  /** Where the joint is; assigning places it now (clamped to the limits) and ends a drive. */
+  value: number;
+  /** Where a drive is taking it, or null. */
+  readonly target: number | null;
+  /** The drive's speed per second. */
+  readonly speed: number;
+  /** How fast it moved in the last step. */
+  readonly velocity: number;
+  readonly limits: [number, number] | null;
+  /** The fixed data, as baked. */
+  readonly baked: BakedJoint;
+  /** Moves toward `target` (clamped) at `speed` per second from the next step; 0 or no speed: in one step. */
+  driveTo(target: number, speed?: number): void;
+  /** Ends the drive where the joint is. */
+  stop(): void;
+}
+
+interface PlayOptions {
+  /** Seconds to cross-fade from the clip playing now (default 0: cut). */
+  fade?: number;
+  /** Clip seconds per game second (default 1; negative plays backward). */
+  speed?: number;
+  /** Clip time to start at (default 0). */
+  from?: number;
+}
+
+interface AnimationState {
+  /** The clip playing ("" if none). */
+  readonly clip: string;
+  /** Its time, 0..length. */
+  readonly time: number;
+  readonly length: number;
+  readonly speed: number;
+  /** Playing and moving (not paused, not a finished `once` clip). */
+  readonly playing: boolean;
+  readonly finished: boolean;
+  /** How far a cross-fade has come (1: none). */
+  readonly blend: number;
+}
+
+/**
+ * An object's animation clips. Clips are a pure function of time: seeking shows the exact pose at
+ * once. Events in a clip arrive as messages (`onMessage`) named after the event; a `once` clip
+ * that ends sends `animation_finished`, and HUD tracks send `hud`.
+ */
+interface Animator {
+  play(clip: string, options?: PlayOptions): void;
+  stop(): void;
+  /** Puts the clip at time `t` now (no events fire for the jump). */
+  seek(t: number): void;
+  pause(): void;
+  resume(speed?: number): void;
+  speed: number;
+  readonly state: AnimationState;
+  /** The names of the object's clips. */
+  clips(): string[];
 }
 
 /** The object a behaviour sits on, as its hooks see it. */

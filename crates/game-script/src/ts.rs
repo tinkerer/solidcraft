@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use craft_script::ts::{TsLimits, TsProfile, TsRuntime};
 use craft_script::{HostError, Maths, ProfileError, Run, ScriptError};
 use serde_json::{Value as Json, json};
+use solidcraft_game_core::animation::PlayOptions;
 use solidcraft_game_core::{Game, GameError, ObjectId, Scene, Transform, World};
 
 use crate::api::{BehaviourCtx, Shared};
@@ -118,6 +119,10 @@ fn opt_id_arg(args: &[Json], i: usize, what: &str) -> Result<Option<ObjectId>, H
 
 fn str_arg<'a>(args: &'a [Json], i: usize, what: &str) -> Result<&'a str, HostError> {
     args.get(i).and_then(Json::as_str).ok_or_else(|| HostError::failed(format!("{what}: expected a string")))
+}
+
+fn num_arg(args: &[Json], i: usize, what: &str) -> Result<f64, HostError> {
+    args.get(i).and_then(Json::as_f64).filter(|v| v.is_finite()).ok_or_else(|| HostError::failed(format!("{what}: expected a finite number")))
 }
 
 fn vec3_arg(v: Option<&Json>, what: &str) -> Result<[f64; 3], HostError> {
@@ -274,6 +279,65 @@ fn profile(host: &Arc<Mutex<HostState>>, limits: TsLimits) -> TsProfile {
             with_ctx(h, |c| Ok(json!(c.pressed(name))))
         }),
         ("__game.random", |h, _| with_ctx(h, |c| Ok(json!(c.random())))),
+        ("__game.joint", |h, a| {
+            let id = id_arg(a, 0, "joint")?;
+            let name = str_arg(a, 1, "joint")?;
+            with_ctx(h, |c| {
+                if !c.exists(id) {
+                    return Err(failed(GameError::NoObject(id)));
+                }
+                match c.joint(id, name) {
+                    Ok(j) => to_json(&j),
+                    Err(_) => Ok(Json::Null),
+                }
+            })
+        }),
+        ("__game.joints", |h, a| {
+            let id = id_arg(a, 0, "joints")?;
+            with_ctx(h, |c| to_json(&c.joint_names(id).map_err(failed)?))
+        }),
+        ("__game.jointSet", |h, a| {
+            let id = id_arg(a, 0, "joint.value")?;
+            let name = str_arg(a, 1, "joint.value")?;
+            let v = num_arg(a, 2, "joint.value")?;
+            with_ctx(h, |c| c.set_joint(id, name, v).map(|v| json!(v)).map_err(failed))
+        }),
+        ("__game.jointDrive", |h, a| {
+            let id = id_arg(a, 0, "joint.driveTo")?;
+            let name = str_arg(a, 1, "joint.driveTo")?;
+            let target = num_arg(a, 2, "joint.driveTo")?;
+            let speed = num_arg(a, 3, "joint.driveTo")?;
+            with_ctx(h, |c| c.drive_joint(id, name, target, speed).map(|()| Json::Null).map_err(failed))
+        }),
+        ("__game.jointStop", |h, a| {
+            let id = id_arg(a, 0, "joint.stop")?;
+            let name = str_arg(a, 1, "joint.stop")?;
+            with_ctx(h, |c| c.stop_joint(id, name).map(|()| Json::Null).map_err(failed))
+        }),
+        ("__game.anim", |h, a| {
+            let id = id_arg(a, 0, "animation")?;
+            let op = str_arg(a, 1, "animation")?;
+            with_ctx(h, |c| match op {
+                "play" => {
+                    let clip = str_arg(a, 2, "animation.play")?;
+                    let o = a.get(3);
+                    let opt = |k: &str, d: f64| -> Result<f64, HostError> {
+                        match o.and_then(|o| o.get(k)) {
+                            None | Some(Json::Null) => Ok(d),
+                            Some(v) => v.as_f64().ok_or_else(|| HostError::failed(format!("animation.play: {k} is not a number"))),
+                        }
+                    };
+                    let options = PlayOptions { fade: opt("fade", 0.0)?, speed: opt("speed", 1.0)?, from: opt("from", 0.0)? };
+                    c.play_clip(id, clip, options).map(|()| Json::Null).map_err(failed)
+                }
+                "stop" => c.stop_clip(id).map(|()| Json::Null).map_err(failed),
+                "seek" => c.seek_clip(id, num_arg(a, 2, "animation.seek")?).map(|()| Json::Null).map_err(failed),
+                "speed" => c.set_clip_speed(id, num_arg(a, 2, "animation.speed")?).map(|()| Json::Null).map_err(failed),
+                "state" => to_json(&c.animation_state(id).map_err(failed)?),
+                "clips" => to_json(&c.clip_names(id).map_err(failed)?),
+                other => Err(HostError::failed(format!("animation: unknown operation {other:?}"))),
+            })
+        }),
     ];
     natives.into_iter().fold(TsProfile::new(limits).maths(maths()).prelude(PRELUDE_FILE, PRELUDE), |p, (name, f)| {
         let h = host.clone();
