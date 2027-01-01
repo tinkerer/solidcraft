@@ -7588,6 +7588,15 @@ version = "0.79.0"
 [[package]]
 name = "solidcraft-game-render"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "log",
+ "naga",
+ "pollster 0.4.0",
+ "solidcraft-game-core",
+ "thiserror 2.0.21",
+ "wgpu",
+]
 
 [[package]]
 name = "solidcraft-game-script"
