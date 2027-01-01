@@ -41,7 +41,10 @@ fn native_main(args: Vec<String>) -> Result<(), solidcraft_player::PlayerError> 
     }
     let bundle = match &opts.game {
         Some(path) => Bundle::load_path(std::path::Path::new(path))?,
-        None => solidcraft_player::demo::demo_bundle()?,
+        None => match beside_player() {
+            Some(path) => Bundle::load_path(&path)?,
+            None => solidcraft_player::demo::demo_bundle()?,
+        },
     };
     if opts.headless {
         let report = solidcraft_player::headless::run(bundle, opts.scene.as_deref(), opts.frames, &opts.holds)?;
@@ -50,5 +53,25 @@ fn native_main(args: Vec<String>) -> Result<(), solidcraft_player::PlayerError> 
         return Ok(());
     }
     let player = solidcraft_player::player::Player::new(bundle, opts.scene.as_deref(), &solidcraft_player::player::default_providers())?;
-    solidcraft_player::native::run(player)
+    solidcraft_player::native::run(player, opts.renderer)
+}
+
+/// The game a built native player ships with: `player.json`'s bundle, or `game.scgame`, in the
+/// player's folder (`game build --target native` puts them there).
+#[cfg(not(target_arch = "wasm32"))]
+fn beside_player() -> Option<std::path::PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    if let Ok(text) = std::fs::read_to_string(dir.join("player.json"))
+        && let Ok(m) = solidcraft_player::bundle::WebManifest::from_json(&text)
+        && let Some(b) = m.bundle
+        && !b.contains("..")
+        && !b.starts_with('/')
+    {
+        let p = dir.join(b);
+        if p.exists() {
+            return Some(p);
+        }
+    }
+    let p = dir.join("game.scgame");
+    p.exists().then_some(p)
 }

@@ -15,20 +15,32 @@
 //!   `pad:south`, `axis:pad_left_x`, the bindings a game's input map uses.
 //! - [`frame`]: what to draw this frame (camera, meshes with world matrices, lights), without a
 //!   GPU, so it is tested headless.
-//! - [`renderer`]: the [`renderer::Renderer`] trait and the built-in flat-shaded wgpu renderer.
-//!   The full game renderer (`crates/game-render`) plugs in behind the same trait.
+//! - [`providers`]: the Logic Graph (`game-logic`) and TypeScript (`game-script`) providers.
+//! - [`hud`]: text the game shows over the view (`hud` messages, graph prints, behaviour errors).
+//! - [`renderer`]: the [`renderer::Renderer`] trait and the built-in flat-shaded wgpu renderer,
+//!   the fallback when the game renderer cannot start.
+//! - [`gpu`] and [`materials`]: the PBR game renderer (`crates/game-render`) behind the same
+//!   trait, with the game's `materials/*.json` (`crates/game-material`) turned into its materials.
 //! - `native` (winit window) and `web` (canvas and `requestAnimationFrame`) hosts.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 extern crate solidcraft_game_core as game_core;
+extern crate solidcraft_game_logic as game_logic;
+extern crate solidcraft_game_material as game_material;
+extern crate solidcraft_game_render as game_render;
+extern crate solidcraft_game_script as game_script;
 
 pub mod bundle;
 pub mod demo;
 pub mod frame;
+pub mod gpu;
 pub mod headless;
+pub mod hud;
 pub mod input;
 pub mod logger;
+pub mod materials;
 pub mod player;
+pub mod providers;
 pub mod renderer;
 pub mod systems;
 

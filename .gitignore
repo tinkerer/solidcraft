@@ -47,3 +47,4 @@ mutants.out*/
 /crates/kernel-solidcore/embedded/
 /crates/mcp/embedded/
 /crates/ui-egui/embedded/
+.scbuild/
