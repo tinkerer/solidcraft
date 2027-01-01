@@ -7787,6 +7787,7 @@ name = "solidcraft-game-build"
 version = "0.79.0"
 dependencies = [
  "cad-geom",
+ "png",
  "schemars",
  "serde",
  "serde_json",
@@ -8202,6 +8203,7 @@ dependencies = [
  "pollster 0.4.0",
  "serde",
  "serde_json",
+ "solidcraft-game-build",
  "solidcraft-game-core",
  "solidcraft-game-logic",
  "solidcraft-game-material",

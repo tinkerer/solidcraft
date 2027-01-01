@@ -300,3 +300,38 @@ fn collect_dir(
     }
     Ok(())
 }
+
+/// The last 8 bytes of a player that carries its game (`solidcraft-cli game build --embed`):
+/// `[player][game.scgame][its length, u64 little-endian][EMBED_MAGIC]`. It matches
+/// `solidcraft_game_build::package::EMBED_MAGIC`.
+pub const EMBED_MAGIC: &[u8; 8] = b"SCGAMEv1";
+
+impl Bundle {
+    /// The game appended to the executable at `exe`, when it carries one. Only the trailer and
+    /// the bundle are read, not the whole program.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn embedded_in(exe: &std::path::Path) -> Result<Option<Bundle>, PlayerError> {
+        use std::io::{Seek, SeekFrom};
+        let read_err = |e: std::io::Error| PlayerError::Read { path: exe.display().to_string(), message: e.to_string() };
+        let mut file = std::fs::File::open(exe).map_err(read_err)?;
+        let len = file.metadata().map_err(read_err)?.len();
+        if len < 16 {
+            return Ok(None);
+        }
+        let mut trailer = [0u8; 16];
+        file.seek(SeekFrom::Start(len - 16)).map_err(read_err)?;
+        file.read_exact(&mut trailer).map_err(read_err)?;
+        let (size, magic) = trailer.split_at(8);
+        if magic != EMBED_MAGIC {
+            return Ok(None);
+        }
+        let size = u64::from_le_bytes(size.try_into().map_err(|_| PlayerError::Bundle("embedded game: bad trailer".into()))?);
+        if size > MAX_TOTAL || size > len - 16 {
+            return Err(PlayerError::Bundle(format!("{}: the embedded game's length ({size} bytes) does not fit", exe.display())));
+        }
+        file.seek(SeekFrom::Start(len - 16 - size)).map_err(read_err)?;
+        let mut data = Vec::new();
+        (&mut file).take(size).read_to_end(&mut data).map_err(read_err)?;
+        Bundle::from_zip(&data, format!("{} (embedded)", exe.display())).map(Some)
+    }
+}

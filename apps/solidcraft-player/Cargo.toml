@@ -61,3 +61,5 @@ web-sys = { workspace = true, features = [
 
 [dev-dependencies]
 tempfile = { workspace = true }
+# Packaging a game as `solidcraft-cli game build --target native` does, to run the package (no kernel).
+solidcraft-game-build = { workspace = true, default-features = false }
