@@ -127,7 +127,11 @@ Sounds you can paste into any `audio_source.clip`: `synth:engine?rpm=900&cylinde
   - The `audio` API in game-script (TypeScript and Rust) and four Logic Graph sound nodes.
   - Player: headless mixing with `--audio-wav`, optional cpal output and WebAudio.
 - Checked: the crate's unit tests for mixer maths (levels, pitch and rate, interpolation, pan power, glides, limiter) and hostile input (truncated and random WAVs, bad synth parameters, NaN everywhere, request floods); the game-script and game-logic tests for the new API.
-- Next: see the build manager's staging results, and listen to the games' headless WAVs.
+- Games: Brickyard's ball clicks off the walls and knocks off the paddle, bricks ring or thud by material and glass shatters where it breaks (a Logic Graph Play sound at node), and lost balls and cleared levels have tones. Iron Tread's tanks have looping engines whose rpm and load follow speed and throttle, a cannon boom at the muzzle, shell hits on armour or ground, and a blast when a tank is knocked out. Every sound is procedural (`sounds/*.synth.json`, written by the games' generators).
+- Checked (`cargo test`): game-audio 22 tests, game-logic, game-script and the player (36 tests, among them `iron_tread_sounds_its_engines_cannon_and_shells`, which drives, fires and checks that the mixer played every engine, the cannon and the shell landing, with no refused request and the peak under 1).
+- Merged `feat/game-engine` and `game/native-packaging` in, as the build manager's staging merge had conflicted with them. The player now keeps `audio.*` requests out of its 64 recent events (they are still counted).
+- Listen: `SOLIDCRAFT_AUDIO_WAV=/tmp/it.wav cargo test -p solidcraft-player iron_tread_mix -- --ignored` writes eight seconds of Iron Tread.
+- Next: hear the web build in a browser (the page needs a click first); type-check the cpal path on a machine with ALSA headers.
 
 ## Needs from others
 
