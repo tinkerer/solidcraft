@@ -626,7 +626,8 @@ export function onStep(self: Self) {
   self.state.value = self.joint("turret")!.value;
   self.state.time = self.animation.state.time;
 }
-export function onMessage(self: Self, name: string) {
+export function onMessage(self: Self, name: string, data: Json, from: GameObject | null) {
+  if (from === null || from.id !== self.id) return;
   if (name === "raised") self.state.raised = true;
   if (name === "animation_finished") {
     const lift = self.joint("lift")!;
@@ -664,9 +665,10 @@ export function onMessage(self: Self, name: string) {
             }
             Ok(())
         }
-        fn on_message(&mut self, ctx: &mut BehaviourCtx<'_>, name: &str, _data: &Json, _from: Option<ObjectId>) -> Result<(), GameError> {
-            if name == "animation_finished" {
-                let me = ctx.id();
+        fn on_message(&mut self, ctx: &mut BehaviourCtx<'_>, name: &str, _data: &Json, from: Option<ObjectId>) -> Result<(), GameError> {
+            // Clip messages are broadcast: this one is about our own clip.
+            let me = ctx.id();
+            if name == "animation_finished" && from == Some(me) {
                 let s = ctx.animation_state(me)?;
                 ctx.set_property("finished_at", json!(s.time))?;
                 ctx.seek_clip(me, 0.0)?;

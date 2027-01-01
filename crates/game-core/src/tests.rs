@@ -973,7 +973,7 @@ fn hostile_animations_are_refused() {
         serde_json::json!({"clips": [{"name": "a", "tracks": [{"property": "joint", "keys": [{"t": 0, "v": 1}]}]}]}),
         serde_json::json!({"clips": [{"name": "a", "tracks": [{"property": "joint", "name": "j", "keys": [{"t": 1e300, "v": 1}]}]}]}),
         serde_json::json!({"clips": [{"name": "a", "events": [{"t": 0, "name": ""}]}]}),
-        serde_json::json!({"clips": [], "playing": {"clip": "a", "speed": 1e309}}),
+        serde_json::json!({"clips": [], "playing": {"clip": "a", "speed": "fast"}}),
         serde_json::json!({"clips": "no"}),
     ];
     for data in bad {

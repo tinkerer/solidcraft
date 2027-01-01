@@ -128,24 +128,19 @@ impl App {
                 if since >= 0.5 {
                     self.fps = (0, now, f64::from(self.fps.0) / since);
                     if self.show_stats {
-                        gpu.window.set_title(
-                            &format!(
-                                "{} · {:.0} fps · {} draws · {} triangles · {} objects{}",
-                                self.title,
-                                self.fps.2,
-                                stats.draws,
-                                stats.triangles,
-                                self.player.world.scene.objects.len(),
-                                if self.player.paused { " · paused" } else { "" }
-                            ) + &self.player.timeline().map_or_else(String::new, |tl| {
-                                format!(
-                                    " · {:.2} / {:.2} s{}",
-                                    tl.time,
-                                    tl.length,
-                                    if self.player.hud.is_empty() { String::new() } else { format!(" · {}", self.player.hud) }
-                                )
-                            }),
-                        );
+                        let timeline = self.player.timeline().map_or_else(String::new, |tl| {
+                            let hud = if self.player.hud.is_empty() { String::new() } else { format!(" · {}", self.player.hud) };
+                            format!(" · {:.2} / {:.2} s{hud}", tl.time, tl.length)
+                        });
+                        gpu.window.set_title(&format!(
+                            "{} · {:.0} fps · {} draws · {} triangles · {} objects{}{timeline}",
+                            self.title,
+                            self.fps.2,
+                            stats.draws,
+                            stats.triangles,
+                            self.player.world.scene.objects.len(),
+                            if self.player.paused { " · paused" } else { "" }
+                        ));
                     }
                 }
             }
