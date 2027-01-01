@@ -1,0 +1,424 @@
+{
+ "title": "Foundry Front power plant",
+ "generator": "games/tools/build_models.py (foundry_front.power_plant)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 30000,
+    "width": 20000,
+    "height": 300,
+    "operation": "new",
+    "corner": [
+     -15000,
+     -10000,
+     -300
+    ],
+    "body_name": "Pad",
+    "name": "Pad"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tower section"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      1000,
+      0
+     ],
+     [
+      585.154,
+      1375
+     ],
+     [
+      189.594,
+      2750
+     ],
+     [
+      -183.322,
+      4125
+     ],
+     [
+      -529.678,
+      5500
+     ],
+     [
+      -844.988,
+      6875
+     ],
+     [
+      -1124.253,
+      8250
+     ],
+     [
+      -1362.113,
+      9625
+     ],
+     [
+      -1553.142,
+      11000
+     ],
+     [
+      -1692.279,
+      12375
+     ],
+     [
+      -1775.379,
+      13750
+     ],
+     [
+      -1799.725,
+      15125
+     ],
+     [
+      -1760.589,
+      16500
+     ],
+     [
+      -1656.646,
+      17875
+     ],
+     [
+      -1491.565,
+      19250
+     ],
+     [
+      -1270.627,
+      20625
+     ],
+     [
+      -1000,
+      22000
+     ],
+     [
+      -1350,
+      22000
+     ],
+     [
+      -1620.627,
+      20625
+     ],
+     [
+      -1841.565,
+      19250
+     ],
+     [
+      -2006.646,
+      17875
+     ],
+     [
+      -2110.589,
+      16500
+     ],
+     [
+      -2149.725,
+      15125
+     ],
+     [
+      -2125.379,
+      13750
+     ],
+     [
+      -2042.279,
+      12375
+     ],
+     [
+      -1903.142,
+      11000
+     ],
+     [
+      -1712.113,
+      9625
+     ],
+     [
+      -1474.253,
+      8250
+     ],
+     [
+      -1194.988,
+      6875
+     ],
+     [
+      -879.678,
+      5500
+     ],
+     [
+      -533.322,
+      4125
+     ],
+     [
+      -160.406,
+      2750
+     ],
+     [
+      235.154,
+      1375
+     ],
+     [
+      650,
+      0
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.revolve",
+   "params": {
+    "sketch": "Tower section",
+    "axis": {
+     "origin": [
+      -7000,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "operation": "new",
+    "angle": "360 deg",
+    "body_name": "Cooling tower",
+    "name": "Cooling tower"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 12000,
+    "width": 8000,
+    "height": 7000,
+    "operation": "new",
+    "corner": [
+     2000,
+     -4000,
+     0
+    ],
+    "body_name": "Turbine hall",
+    "name": "Turbine hall"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 6000,
+    "width": 5000,
+    "height": 12000,
+    "operation": "new",
+    "corner": [
+     2000,
+     4500,
+     0
+    ],
+    "body_name": "Boiler house",
+    "name": "Boiler house"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 2000,
+    "height": 30000,
+    "base": [
+     11000,
+     7000,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Chimney",
+    "name": "Chimney"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 2200,
+    "width": 1600,
+    "height": 2400,
+    "operation": "new",
+    "corner": [
+     3000,
+     -8000,
+     0
+    ],
+    "body_name": "Transformer 1",
+    "name": "Transformer 1"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 2200,
+    "width": 1600,
+    "height": 2400,
+    "operation": "new",
+    "corner": [
+     6200,
+     -8000,
+     0
+    ],
+    "body_name": "Transformer 2",
+    "name": "Transformer 2"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 2200,
+    "width": 1600,
+    "height": 2400,
+    "operation": "new",
+    "corner": [
+     9400,
+     -8000,
+     0
+    ],
+    "body_name": "Transformer 3",
+    "name": "Transformer 3"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Pad",
+     "Cooling tower",
+     "Turbine hall",
+     "Boiler house",
+     "Chimney"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Transformer 1",
+     "Transformer 2",
+     "Transformer 3"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Pad"
+    ],
+    "color": "#6f6d68",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Cooling tower"
+    ],
+    "color": "#cfcac0",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Turbine hall",
+     "Boiler house"
+    ],
+    "color": "#4f6d8a",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.1,
+     "roughness": 0.7,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Chimney"
+    ],
+    "color": "#a33a2f",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Transformer 1",
+     "Transformer 2",
+     "Transformer 3"
+    ],
+    "color": "#5f6b52",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.6,
+     "roughness": 0.5,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}
