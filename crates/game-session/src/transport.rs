@@ -102,6 +102,57 @@ impl Drop for LocalTransport {
     }
 }
 
+/// A transport that only queues: frames sent wait in [`QueueTransport::take_outgoing`], and
+/// frames the caller hands to [`QueueTransport::push_incoming`] are received. The engine keeps
+/// its window's [`crate::Peer`] on one (it is `Send` and `Sync`, as the engine's session must
+/// be), and the UI carries its frames to and from the real channel each frame.
+#[derive(Debug, Default, Clone)]
+pub struct QueueTransport {
+    outgoing: VecDeque<String>,
+    incoming: VecDeque<String>,
+    dropped: u64,
+}
+
+impl QueueTransport {
+    pub fn new() -> Self {
+        QueueTransport::default()
+    }
+
+    /// The frames sent since the last call, oldest first.
+    pub fn take_outgoing(&mut self) -> Vec<String> {
+        self.outgoing.drain(..).collect()
+    }
+
+    /// Queues a frame another window sent, for the next poll.
+    pub fn push_incoming(&mut self, frame: String) {
+        if self.incoming.len() >= MAX_QUEUED_FRAMES {
+            self.incoming.pop_front();
+            self.dropped = self.dropped.saturating_add(1);
+        }
+        self.incoming.push_back(frame);
+    }
+
+    /// How many frames were dropped from full queues, in total.
+    pub fn dropped(&self) -> u64 {
+        self.dropped
+    }
+}
+
+impl Transport for QueueTransport {
+    fn send(&mut self, frame: &str) -> Result<(), SessionError> {
+        if self.outgoing.len() >= MAX_QUEUED_FRAMES {
+            self.outgoing.pop_front();
+            self.dropped = self.dropped.saturating_add(1);
+        }
+        self.outgoing.push_back(frame.to_owned());
+        Ok(())
+    }
+
+    fn try_recv(&mut self) -> Option<String> {
+        self.incoming.pop_front()
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 pub use web::BroadcastTransport;
 

@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 mod baked;
+pub mod camera_rig;
 mod component;
 pub mod edit;
 mod error;
@@ -30,6 +31,7 @@ mod timer;
 mod world;
 
 pub use baked::{BakedJoint, BakedMesh, BakedModel, BakedPart};
+pub use camera_rig::{CameraRigs, RigKind, active_camera, cameras_by_priority};
 pub use component::{
     AudioSource, Behaviour, BehaviourSource, BodyKind, CadModel, Camera, Collider, ColliderShape, Component, Light, LightKind, MaterialRef,
     Projection, RigidBody, ScriptLanguage,

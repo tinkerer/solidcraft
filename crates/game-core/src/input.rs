@@ -65,6 +65,14 @@ impl InputState {
         self.held.contains(binding)
     }
 
+    /// One binding's value, −1..1: its axis value if it has one, else 1 while held.
+    pub fn value(&self, binding: &str) -> f64 {
+        match self.axes.get(binding) {
+            Some(v) => *v,
+            None => f64::from(u8::from(self.held.contains(binding))),
+        }
+    }
+
     /// The action's value this frame, −1..1.
     pub fn action(&self, map: &InputMap, name: &str) -> f64 {
         let Some(action) = map.actions.iter().find(|a| a.name == name) else { return 0.0 };
