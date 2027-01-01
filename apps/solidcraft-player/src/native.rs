@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use std::time::Instant;
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
@@ -172,6 +172,19 @@ impl ApplicationHandler for App {
                     gpu.config.height = size.height.max(1);
                     gpu.surface.configure(&gpu.device, &gpu.config);
                 }
+                self.player.world.input.viewport = [f64::from(size.width.max(1)), f64::from(size.height.max(1))];
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                // A wheel notch is a press and release (one step sees it).
+                let dy = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => f64::from(y),
+                    MouseScrollDelta::PixelDelta(p) => p.y,
+                };
+                if dy.is_finite() && dy != 0.0 {
+                    let binding = if dy > 0.0 { "mouse:wheel_up" } else { "mouse:wheel_down" };
+                    self.player.world.input.press(binding);
+                    self.player.world.input.release(binding);
+                }
             }
             WindowEvent::Focused(false) => self.held.release_all(&mut self.player.world.input),
             WindowEvent::KeyboardInput { event, .. } => {
@@ -218,6 +231,7 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(gpu) = &self.gpu {
                     let (w, h) = (f64::from(gpu.config.width.max(1)), f64::from(gpu.config.height.max(1)));
+                    self.player.world.input.viewport = [w, h];
                     self.player.world.input.pointer = [(position.x / w).clamp(0.0, 1.0), (position.y / h).clamp(0.0, 1.0)];
                 }
             }

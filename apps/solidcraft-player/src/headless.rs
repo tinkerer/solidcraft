@@ -69,6 +69,9 @@ pub struct Report {
     pub events: BTreeMap<String, u64>,
     /// The first objects of the scene (at most 32), in scene order.
     pub final_objects: Vec<ObjectReport>,
+    /// The game's HUD text at the end (see [`crate::hud`]), if it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hud: Option<String>,
 }
 
 /// Plays `frames` frames of one fixed step each.
@@ -77,6 +80,8 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         return Err(PlayerError::Usage(format!("--frames {frames}: at most {MAX_FRAMES}")));
     }
     let mut player = Player::new(bundle, scene, &default_providers())?;
+    // A 720p view, so games that pick with the pointer behave as in a window.
+    player.world.input.viewport = [1280.0, 720.0];
     player.start()?;
     let mut steps = 0u64;
     for f in 0..frames {
@@ -116,6 +121,7 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         unhandled_behaviours: player.unhandled.clone(),
         events: player.event_counts.clone(),
         final_objects,
+        hud: crate::hud::of_world(&player.world).map(|h| h.text),
     })
 }
 

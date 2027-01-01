@@ -17,15 +17,18 @@
 //!   GPU, so it is tested headless.
 //! - [`renderer`]: the [`renderer::Renderer`] trait and the built-in flat-shaded wgpu renderer.
 //!   The full game renderer (`crates/game-render`) plugs in behind the same trait.
+//! - [`hud`]: the text overlay a game publishes in a `hud` component (the web host draws it).
 //! - `native` (winit window) and `web` (canvas and `requestAnimationFrame`) hosts.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 extern crate solidcraft_game_core as game_core;
+extern crate solidcraft_game_foundry as game_foundry;
 
 pub mod bundle;
 pub mod demo;
 pub mod frame;
 pub mod headless;
+pub mod hud;
 pub mod input;
 pub mod logger;
 pub mod player;

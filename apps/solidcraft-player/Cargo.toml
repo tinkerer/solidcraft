@@ -19,6 +19,8 @@ path = "src/lib.rs"
 
 [dependencies]
 solidcraft-game-core = { workspace = true }
+# Foundry Front's Rust behaviours (the sample RTS), compiled into the player
+solidcraft-game-foundry = { workspace = true }
 # det: the same transcendental bits on every platform (clippy.toml)
 cad-geom = { workspace = true }
 log = { workspace = true }
@@ -47,7 +49,7 @@ wasm-bindgen-futures = { workspace = true }
 js-sys = { workspace = true }
 web-sys = { workspace = true, features = [
     "console", "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Location", "Navigator", "Performance",
-    "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "FocusEvent", "Response", "RequestInit", "Headers",
+    "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "WheelEvent", "FocusEvent", "Response", "RequestInit", "Headers",
     "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url",
 ] }
 
