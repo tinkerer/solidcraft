@@ -1,0 +1,16 @@
+[package]
+name = "solidcraft-game-core"
+description = "SolidCraft game engine core: game objects, components, scenes, prefabs and the fixed-step world that runs them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# det: the same transcendental bits on every platform, so lockstep games agree (#13866)
+cad-geom = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

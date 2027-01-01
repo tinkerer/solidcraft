@@ -1,0 +1,11 @@
+[package]
+name = "solidcraft-game-physics"
+description = "Game physics: rigid bodies, colliders from CAD, joints and vehicles stepped for a game world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
