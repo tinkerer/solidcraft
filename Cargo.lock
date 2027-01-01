@@ -7592,6 +7592,17 @@ version = "0.79.0"
 [[package]]
 name = "solidcraft-game-script"
 version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "craft-script",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_parser",
+ "oxc_span",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+]
 
 [[package]]
 name = "solidcraft-game-session"
