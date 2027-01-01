@@ -249,6 +249,9 @@
         "gun_max": 0.34907,
         "turret_height": 1.62,
         "paint": "camo-forest",
+        "engine_rpm": 650,
+        "cannon_sound": "sounds/cannon.synth.json",
+        "knocked_out_sound": "sounds/knocked-out.synth.json",
         "max_speed": 9.0,
         "reverse_speed": 4.0,
         "accel": 4.0,
@@ -317,6 +320,16 @@
          1.26
         ]
        }
+      },
+      {
+       "type": "audio_source",
+       "clip": "sounds/engine-heavy.synth.json",
+       "looping": true,
+       "play_on_start": true,
+       "spatial": true,
+       "volume": 0.8,
+       "min_distance": 6.0,
+       "max_distance": 150.0
       }
      ],
      "tags": [
@@ -1231,6 +1244,9 @@
         "gun_max": 0.34907,
         "turret_height": 1.4,
         "paint": "camo-desert",
+        "engine_rpm": 900,
+        "cannon_sound": "sounds/cannon.synth.json",
+        "knocked_out_sound": "sounds/knocked-out.synth.json",
         "max_speed": 11.0,
         "reverse_speed": 5.0,
         "accel": 5.0,
@@ -1305,6 +1321,16 @@
          0.96
         ]
        }
+      },
+      {
+       "type": "audio_source",
+       "clip": "sounds/engine-light.synth.json",
+       "looping": true,
+       "play_on_start": true,
+       "spatial": true,
+       "volume": 1.0,
+       "min_distance": 6.0,
+       "max_distance": 150.0
       }
      ],
      "tags": [
@@ -2153,6 +2179,9 @@
         "gun_max": 0.34907,
         "turret_height": 1.62,
         "paint": "camo-desert",
+        "engine_rpm": 650,
+        "cannon_sound": "sounds/cannon.synth.json",
+        "knocked_out_sound": "sounds/knocked-out.synth.json",
         "max_speed": 9.0,
         "reverse_speed": 4.0,
         "accel": 4.0,
@@ -2227,6 +2256,16 @@
          1.26
         ]
        }
+      },
+      {
+       "type": "audio_source",
+       "clip": "sounds/engine-heavy.synth.json",
+       "looping": true,
+       "play_on_start": true,
+       "spatial": true,
+       "volume": 1.0,
+       "min_distance": 6.0,
+       "max_distance": 150.0
       }
      ],
      "tags": [
@@ -3088,7 +3127,9 @@
           ],
           "radius": 1.104
          }
-        }
+        },
+        "hit_sound": "sounds/hit-armour.synth.json",
+        "miss_sound": "sounds/hit-ground.synth.json"
        }
       }
      ]
@@ -4386,6 +4427,9 @@
         "gun_max": 0.34907,
         "turret_height": 1.62,
         "paint": "camo-forest",
+        "engine_rpm": 650,
+        "cannon_sound": "sounds/cannon.synth.json",
+        "knocked_out_sound": "sounds/knocked-out.synth.json",
         "max_speed": 9.0,
         "reverse_speed": 4.0,
         "accel": 4.0,
@@ -4454,6 +4498,16 @@
          1.26
         ]
        }
+      },
+      {
+       "type": "audio_source",
+       "clip": "sounds/engine-heavy.synth.json",
+       "looping": true,
+       "play_on_start": true,
+       "spatial": true,
+       "volume": 0.8,
+       "min_distance": 6.0,
+       "max_distance": 150.0
       }
      ],
      "tags": [
@@ -5456,6 +5510,9 @@
         "gun_max": 0.34907,
         "turret_height": 1.4,
         "paint": "camo-desert",
+        "engine_rpm": 900,
+        "cannon_sound": "sounds/cannon.synth.json",
+        "knocked_out_sound": "sounds/knocked-out.synth.json",
         "max_speed": 11.0,
         "reverse_speed": 5.0,
         "accel": 5.0,
@@ -5530,6 +5587,16 @@
          0.96
         ]
        }
+      },
+      {
+       "type": "audio_source",
+       "clip": "sounds/engine-light.synth.json",
+       "looping": true,
+       "play_on_start": true,
+       "spatial": true,
+       "volume": 1.0,
+       "min_distance": 6.0,
+       "max_distance": 150.0
       }
      ],
      "tags": [
@@ -6452,6 +6519,9 @@
         "gun_max": 0.34907,
         "turret_height": 1.4,
         "paint": "camo-desert",
+        "engine_rpm": 900,
+        "cannon_sound": "sounds/cannon.synth.json",
+        "knocked_out_sound": "sounds/knocked-out.synth.json",
         "max_speed": 11.0,
         "reverse_speed": 5.0,
         "accel": 5.0,
@@ -6526,6 +6596,16 @@
          0.96
         ]
        }
+      },
+      {
+       "type": "audio_source",
+       "clip": "sounds/engine-light.synth.json",
+       "looping": true,
+       "play_on_start": true,
+       "spatial": true,
+       "volume": 1.0,
+       "min_distance": 6.0,
+       "max_distance": 150.0
       }
      ],
      "tags": [

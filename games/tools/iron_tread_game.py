@@ -51,6 +51,24 @@ TANKS = {
     },
 }
 
+# Sounds: procedural descriptions (crates/game-audio synth kinds), written to sounds/*.synth.json.
+# No recorded samples: each is made from these numbers when the game loads. A tank's engine is a
+# loop whose pitch (rpm) and loudness (load) the tank script moves with its speed and throttle.
+SOUNDS = {
+    "engine-heavy": {"synth": "engine", "rpm": 650, "cylinders": 12, "load": 0.5, "roughness": 0.35, "seconds": 1.0, "gain": 0.55},
+    "engine-light": {"synth": "engine", "rpm": 900, "cylinders": 6, "load": 0.5, "roughness": 0.25, "seconds": 1.0, "gain": 0.5},
+    "cannon": {"synth": "boom", "size": 1.6, "crack": 0.9, "seconds": 1.6, "gain": 0.9},
+    "hit-armour": {"synth": "impact", "hardness": 1.0, "size": 1.4, "ring": 0.6, "gain": 0.85},
+    "hit-ground": {"synth": "boom", "size": 0.7, "crack": 0.35, "seconds": 0.9, "seed": 4, "gain": 0.75},
+    "knocked-out": {"synth": "boom", "size": 3.5, "crack": 0.5, "seconds": 3.0, "seed": 9, "gain": 1.0},
+}
+ENGINE_SOUND = {"heavy-tank": "engine-heavy", "light-tank": "engine-light"}
+
+
+def sound(name):
+    return f"sounds/{name}.synth.json"
+
+
 ARENA_HALF = 80.0  # inside of the perimeter wall
 # Steps per second. Each step runs the TypeScript modules in a fresh script context (see the
 # wiki page's open questions), which on the web costs several milliseconds a module, so the
@@ -236,6 +254,10 @@ def tank_prefab(designs, design, name, control, team, paint):
         "gun_max": rnd(math.radians(lim[1]), 5),
         "turret_height": rnd(turret_o[2], 3),
         "paint": paint,
+        # The engine's loop is the root's audio source (rpm at rest); the rest are one-shots.
+        "engine_rpm": SOUNDS[ENGINE_SOUND[design]]["rpm"],
+        "cannon_sound": sound("cannon"),
+        "knocked_out_sound": sound("knocked-out"),
     }
     props.update(tune)
     if control == "ai":
@@ -244,6 +266,16 @@ def tank_prefab(designs, design, name, control, team, paint):
         script("tank", props),
         {"type": "rigid_body", "kind": "kinematic"},
         {"type": "collider", "shape": {"shape": "box", "half_extents": rnd([(hi[0] - lo[0]) / 2, hi[1], hi[2] / 2], 3)}},
+        {
+            "type": "audio_source",
+            "clip": sound(ENGINE_SOUND[design]),
+            "looping": True,
+            "play_on_start": True,
+            "spatial": True,
+            "volume": 0.8 if control == "player" else 1.0,
+            "min_distance": 6.0,
+            "max_distance": 150.0,
+        },
     ]
     return {"name": name, "objects": objs}
 
@@ -283,7 +315,11 @@ def build_game():
                     "name": "Shell",
                     "tags": ["shell"],
                     "transform": tf(scale=[4, 4, 4]),
-                    "components": [cad("shell", "", 1.0), mat("shell-brass"), script("shell", {"life": 4.0, "gravity": 9.81, "arena_half": ARENA_HALF, "obstacles": obstacles})],
+                    "components": [
+                        cad("shell", "", 1.0),
+                        mat("shell-brass"),
+                        script("shell", {"life": 4.0, "gravity": 9.81, "arena_half": ARENA_HALF, "obstacles": obstacles, "hit_sound": sound("hit-armour"), "miss_sound": sound("hit-ground")}),
+                    ],
                 }
             ],
         },
@@ -525,6 +561,8 @@ def main():
     files = {"game.json": dump(build_game())}
     for m in materials():
         files[f"materials/{m['id']}.json"] = dump(m)
+    for name, spec in SOUNDS.items():
+        files[f"sounds/{name}.synth.json"] = dump(spec)
     stale = []
     for rel, text in files.items():
         path = os.path.join(GAME, rel)

@@ -1,0 +1,9 @@
+{
+ "synth": "engine",
+ "rpm": 900,
+ "cylinders": 6,
+ "load": 0.5,
+ "roughness": 0.25,
+ "seconds": 1.0,
+ "gain": 0.5
+}

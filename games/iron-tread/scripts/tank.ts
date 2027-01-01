@@ -176,6 +176,7 @@ export function onStep(self: Self, dt: number) {
 
   const c = p.control === "player" ? playerControls(self, dt) : aiControls(self, dt);
   drive(self, c, dt);
+  engineSound(self, c);
   aimJoints(self, c, dt);
   if (c.fire && (s.reload as number) <= 0) fire(self);
   if (p.control === "player") {
@@ -200,6 +201,9 @@ export function onMessage(self: Self, name: string, data: any, from: GameObject 
       s.speed = 0;
       self.setProperty("dead", true);
       setPaint(s, "burnt", "burnt");
+      // The engine dies with a blast.
+      audio.stop(self);
+      audio.playAt((p.knocked_out_sound as string) || "synth:boom?size=3", [s.x as number, s.y as number, 1.5]);
       if (p.control === "player") gauges(self);
       // The gun drops to its stop.
       s.pitch = num(p.gun_min, -0.1);
@@ -230,6 +234,7 @@ export function onMessage(self: Self, name: string, data: any, from: GameObject 
     self.setProperty("armour", s.armour as number);
     setPaint(s, p.paint || "camo-forest", "gun-steel");
     gauges(self);
+    audio.play(self);
   }
 }
 
@@ -507,6 +512,25 @@ function aimJoints(self: Self, c: Controls, dt: number) {
   }
 }
 
+// The engine loop follows the tank: revs with speed, louder and brighter under throttle. Sent only
+// when it changes by a few percent, so a cruising tank sends nothing.
+function engineSound(self: Self, c: Controls) {
+  const s = self.state;
+  const p = self.props as any;
+  const max = num(p.max_speed, 9);
+  const idle = num(p.engine_rpm, 700);
+  const rpm = idle * (1 + 1.6 * Math.min(1, Math.abs(s.speed as number) / Math.max(1, max)) + 0.25 * Math.abs(c.throttle));
+  const load = Math.min(1, 0.3 + 0.7 * Math.abs(c.throttle));
+  if (Math.abs(rpm - num(s.rpmSent, 0)) > idle * 0.03) {
+    audio.setParam(self, "rpm", rpm);
+    s.rpmSent = rpm;
+  }
+  if (Math.abs(load - num(s.loadSent, -1)) > 0.05) {
+    audio.setParam(self, "load", load);
+    s.loadSent = load;
+  }
+}
+
 function fire(self: Self) {
   const s = self.state;
   const p = self.props as any;
@@ -522,6 +546,7 @@ function fire(self: Self) {
   shell.setProperty("shooter", self.id);
   shell.setProperty("team", p.team);
   shell.setProperty("damage", num(p.damage, 40) + random.int(0, 15));
+  audio.playAt((p.cannon_sound as string) || "synth:boom", m.at, { pitch: random.range(0.94, 1.06) });
   const flash = world.spawn("Blast", { translation: m.at, rotation: [0, 0, 0, 1], scale: [0.3, 0.3, 0.3] });
   flash.setProperty("size", 2.2);
   flash.setProperty("life", 0.18);

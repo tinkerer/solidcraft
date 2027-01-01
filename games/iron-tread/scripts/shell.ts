@@ -165,6 +165,8 @@ function flyShell(self: Self, dt: number) {
       target = hitTank.id;
       world.send("hit", { damage: s.damage, team: s.team, shooter: s.shooter }, hitTank);
     }
+    // Heard where it lands: a clang on armour, a thump in the dirt.
+    audio.playAt(((hitTank ? p.hit_sound : p.miss_sound) as string) || "synth:boom", at);
     world.send("shell_hit", { target, team: s.team, shooter: s.shooter, at });
     self.despawn();
     return;
