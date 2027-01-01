@@ -44,7 +44,11 @@ fn native_main(args: Vec<String>) -> Result<(), solidcraft_player::PlayerError> 
         None => solidcraft_player::demo::demo_bundle()?,
     };
     if opts.headless {
-        let report = solidcraft_player::headless::run(bundle, opts.scene.as_deref(), opts.frames, &opts.holds)?;
+        let record = opts.audio_wav.is_some();
+        let (report, wav) = solidcraft_player::headless::run_with_audio(bundle, opts.scene.as_deref(), opts.frames, &opts.holds, record)?;
+        if let (Some(path), Some(wav)) = (&opts.audio_wav, wav) {
+            std::fs::write(path, wav).map_err(|e| PlayerError::Read { path: path.clone(), message: e.to_string() })?;
+        }
         let text = serde_json::to_string_pretty(&report).map_err(|e| PlayerError::Usage(e.to_string()))?;
         let _ = writeln!(std::io::stdout(), "{text}");
         return Ok(());

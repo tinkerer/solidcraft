@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::PlayerError;
+use crate::audio::{AudioReport, OfflineAudio};
 use crate::bundle::Bundle;
 use crate::player::{Player, default_providers};
 
@@ -69,15 +70,29 @@ pub struct Report {
     pub events: BTreeMap<String, u64>,
     /// The first objects of the scene (at most 32), in scene order.
     pub final_objects: Vec<ObjectReport>,
+    /// What the game played, mixed offline.
+    pub audio: AudioReport,
 }
 
 /// Plays `frames` frames of one fixed step each.
 pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> Result<Report, PlayerError> {
+    run_with_audio(bundle, scene, frames, holds, false).map(|(r, _)| r)
+}
+
+/// As [`run`], also returning the sound it mixed as a WAV file when `record` is set.
+pub fn run_with_audio(
+    bundle: Bundle,
+    scene: Option<&str>,
+    frames: u64,
+    holds: &[Hold],
+    record: bool,
+) -> Result<(Report, Option<Vec<u8>>), PlayerError> {
     if frames > MAX_FRAMES {
         return Err(PlayerError::Usage(format!("--frames {frames}: at most {MAX_FRAMES}")));
     }
     let mut player = Player::new(bundle, scene, &default_providers())?;
     player.start()?;
+    let mut audio = OfflineAudio::new(record);
     let mut steps = 0u64;
     for f in 0..frames {
         for h in holds {
@@ -90,6 +105,9 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         }
         player.step_once()?;
         steps += 1;
+        let dt = player.world.scene.settings.fixed_dt;
+        let sounds = player.audio_commands(dt);
+        audio.frame(&player.audio, &sounds, dt);
         // Build the frame as a window would, so a game that breaks drawing fails here too.
         let _ = player.frame_scene();
     }
@@ -102,7 +120,7 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         .take(32)
         .map(|o| ObjectReport { name: o.name.clone(), translation: o.transform.translation, rotation: o.transform.rotation })
         .collect();
-    Ok(Report {
+    let report = Report {
         game: player.bundle().game.name.clone(),
         source: player.bundle().source.clone(),
         scene: player.world.scene.name.clone(),
@@ -116,7 +134,9 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         unhandled_behaviours: player.unhandled.clone(),
         events: player.event_counts.clone(),
         final_objects,
-    })
+        audio: audio.report(&player.audio),
+    };
+    Ok((report, audio.wav()))
 }
 
 pub const USAGE: &str = "\
@@ -128,6 +148,7 @@ usage: solidcraft-player [GAME] [--scene NAME] [--headless] [--frames N] [--hold
   --frames N    fixed steps a headless run takes (default 60)
   --hold B      hold input binding B (key:W, mouse:left, pad:south) in a headless run,
                 throughout or from frame FROM until frame UNTIL (key:Space@10..20)
+  --audio-wav FILE   save what a headless run played as a WAV file
   --export-demo DIR  write the built-in demo as a game folder (with a web player.json) and exit";
 
 /// The command line.
@@ -141,6 +162,8 @@ pub struct Options {
     pub help: bool,
     /// Write the demo game folder here and exit.
     pub export_demo: Option<String>,
+    /// Save a headless run's sound here.
+    pub audio_wav: Option<String>,
 }
 
 impl Options {
@@ -161,6 +184,7 @@ impl Options {
                 }
                 "--hold" => o.holds.push(Hold::parse(&value("--hold")?)?),
                 "--export-demo" => o.export_demo = Some(value("--export-demo")?),
+                "--audio-wav" => o.audio_wav = Some(value("--audio-wav")?),
                 flag if flag.starts_with("--") => return Err(PlayerError::Usage(format!("unknown option {flag}\n{USAGE}"))),
                 game => {
                     if o.game.is_some() {
@@ -170,8 +194,8 @@ impl Options {
                 }
             }
         }
-        if (frames_given || !o.holds.is_empty()) && !o.headless {
-            return Err(PlayerError::Usage(format!("--frames and --hold are for --headless runs\n{USAGE}")));
+        if (frames_given || !o.holds.is_empty() || o.audio_wav.is_some()) && !o.headless {
+            return Err(PlayerError::Usage(format!("--frames, --hold and --audio-wav are for --headless runs\n{USAGE}")));
         }
         Ok(o)
     }

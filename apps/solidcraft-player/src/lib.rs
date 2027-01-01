@@ -20,8 +20,10 @@
 //! - `native` (winit window) and `web` (canvas and `requestAnimationFrame`) hosts.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+extern crate solidcraft_game_audio as game_audio;
 extern crate solidcraft_game_core as game_core;
 
+pub mod audio;
 pub mod bundle;
 pub mod demo;
 pub mod frame;
@@ -36,6 +38,8 @@ pub mod systems;
 pub mod native;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
+#[cfg(target_arch = "wasm32")]
+pub mod web_audio;
 
 /// Why the player could not load or run a game.
 #[derive(Debug, thiserror::Error)]

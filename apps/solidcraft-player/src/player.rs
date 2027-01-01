@@ -3,6 +3,7 @@
 //! and real time, and draw [`Player::frame_scene`].
 use std::collections::BTreeMap;
 
+use game_audio::{AudioCommand, AudioDirector};
 use game_core::{GameEvent, System, World};
 
 use crate::PlayerError;
@@ -32,7 +33,14 @@ pub struct Player {
     pub event_counts: BTreeMap<String, u64>,
     /// The last [`RECENT_EVENTS`] events, oldest first.
     pub recent: Vec<GameEvent>,
+    /// What the game plays (audio sources and the `audio.*` requests of behaviours).
+    pub audio: AudioDirector,
+    /// Events since the last [`Player::audio_commands`], for the director.
+    audio_events: Vec<GameEvent>,
 }
+
+/// The most events kept for the audio director between two frames.
+pub const MAX_AUDIO_EVENTS: usize = 10_000;
 
 /// The providers every player has: the Rust behaviours compiled into it. Hosts add the
 /// Logic Graph, TypeScript and physics providers when those crates are linked in.
@@ -49,6 +57,7 @@ impl Player {
             systems.extend(p.systems(&bundle)?);
         }
         let unhandled = unhandled_behaviours(&bundle, providers);
+        let audio = AudioDirector::new(bundle.files.iter().map(|(p, b)| (p.as_str(), b.as_slice())));
         for u in &unhandled {
             log::warn!("not run by this player: {u}");
         }
@@ -63,6 +72,8 @@ impl Player {
             started: false,
             event_counts: BTreeMap::new(),
             recent: Vec::new(),
+            audio,
+            audio_events: Vec::new(),
         })
     }
 
@@ -156,11 +167,21 @@ impl Player {
             if self.event_counts.len() < 1024 || self.event_counts.contains_key(&kind) {
                 *self.event_counts.entry(kind).or_insert(0) += 1;
             }
+            if self.audio_events.len() < MAX_AUDIO_EVENTS {
+                self.audio_events.push(e.clone());
+            }
             if self.recent.len() >= RECENT_EVENTS {
                 self.recent.remove(0);
             }
             self.recent.push(e);
         }
+    }
+
+    /// What the audio backend should do now, for the events since the last call and `elapsed`
+    /// real seconds. Hosts call it once a frame, after [`Player::advance`].
+    pub fn audio_commands(&mut self, elapsed: f64) -> Vec<AudioCommand> {
+        let events = std::mem::take(&mut self.audio_events);
+        self.audio.update(&self.world, &events, elapsed)
     }
 
     /// What to draw now.

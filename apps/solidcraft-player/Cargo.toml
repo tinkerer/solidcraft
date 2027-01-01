@@ -17,8 +17,16 @@ path = "src/main.rs"
 [lib]
 path = "src/lib.rs"
 
+[features]
+# Sound through the system's audio device (cpal). Off by default: on Linux it builds only where
+# the ALSA development files (libasound2-dev) and pkg-config are installed. Without it the native
+# player runs silent; headless runs and the web player always mix sound.
+native-audio = ["dep:cpal"]
+
 [dependencies]
 solidcraft-game-core = { workspace = true }
+# Sound: audio sources, procedural sounds and the mixer (WebAudio plays them on the web)
+solidcraft-game-audio = { workspace = true }
 # det: the same transcendental bits on every platform (clippy.toml)
 cad-geom = { workspace = true }
 log = { workspace = true }
@@ -31,6 +39,7 @@ wgpu = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = { workspace = true }
+cpal = { workspace = true, optional = true }
 winit = { workspace = true, default-features = false, features = ["rwh_06", "wayland", "x11"] }
 # Native backends (the browser build picks WebGPU or WebGL2 below).
 wgpu = { workspace = true, features = ["metal", "vulkan", "dx12"] }
@@ -49,6 +58,9 @@ web-sys = { workspace = true, features = [
     "console", "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Location", "Navigator", "Performance",
     "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "FocusEvent", "Response", "RequestInit", "Headers",
     "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url",
+    # sound (web_audio.rs)
+    "AudioContext", "AudioContextState", "BaseAudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode",
+    "AudioNode", "AudioParam", "AudioDestinationNode", "GainNode", "StereoPannerNode",
 ] }
 
 [dev-dependencies]

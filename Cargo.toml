@@ -26,6 +26,8 @@ solidcraft-game-build = { path = "crates/game-build" }
 solidcraft-game-render = { path = "crates/game-render" }
 solidcraft-game-editor = { path = "crates/game-editor" }
 robust = "1.2"
+# the native player's sound device (apps/solidcraft-player, feature native-audio)
+cpal = "0.16"
 # internal
 craft-plugin = { path = "crates/craft-plugin" }
 craft-plugin-wasm = { path = "crates/craft-plugin-wasm" }

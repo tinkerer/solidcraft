@@ -20,6 +20,7 @@ use crate::bundle::{Bundle, MAX_TOTAL, WebManifest, stem};
 use crate::input::{HeldKeys, PadSnapshot, PadTracker, key_binding, mouse_binding};
 use crate::player::{Player, default_providers};
 use crate::renderer::{FlatRenderer, RenderTarget, Renderer, pick_format};
+use crate::web_audio::WebAudio;
 
 /// Starts the player on the page (called by `main`).
 pub fn start() {
@@ -138,6 +139,8 @@ struct State {
     frames: u64,
     steps: u64,
     failed: bool,
+    /// WebAudio, when the browser has it.
+    audio: Option<WebAudio>,
 }
 
 async fn run() -> Result<(), PlayerError> {
@@ -202,6 +205,7 @@ async fn run() -> Result<(), PlayerError> {
         frames: 0,
         steps: 0,
         failed: false,
+        audio: WebAudio::new().map_err(|e| log_error(&format!("no sound: {e}"))).ok(),
     }));
     listen(&window, &canvas, &state)?;
     let tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> = Rc::new(RefCell::new(None));
@@ -291,6 +295,19 @@ fn listen(window: &web_sys::Window, canvas: &web_sys::HtmlCanvasElement, state: 
     let menu = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| e.prevent_default());
     on(canvas, "contextmenu", menu.as_ref())?;
     menu.forget();
+    // Browsers let a page make sound only after the player clicks, taps or presses a key.
+    let s = Rc::clone(state);
+    let wake = Closure::<dyn FnMut(web_sys::Event)>::new(move |_e: web_sys::Event| {
+        if let Ok(st) = s.try_borrow()
+            && let Some(a) = &st.audio
+        {
+            a.resume();
+        }
+    });
+    for name in ["keydown", "pointerdown", "touchstart"] {
+        on(window, name, wake.as_ref())?;
+    }
+    wake.forget();
     Ok(())
 }
 
@@ -330,6 +347,10 @@ impl State {
                 }
             }
         }
+        let sounds = self.player.audio_commands(elapsed);
+        if let Some(a) = &mut self.audio {
+            a.apply(&mut self.player.audio, sounds);
+        }
         let (w, h) = canvas_size(&self.canvas, self.device.limits().max_texture_dimension_2d);
         if w != self.config.width || h != self.config.height {
             self.canvas.set_width(w);
@@ -368,5 +389,10 @@ impl State {
         let _ = c.set_attribute("data-steps", &self.steps.to_string());
         let _ = c.set_attribute("data-draws", &draws.to_string());
         let _ = c.set_attribute("data-objects", &self.player.world.scene.objects.len().to_string());
+        if let Some(a) = &self.audio {
+            let _ = c.set_attribute("data-audio", &a.state());
+            let _ = c.set_attribute("data-voices", &a.voice_count().to_string());
+            let _ = c.set_attribute("data-sounds-played", &self.player.audio.stats.plays.to_string());
+        }
     }
 }

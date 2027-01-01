@@ -13,6 +13,7 @@ use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
 
 use crate::PlayerError;
+use crate::audio::DeviceAudio;
 use crate::input::{HeldKeys, key_binding};
 use crate::player::Player;
 use crate::renderer::{FlatRenderer, RenderTarget, Renderer, pick_format};
@@ -35,6 +36,7 @@ struct App {
     show_stats: bool,
     fps: (u32, Instant, f64),
     title: String,
+    audio: DeviceAudio,
 }
 
 /// Opens a window and plays until it is closed.
@@ -42,8 +44,17 @@ pub fn run(player: Player) -> Result<(), PlayerError> {
     let event_loop = EventLoop::new().map_err(|e| PlayerError::Gpu(format!("no window system: {e}")))?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let title = if player.bundle().game.name.is_empty() { "SolidCraft Player".to_owned() } else { player.bundle().game.name.clone() };
-    let mut app =
-        App { player, gpu: None, held: HeldKeys::default(), last: None, error: None, show_stats: false, fps: (0, Instant::now(), 0.0), title };
+    let mut app = App {
+        player,
+        gpu: None,
+        held: HeldKeys::default(),
+        last: None,
+        error: None,
+        show_stats: false,
+        fps: (0, Instant::now(), 0.0),
+        title,
+        audio: DeviceAudio::open(),
+    };
     event_loop.run_app(&mut app).map_err(|e| PlayerError::Gpu(e.to_string()))?;
     match app.error {
         Some(e) => Err(e),
@@ -102,6 +113,8 @@ impl App {
             self.error = Some(e);
             self.player.paused = true;
         }
+        let sounds = self.player.audio_commands(elapsed);
+        self.audio.apply(&self.player.audio, &sounds);
         let Some(gpu) = &mut self.gpu else { return };
         let frame = match gpu.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
