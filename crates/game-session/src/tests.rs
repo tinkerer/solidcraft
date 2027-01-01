@@ -564,3 +564,19 @@ fn a_waiting_replica_refuses_a_snapshot_that_does_not_check() {
     settle(&mut [&mut host, &mut obj]);
     assert_same(&host, &obj);
 }
+
+#[test]
+fn a_huge_selection_is_checked_quickly() {
+    let mut g = game();
+    for i in 100..20_100 {
+        g.scenes[0].add(GameObject::new(ObjectId(i), "crate")).unwrap();
+    }
+    let bus = LocalBus::new();
+    let mut host = Peer::host(SID, WindowId(1), WindowRole::Scene, g, bus.connect()).unwrap();
+    let all = Selection { objects: (100..20_100).map(|i| ObjectRef { target: level(), id: ObjectId(i) }).collect() };
+    let start = std::time::Instant::now();
+    host.select(all).unwrap();
+    host.edit(EditOp::RemoveObject { target: level(), id: ObjectId(100) }).unwrap();
+    assert_eq!(host.session().selection.objects.len(), 19_999);
+    assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
+}

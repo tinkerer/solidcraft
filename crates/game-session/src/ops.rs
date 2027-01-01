@@ -497,6 +497,31 @@ pub fn target_exists(game: &Game, target: &Target) -> bool {
     }
 }
 
+/// Answers "does this object exist" for many objects at once, indexing each scene or prefab
+/// once (a selection of thousands must not scan the scene thousands of times).
+pub struct ObjectIndex<'a> {
+    game: &'a Game,
+    ids: std::collections::BTreeMap<Target, BTreeSet<ObjectId>>,
+}
+
+impl<'a> ObjectIndex<'a> {
+    pub fn new(game: &'a Game) -> Self {
+        ObjectIndex { game, ids: std::collections::BTreeMap::new() }
+    }
+
+    pub fn contains(&mut self, target: &Target, id: ObjectId) -> bool {
+        if !self.ids.contains_key(target) {
+            let objects = match target {
+                Target::Scene(name) => self.game.scene(name).map(|s| &s.objects),
+                Target::Prefab(name) => self.game.prefab(name).map(|p| &p.objects),
+            };
+            let set = objects.map(|o| o.iter().map(|o| o.id).collect()).unwrap_or_default();
+            self.ids.insert(target.clone(), set);
+        }
+        self.ids.get(target).is_some_and(|s| s.contains(&id))
+    }
+}
+
 /// Whether the object exists in that scene or prefab.
 pub fn object_exists(game: &Game, target: &Target, id: ObjectId) -> bool {
     match target {

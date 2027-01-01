@@ -8,7 +8,7 @@ GameObject Editor and Game View windows.
 ## Status
 
 In review: session model, edit ops with undo, the host/replica protocol, the in-process and
-BroadcastChannel transports and 21 tests are on branch `game/session`. It builds for wasm. Nothing
+BroadcastChannel transports and 22 tests are on branch `game/session`. It builds for wasm. Nothing
 in the app uses it yet; [editor-integration](editor-integration.md) wires it in.
 
 ## Design
@@ -134,7 +134,7 @@ Limits (constants, all checked, never a panic): `MAX_FRAME_BYTES` 32 MiB, `MAX_U
 
 ```bash
 export CARGO_TARGET_DIR=/home/azureuser/sc-targets/session
-cargo test -p solidcraft-game-session          # 21 tests
+cargo test -p solidcraft-game-session          # 22 tests
 cargo check -p solidcraft-game-session --target wasm32-unknown-unknown
 ```
 
@@ -168,7 +168,7 @@ The tests are in `crates/game-session/src/tests.rs`. They cover:
   `BroadcastTransport` (wasm), `Launch` query parsing and `SceneCamera`.
 - Checked: `cargo fmt`; `cargo clippy -p solidcraft-game-session --all-targets -D warnings`
   (native) and `--target wasm32-unknown-unknown -D warnings`; `cargo test -p solidcraft-game-session`
-  (21 passed).
+  (22 passed).
 - Next: the integration in [editor-integration](editor-integration.md) (the egui viewports on
   `LocalBus`, browser windows on `BroadcastTransport`). Then a heartbeat, so a host that
   vanishes without `Bye` (a crashed tab) is noticed. Then moving `EditOp` onto the core ops.

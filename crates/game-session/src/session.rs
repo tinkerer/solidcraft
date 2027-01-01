@@ -258,7 +258,8 @@ impl Session {
                 if selection.objects.len() > MAX_SELECTION {
                     return Err(SessionError::TooLarge(format!("more than {MAX_SELECTION} selected objects")));
                 }
-                match selection.objects.iter().find(|o| !ops::object_exists(&self.game, &o.target, o.id)) {
+                let mut index = ops::ObjectIndex::new(&self.game);
+                match selection.objects.iter().find(|o| !index.contains(&o.target, o.id)) {
                     Some(o) => Err(SessionError::Game(solidcraft_game_core::GameError::NoObject(o.id))),
                     None => Ok(()),
                 }
@@ -405,7 +406,8 @@ impl Session {
     /// keep the active scene pointing at a scene.
     fn tidy(&mut self) {
         let game = &self.game;
-        self.selection.objects.retain(|o| ops::object_exists(game, &o.target, o.id));
+        let mut index = ops::ObjectIndex::new(game);
+        self.selection.objects.retain(|o| index.contains(&o.target, o.id));
         if self.open_prefab.as_ref().is_some_and(|p| game.prefab(p).is_none()) {
             self.open_prefab = None;
         }
