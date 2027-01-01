@@ -15,7 +15,11 @@ Verified (2027-01-01):
 
 - `cargo test -p solidcraft-engine cmd::game` and `hostile_params_never_panic`: 15 passed.
 - `cargo test -p solidcraft-game-session` (26) and `-p solidcraft-game-editor` (24): passed.
-- `cargo test -p solidcraft-ui-egui game_workspace`: see the progress log for which pass.
+- `cargo test -p solidcraft-ui-egui game_workspace` (with the label and help checks): 19 of 21
+  passed on the last run. Two still fail: `each_view_draws_and_a_selection_in_one_shows_in_another`
+  (no inspector name field is drawn after switching to the GameObject Editor) and
+  `a_saved_script_reaches_the_next_run` (a click on Save does not write the file). Both now print
+  what they saw, for the next pass.
 - `cargo clippy -D warnings` on engine, ui-egui, game-editor, game-session and game-render: clean.
 - `cargo xtask layers`: no violations.
 
@@ -152,6 +156,7 @@ For other crates:
 
 ## What's left
 
+- The two failing ui-egui tests above.
 - The web build: `cargo check -p solidcraft-web --target wasm32-unknown-unknown`, then a trunk
   build into `/game/editor/`, and browser screenshots of the three windows following one another.
   Queued behind the VM's one-build-at-a-time lock, so not done in this pass.
