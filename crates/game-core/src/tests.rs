@@ -716,6 +716,301 @@ fn the_wiki_pages_examples_load() {
     }
 }
 
+// ---- joints and animation ----------------------------------------------------------------
+
+fn hinge_model() -> BakedModel {
+    let part = |path: &str, at: [f64; 3]| BakedPart { path: path.into(), transform: Transform::from_translation(at), ..BakedPart::default() };
+    BakedModel {
+        design: "models/hinge.sc".into(),
+        parts: vec![part("Base", [0.0; 3]), part("Arm", [1.0, 0.0, 0.0]), part("Slide", [1.0, 0.0, 0.5])],
+        joints: vec![
+            BakedJoint {
+                name: "yaw".into(),
+                kind: "revolute".into(),
+                parent: "Base".into(),
+                child: "Arm".into(),
+                frame: Transform::IDENTITY,
+                limits: Some([-1.0, 1.0]),
+            },
+            BakedJoint {
+                name: "lift".into(),
+                kind: "slider".into(),
+                parent: "Arm".into(),
+                child: "Slide".into(),
+                frame: Transform::from_translation([0.0, 0.0, 0.5]),
+                limits: Some([0.0, 0.2]),
+            },
+        ],
+        ..BakedModel::default()
+    }
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-9
+}
+
+#[test]
+fn joints_set_clamp_drive_and_move_their_parts() {
+    let model = hinge_model();
+    assert!(model.validate().is_ok());
+    let mut joints = joint::Joints::from_baked(&model);
+    assert_eq!(joints.names(), vec!["yaw".to_owned(), "lift".to_owned()]);
+    let Some(yaw) = joints.get_mut("yaw") else { panic!("yaw") };
+    assert_eq!(yaw.motion(), JointMotion::Angle);
+    assert!(close(yaw.set(5.0), 1.0), "clamped to the upper limit");
+    assert!(close(yaw.set(f64::NAN), 1.0), "a NaN keeps the value");
+    assert!(yaw.drive(-3.0, 0.5).is_ok());
+    assert_eq!(yaw.target, Some(-1.0));
+    assert!(yaw.drive(f64::INFINITY, 1.0).is_err());
+    // 0.5 rad/s for 1 s moves half a radian, then it arrives and the drive ends.
+    for _ in 0..10 {
+        joints.step(0.1);
+    }
+    let Some(yaw) = joints.get("yaw") else { panic!("yaw") };
+    assert!(close(yaw.value, 0.5), "{}", yaw.value);
+    assert!(close(yaw.velocity, -0.5));
+    for _ in 0..40 {
+        joints.step(0.1);
+    }
+    let Some(yaw) = joints.get("yaw") else { panic!("yaw") };
+    assert!(close(yaw.value, -1.0) && yaw.target.is_none());
+
+    // Turn the arm a quarter turn: the arm's part swings from +X to +Y about the base's origin,
+    // and the slide on it (lifted 0.1) follows.
+    if let Some(j) = joints.get_mut("yaw") {
+        j.set(std::f64::consts::FRAC_PI_2);
+    }
+    if let Some(j) = joints.get_mut("lift") {
+        j.set(0.1);
+    }
+    let Some(yaw) = joints.get_mut("yaw") else { panic!("yaw") };
+    yaw.limits = None;
+    yaw.set(std::f64::consts::FRAC_PI_2);
+    let placed = joints.part_transforms(&model);
+    let at = |p: &str| placed.get(p).map(|t| t.translation).unwrap_or([9.0; 3]);
+    let near = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9);
+    assert!(near(at("Base"), [0.0; 3]));
+    assert!(near(at("Arm"), [0.0, 1.0, 0.0]), "{:?}", at("Arm"));
+    assert!(near(at("Slide"), [0.0, 1.0, 0.6]), "{:?}", at("Slide"));
+
+    // The component round-trips on an object and refuses hostile data.
+    let mut o = GameObject::new(ObjectId(1), "Hinge");
+    assert!(joints.write(&mut o).is_ok());
+    assert_eq!(joint::Joints::read(&o).ok().flatten(), Some(joints.clone()));
+    let bad = Component::Custom { kind: joint::JOINTS_KIND.into(), data: serde_json::json!({"joints": [{"name": "a"}, {"name": "a"}]}) };
+    let o2 = GameObject::new(ObjectId(2), "Bad").with(bad);
+    assert!(joint::Joints::read(&o2).is_err());
+}
+
+fn clip_json() -> serde_json::Value {
+    serde_json::json!({
+        "type": "animation", "autoplay": "open",
+        "clips": [
+            {"name": "open", "tracks": [
+                {"property": "joint", "name": "yaw", "keys": [{"t": 0, "v": 0}, {"t": 1, "v": 1, "event": "half"}, {"t": 2, "v": 1}]},
+                {"property": "position", "keys": [{"t": 0, "v": [0, 0, 0]}, {"t": 2, "v": [2, 0, 0]}]},
+                {"property": "material", "object": "Lamp", "name": "emission", "interpolation": "step", "keys": [{"t": 0, "v": [0, 0, 0]}, {"t": 1.5, "v": [1, 1, 0]}]},
+                {"property": "hud", "keys": [{"t": 0, "text": "Opening"}, {"t": 2, "text": "Open"}]}
+            ], "events": [{"t": 0.5, "name": "quarter", "data": 7}]},
+            {"name": "spin", "wrap": "loop", "duration": 1, "tracks": [
+                {"property": "position", "keys": [{"t": 0, "v": [0, 0, 0]}, {"t": 1, "v": [0, 0, 1]}]}
+            ]}
+        ]
+    })
+}
+
+fn animated_world() -> World {
+    let mut scene = Scene::new("main");
+    let mut door = GameObject::new(ObjectId(1), "Door");
+    let _ = joint::Joints::from_baked(&hinge_model()).write(&mut door);
+    door.components.push(Component::Custom { kind: animation::ANIMATION_KIND.into(), data: clip_json() });
+    let _ = scene.add(door);
+    let mut lamp = GameObject::new(ObjectId(2), "Lamp");
+    lamp.parent = Some(ObjectId(1));
+    let _ = scene.add(lamp);
+    scene.settings.fixed_dt = 0.25;
+    let game = Game { start_scene: "main".into(), scenes: vec![scene], ..Game::default() };
+    match World::new(game, None) {
+        Ok(w) => w,
+        Err(e) => panic!("world: {e}"),
+    }
+}
+
+fn messages(world: &mut World) -> Vec<String> {
+    world
+        .drain_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            GameEvent::Message { name, .. } => Some(name),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn clips_sample_as_a_pure_function_of_time() {
+    let Ok(anim) = serde_json::from_value::<Animation>(clip_json()) else { panic!("animation") };
+    assert!(anim.validate().is_ok());
+    let Some(open) = anim.clip("open") else { panic!("open") };
+    assert!(close(open.length(), 2.0));
+    let joint_at = |t: f64| open.sample(t).number(animation::TrackProperty::Joint, "", "yaw").unwrap_or(f64::NAN);
+    assert!(close(joint_at(0.5), 0.5) && close(joint_at(1.5), 1.0) && close(joint_at(9.0), 1.0));
+    assert_eq!(open.sample(1.25), open.sample(1.25), "the same time gives the same pose");
+    let step = open.sample(1.4).get(animation::TrackProperty::Material, "Lamp", "emission").cloned();
+    assert_eq!(step, Some(animation::Sample::Numbers(vec![0.0; 3])), "a step track holds until its next key");
+
+    let mut spin = anim.clip("spin").cloned().unwrap_or_default();
+    assert!(close(spin.wrap_time(2.25), 0.25));
+    spin.wrap = Wrap::PingPong;
+    assert!(close(spin.wrap_time(1.25), 0.75) && close(spin.wrap_time(2.25), 0.25));
+    // Smooth keys pass through every key and ease at the ends.
+    spin.tracks[0].interpolation = animation::Interpolation::Smooth;
+    spin.tracks[0].keys.insert(1, animation::Key { t: 0.5, v: vec![0.0, 0.0, 0.25], ..animation::Key::default() });
+    let z = |t: f64| match spin.sample(t).get(animation::TrackProperty::Position, "", "") {
+        Some(animation::Sample::Numbers(v)) => v[2],
+        _ => f64::NAN,
+    };
+    assert!(close(z(0.5), 0.25) && close(z(0.0), 0.0) && close(z(1.0), 1.0));
+    assert!(z(0.05) < 0.05 * 0.5, "eases out of the first key: {}", z(0.05));
+
+    // Events: forward, across loop cycles and backward.
+    let names = |v: Vec<(f64, String, serde_json::Value)>| v.into_iter().map(|e| e.1).collect::<Vec<_>>();
+    assert_eq!(names(open.events_between(0.0, 2.0)), vec!["quarter", "half"]);
+    assert_eq!(names(open.events_between(0.5, 0.9)), Vec::<String>::new(), "the start time is not included");
+    assert_eq!(names(open.events_between(2.0, 0.0)), vec!["half", "quarter"]);
+    let mut looping = open.clone();
+    looping.wrap = Wrap::Loop;
+    assert_eq!(names(looping.events_between(0.0, 4.0)).len(), 4);
+    looping.wrap = Wrap::PingPong;
+    assert_eq!(names(looping.events_between(0.0, 4.0)), vec!["quarter", "half", "half", "quarter"]);
+
+    // Blending: halfway between two poses.
+    let a = spin.sample(0.0);
+    let b = spin.sample(1.0);
+    let mid = Pose::blend(&a, &b, 0.5);
+    assert_eq!(mid.get(animation::TrackProperty::Position, "", ""), Some(&animation::Sample::Numbers(vec![0.0, 0.0, 0.5])));
+}
+
+#[test]
+fn the_animation_system_plays_fires_events_seeks_and_blends() {
+    let mut world = animated_world();
+    let mut sys = AnimationSystem::new();
+    assert!(sys.start(&mut world).is_ok());
+    assert_eq!(messages(&mut world), vec!["hud"], "the first HUD text shows at start");
+    let mut fired = Vec::new();
+    for _ in 0..4 {
+        assert!(world.step(&mut [&mut sys], 0.25).is_ok());
+        fired.extend(messages(&mut world));
+    }
+    assert_eq!(fired, vec!["quarter", "half"]);
+    let yaw = |w: &World| joint::joint(w, ObjectId(1), "yaw").map(|j| j.value).unwrap_or(f64::NAN);
+    assert!(close(yaw(&world), 1.0));
+    let x = |w: &World| w.scene.get(ObjectId(1)).map_or(f64::NAN, |o| o.transform.translation[0]);
+    assert!(close(x(&world), 1.0));
+    for _ in 0..8 {
+        assert!(world.step(&mut [&mut sys], 0.25).is_ok());
+        fired.extend(messages(&mut world));
+    }
+    assert!(fired.ends_with(&["hud".to_owned(), animation::FINISHED_MESSAGE.to_owned()]), "{fired:?}");
+    let lamp = world.scene.get(ObjectId(2)).and_then(|o| o.component(animation::MATERIAL_PARAMS_KIND)).cloned();
+    assert!(matches!(lamp, Some(Component::Custom { data, .. }) if data["emission"] == serde_json::json!([1.0, 1.0, 0.0])));
+    let Ok(s) = animation::state(&world, ObjectId(1)) else { panic!("state") };
+    assert!(s.finished && !s.playing && close(s.time, 2.0));
+
+    // Seeking is exact, fires nothing, and the timeline reports it.
+    assert!(animation::seek_timeline(&mut world, 0.5).is_ok());
+    assert!(messages(&mut world).iter().all(|m| m == "hud"));
+    assert!(close(yaw(&world), 0.5) && close(x(&world), 0.5));
+    let Some(tl) = animation::timeline(&world) else { panic!("timeline") };
+    assert!(close(tl.time, 0.5) && close(tl.length, 2.0) && tl.playing);
+    // From there it plays on and passes `half` again.
+    for _ in 0..3 {
+        assert!(world.step(&mut [&mut sys], 0.25).is_ok());
+    }
+    assert!(messages(&mut world).contains(&"half".to_owned()));
+    assert!(close(yaw(&world), 1.0));
+
+    // A cross-fade to the looping clip: halfway through the fade the position is the blend.
+    assert!(animation::play(&mut world, ObjectId(1), "spin", PlayOptions { fade: 1.0, ..PlayOptions::default() }).is_ok());
+    for _ in 0..2 {
+        assert!(world.step(&mut [&mut sys], 0.25).is_ok());
+    }
+    let Some(o) = world.scene.get(ObjectId(1)) else { panic!("door") };
+    let t = o.transform.translation;
+    // The old clip at 1.75 s is at x = 1.75, the new one at 0.5 s is at z = 0.5; the weight is 0.5.
+    assert!(close(t[0], 0.875) && close(t[2], 0.25), "{t:?}");
+    assert!(animation::play(&mut world, ObjectId(1), "nope", PlayOptions::default()).is_err());
+    assert!(animation::stop(&mut world, ObjectId(1)).is_ok());
+    assert!(animation::state(&world, ObjectId(1)).is_ok_and(|s| s.clip.is_empty()));
+}
+
+#[test]
+fn replaying_from_a_seek_matches_playing_through() {
+    // The pose after playing to 1.5 s equals the pose after seeking there.
+    let mut a = animated_world();
+    let mut sys = AnimationSystem::new();
+    let _ = sys.start(&mut a);
+    for _ in 0..6 {
+        let _ = a.step(&mut [&mut sys], 0.25);
+    }
+    let mut b = animated_world();
+    let mut sys_b = AnimationSystem::new();
+    let _ = sys_b.start(&mut b);
+    let _ = animation::seek_timeline(&mut b, 1.5);
+    let pose = |w: &World| w.scene.get(ObjectId(1)).map(|o| (o.transform, joint::Joints::read(o).ok().flatten()));
+    let (pa, pb) = (pose(&a), pose(&b));
+    let (Some((ta, ja)), Some((tb, jb))) = (pa, pb) else { panic!("poses") };
+    assert!((0..3).all(|k| close(ta.translation[k], tb.translation[k])));
+    assert_eq!(ja.and_then(|j| j.get("yaw").map(|j| j.value)), jb.and_then(|j| j.get("yaw").map(|j| j.value)));
+}
+
+#[test]
+fn hostile_animations_are_refused() {
+    let bad = [
+        serde_json::json!({"clips": [{"name": "a", "duration": -1}]}),
+        serde_json::json!({"clips": [{"name": "a", "tracks": [{"property": "position", "keys": [{"t": 1, "v": [0, 0, 0]}, {"t": 0, "v": [0, 0, 0]}]}]}]}),
+        serde_json::json!({"clips": [{"name": "a", "tracks": [{"property": "position", "keys": [{"t": 0, "v": [0, 0]}]}]}]}),
+        serde_json::json!({"clips": [{"name": "a", "tracks": [{"property": "joint", "keys": [{"t": 0, "v": 1}]}]}]}),
+        serde_json::json!({"clips": [{"name": "a", "tracks": [{"property": "joint", "name": "j", "keys": [{"t": 1e300, "v": 1}]}]}]}),
+        serde_json::json!({"clips": [{"name": "a", "events": [{"t": 0, "name": ""}]}]}),
+        serde_json::json!({"clips": [], "playing": {"clip": "a", "speed": 1e309}}),
+        serde_json::json!({"clips": "no"}),
+    ];
+    for data in bad {
+        let o = GameObject::new(ObjectId(1), "x").with(Component::Custom { kind: animation::ANIMATION_KIND.into(), data: data.clone() });
+        assert!(Animation::read(&o).is_err(), "{data}");
+    }
+    let mut world = animated_world();
+    if let Some(o) = world.scene.get_mut(ObjectId(1)) {
+        if let Some(Component::Custom { data, .. }) = o.component_mut(animation::ANIMATION_KIND) {
+            *data = serde_json::json!({"clips": 5});
+        }
+    }
+    let mut sys = AnimationSystem::new();
+    assert!(world.step(&mut [&mut sys], 0.25).is_ok(), "a broken component is reported, not fatal");
+    assert_eq!(sys.errors().len(), 1);
+    assert!(animation::seek_timeline(&mut world, f64::NAN).is_ok());
+    assert!(animation::seek(&mut world, ObjectId(1), 0.0).is_err());
+    assert!(joint::set_joint(&mut world, ObjectId(1), "yaw", f64::NAN).is_err());
+    assert!(joint::set_joint(&mut world, ObjectId(1), "nope", 0.0).is_err());
+    assert!(joint::drive_joint(&mut world, ObjectId(9), "yaw", 0.0, 1.0).is_err());
+}
+
+#[test]
+fn the_animation_page_examples_load() {
+    let page = include_str!("../../../docs/game-engine/wiki/animation.md");
+    let blocks: Vec<&str> = page.split("```json").skip(1).filter_map(|b| b.split("```").next()).collect();
+    assert!(!blocks.is_empty());
+    for b in blocks {
+        let v: serde_json::Value = match serde_json::from_str(b) {
+            Ok(v) => v,
+            Err(e) => panic!("not JSON: {e}\n{b}"),
+        };
+        let o = GameObject::new(ObjectId(1), "x").with(Component::Custom { kind: animation::ANIMATION_KIND.into(), data: v });
+        assert!(matches!(Animation::read(&o), Ok(Some(_))), "{b}");
+    }
+}
+
 // ---- hostile input ------------------------------------------------------------------------
 
 mod hostile {

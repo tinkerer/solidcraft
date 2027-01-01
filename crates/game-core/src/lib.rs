@@ -15,12 +15,14 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+pub mod animation;
 mod baked;
 mod component;
 pub mod edit;
 mod error;
 pub mod format;
 mod input;
+pub mod joint;
 mod math;
 mod prefab;
 mod query;
@@ -29,6 +31,7 @@ mod scene;
 mod timer;
 mod world;
 
+pub use animation::{Animation, AnimationClip, AnimationState, AnimationSystem, PlayOptions, Pose, Timeline, Wrap};
 pub use baked::{BakedJoint, BakedMesh, BakedModel, BakedPart};
 pub use component::{
     AudioSource, Behaviour, BehaviourSource, BodyKind, CadModel, Camera, Collider, ColliderShape, Component, Light, LightKind, MaterialRef,
@@ -37,6 +40,7 @@ pub use component::{
 pub use edit::{EditHistory, EditOp, GameOp};
 pub use error::GameError;
 pub use input::{InputAction, InputBinding, InputMap, InputState};
+pub use joint::{Joint, JointMotion, Joints};
 pub use math::{Quat, Transform, Vec3};
 pub use prefab::{MAX_PREFAB_NESTING, MAX_PREFAB_OBJECTS, PREFAB_INSTANCE_KIND, PrefabChange, PrefabInstance, PrefabObject, PrefabOverride};
 pub use query::{SceneIndex, TransformCache};
