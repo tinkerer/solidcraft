@@ -17,10 +17,16 @@
 
 mod baked;
 mod component;
+pub mod edit;
 mod error;
+pub mod format;
 mod input;
 mod math;
+mod prefab;
+mod query;
+mod rng;
 mod scene;
+mod timer;
 mod world;
 
 pub use baked::{BakedJoint, BakedMesh, BakedModel, BakedPart};
@@ -28,11 +34,16 @@ pub use component::{
     AudioSource, Behaviour, BehaviourSource, BodyKind, CadModel, Camera, Collider, ColliderShape, Component, Light, LightKind, MaterialRef,
     Projection, RigidBody, ScriptLanguage,
 };
+pub use edit::{EditHistory, EditOp, GameOp};
 pub use error::GameError;
 pub use input::{InputAction, InputBinding, InputMap, InputState};
 pub use math::{Quat, Transform, Vec3};
+pub use prefab::{MAX_PREFAB_NESTING, MAX_PREFAB_OBJECTS, PREFAB_INSTANCE_KIND, PrefabChange, PrefabInstance, PrefabObject, PrefabOverride};
+pub use query::{SceneIndex, TransformCache};
+pub use rng::Rng;
 pub use scene::{Game, GameObject, ObjectId, Prefab, Scene, SceneSettings};
-pub use world::{GameEvent, System, World};
+pub use timer::{FiredTimer, Timer, TimerId, Timers};
+pub use world::{GameEvent, LoadedScene, MAX_EVENTS, SCENE_LOADED, SCENE_UNLOADED, SceneRequest, System, World};
 
 /// Millimetres in a metre: a CAD design's lengths are divided by this when placed in a scene.
 pub const MM_PER_M: f64 = 1000.0;

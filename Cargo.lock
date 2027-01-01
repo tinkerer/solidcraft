@@ -7559,6 +7559,7 @@ name = "solidcraft-game-core"
 version = "0.79.0"
 dependencies = [
  "cad-geom",
+ "proptest",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
