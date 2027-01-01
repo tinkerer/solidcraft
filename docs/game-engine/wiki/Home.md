@@ -5,7 +5,7 @@ The plan is [GameEngine.md](../../../GameEngine.md). Each workstream keeps its p
 | # | Page | Scope | Status |
 |---|---|---|---|
 | 0 | [Integration](integration.md) | `feat/game-engine`: Play mode merged onto current upstream, every workstream merged, CI, and deploys to the live site's `/game/`. | not started |
-| 1 | [Core model and world](core.md) | `crates/game-core`: objects, components, scenes, prefabs, the fixed-step world, input actions. | not started |
+| 1 | [Core model and world](core.md) | `crates/game-core`: objects, components, scenes, prefabs, the fixed-step world, input actions. | in review (`game/core`) |
 | 2 | [Logic Graphs](logic-graphs.md) | `crates/game-logic`: visual behaviour graphs, their node library, type checks and interpreter. | not started |
 | 3 | [TypeScript and Rust behaviours](scripting.md) | `crates/game-script`: TypeScript behaviours on the embedded runtime, Rust behaviours, the typed game API. | not started |
 | 4 | [Material engine](materials.md) | `crates/game-material`: physical + PBR materials, UV mapping, texture sets, shader graphs to WGSL. | not started |

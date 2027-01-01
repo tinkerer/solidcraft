@@ -695,6 +695,27 @@ fn the_documented_example_loads() {
     assert_eq!(&s, level, "the example's instance is already in sync");
 }
 
+#[test]
+fn the_wiki_pages_examples_load() {
+    let page = include_str!("../../../docs/game-engine/wiki/core.md");
+    let blocks: Vec<&str> = page.split("```json").skip(1).filter_map(|b| b.split("```").next()).collect();
+    let Some(game) = blocks.first() else { panic!("no json block") };
+    let g = match Game::from_json(game) {
+        Ok(g) => g,
+        Err(e) => panic!("wiki example: {e}"),
+    };
+    let Some(main) = g.scene("main") else { panic!("main") };
+    assert_eq!(g.instance_overrides(main, ObjectId(2)).ok().map(|v| v.len()), Some(1));
+    let mut s = main.clone();
+    assert!(s.sync_instance(&g, ObjectId(2)).is_ok());
+    assert_eq!(&s, main);
+    let Some(ops) = blocks.get(1) else { panic!("no op block") };
+    for line in ops.lines().filter(|l| !l.trim().is_empty()) {
+        let edit = serde_json::from_str::<EditOp>(line).map(|_| ()).or_else(|_| serde_json::from_str::<GameOp>(line).map(|_| ()));
+        assert!(edit.is_ok(), "{line}");
+    }
+}
+
 // ---- hostile input ------------------------------------------------------------------------
 
 mod hostile {
