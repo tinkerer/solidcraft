@@ -172,6 +172,7 @@ export CARGO_TARGET_DIR=...   # your own
 cargo test -p solidcraft-game-render                       # unit tests, WGSL/GLSL checks, GPU pictures
 GAME_RENDER_REQUIRE_GPU=1 cargo test -p solidcraft-game-render   # fail instead of skipping without an adapter
 GAME_RENDER_DUMP=/tmp cargo test -p solidcraft-game-render showcase   # writes /tmp/game-render-showcase.ppm
+WGPU_BACKEND=gl cargo test -p solidcraft-game-render       # on the OpenGL ES backend WebGL2 uses
 cargo check -p solidcraft-game-render --target wasm32-unknown-unknown
 ```
 
@@ -219,6 +220,8 @@ point light, sky and fog, at 4× MSAA.
     camera viewports, the sky, a frame with no camera, hostile instances (NaN transforms, empty
     meshes, oversized textures), 4× MSAA, and a game-core scene rendered through
     `build_render_scene`.
+  - The same 13 tests also pass on wgpu's OpenGL ES backend (`WGPU_BACKEND=gl`, llvmpipe).
+    That is the backend WebGL2 uses.
   - naga validates every built-in pipeline and translates it to GLSL ES 3.00 in a unit test.
   - `cargo clippy -p solidcraft-game-render --all-targets -- -D warnings`,
     `cargo check --target wasm32-unknown-unknown` and `cargo xtask layers` pass.
