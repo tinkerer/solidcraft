@@ -1,0 +1,15 @@
+{
+ "id": "glass-brick",
+ "name": "Glass brick",
+ "description": "Pale blue glass, see-through. Breaks at the first hit (CAD material Glass).",
+ "cad_material": "Glass",
+ "surface": {
+  "base_color": "#9fd8eaa0",
+  "metallic": 0.0,
+  "roughness": 0.05,
+  "alpha_mode": {
+   "mode": "blend"
+  },
+  "double_sided": true
+ }
+}

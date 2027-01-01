@@ -1,0 +1,11 @@
+{
+ "id": "ball-bearing",
+ "name": "Bearing steel",
+ "description": "The ball: polished steel (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#e4e8ee",
+  "metallic": 1.0,
+  "roughness": 0.08
+ }
+}

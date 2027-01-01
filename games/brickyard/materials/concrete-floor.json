@@ -1,0 +1,39 @@
+{
+ "id": "concrete-floor",
+ "name": "Arena concrete",
+ "description": "The arena's floor and walls: dark concrete (CAD material Concrete).",
+ "cad_material": "Concrete",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "grain",
+  "metallic": 0.0,
+  "roughness": 0.9
+ },
+ "textures": {
+  "grain": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 24,
+     "octaves": 4,
+     "seed": 3,
+     "a": "#3c4149",
+     "b": "#585f68"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 0.5
+  }
+ }
+}
