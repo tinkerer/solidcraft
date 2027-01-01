@@ -179,7 +179,12 @@
     "game_editor.choice.spot": "Spot",
     "game_editor.choice.static": "Static",
     "game_editor.choice.top": "Top",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "Behaviour API (game.d.ts)",
+    "game_editor.script.revert": "Revert",
+    "game_editor.script.save": "Save",
+    "game_editor.script.search": "Find in the API",
+    "game_editor.script.unsaved": "unsaved changes"
   },
   "ar": {
     "game_editor.camera.far": "القطع البعيد",
@@ -361,7 +366,12 @@
     "game_editor.choice.spot": "بقعي",
     "game_editor.choice.static": "ثابت",
     "game_editor.choice.top": "الأعلى",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "واجهة برمجة السلوك (game.d.ts)",
+    "game_editor.script.revert": "تراجع",
+    "game_editor.script.save": "حفظ",
+    "game_editor.script.search": "بحث في الواجهة",
+    "game_editor.script.unsaved": "تغييرات غير محفوظة"
   },
   "de": {
     "game_editor.camera.far": "Ferne Schnittebene",
@@ -543,7 +553,12 @@
     "game_editor.choice.spot": "Spot",
     "game_editor.choice.static": "Statisch",
     "game_editor.choice.top": "Oben",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "Verhaltens-API (game.d.ts)",
+    "game_editor.script.revert": "Verwerfen",
+    "game_editor.script.save": "Speichern",
+    "game_editor.script.search": "In der API suchen",
+    "game_editor.script.unsaved": "ungespeicherte Änderungen"
   },
   "he": {
     "game_editor.camera.far": "חיתוך רחוק",
@@ -725,7 +740,12 @@
     "game_editor.choice.spot": "זרקור",
     "game_editor.choice.static": "סטטי",
     "game_editor.choice.top": "עליון",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "ממשק התנהגויות (game.d.ts)",
+    "game_editor.script.revert": "שחזור",
+    "game_editor.script.save": "שמירה",
+    "game_editor.script.search": "חיפוש בממשק",
+    "game_editor.script.unsaved": "שינויים שלא נשמרו"
   },
   "ja": {
     "game_editor.camera.far": "遠クリップ",
@@ -907,7 +927,12 @@
     "game_editor.choice.spot": "スポット",
     "game_editor.choice.static": "静的",
     "game_editor.choice.top": "上面",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "ビヘイビア API (game.d.ts)",
+    "game_editor.script.revert": "元に戻す",
+    "game_editor.script.save": "保存",
+    "game_editor.script.search": "API を検索",
+    "game_editor.script.unsaved": "未保存の変更"
   },
   "ko": {
     "game_editor.camera.far": "원거리 클립",
@@ -1089,7 +1114,12 @@
     "game_editor.choice.spot": "스폿",
     "game_editor.choice.static": "정적",
     "game_editor.choice.top": "위",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "동작 API (game.d.ts)",
+    "game_editor.script.revert": "되돌리기",
+    "game_editor.script.save": "저장",
+    "game_editor.script.search": "API에서 찾기",
+    "game_editor.script.unsaved": "저장하지 않은 변경"
   },
   "vi": {
     "game_editor.camera.far": "Mặt cắt xa",
@@ -1271,7 +1301,12 @@
     "game_editor.choice.spot": "Đèn chiếu",
     "game_editor.choice.static": "Tĩnh",
     "game_editor.choice.top": "Trên",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "API hành vi (game.d.ts)",
+    "game_editor.script.revert": "Hoàn tác",
+    "game_editor.script.save": "Lưu",
+    "game_editor.script.search": "Tìm trong API",
+    "game_editor.script.unsaved": "thay đổi chưa lưu"
   },
   "zh": {
     "game_editor.camera.far": "远裁剪",
@@ -1453,6 +1488,11 @@
     "game_editor.choice.spot": "聚光灯",
     "game_editor.choice.static": "静态",
     "game_editor.choice.top": "顶",
-    "game_editor.choice.type_script": "TypeScript"
+    "game_editor.choice.type_script": "TypeScript",
+    "game_editor.script.api": "行为 API (game.d.ts)",
+    "game_editor.script.revert": "还原",
+    "game_editor.script.save": "保存",
+    "game_editor.script.search": "在 API 中查找",
+    "game_editor.script.unsaved": "未保存的更改"
   }
 }

@@ -68,10 +68,18 @@ pub struct Report {
     pub missing_models: Vec<String>,
     pub unhandled_behaviours: Vec<String>,
     pub events: BTreeMap<String, u64>,
+    /// What the HUD shows at the end (see [`crate::hud`]).
+    pub hud: String,
+    /// The last behaviour errors (Logic Graph, TypeScript, Rust), newest last.
+    pub errors: Vec<String>,
     /// The first objects of the scene (at most 32), in scene order.
     pub final_objects: Vec<ObjectReport>,
     /// What the game played, mixed offline.
     pub audio: AudioReport,
+    /// The text of the game's published HUD panel at the end (see [`crate::hud::of_world`]), if it
+    /// has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hud_panel: Option<String>,
 }
 
 /// Plays `frames` frames of one fixed step each.
@@ -91,6 +99,8 @@ pub fn run_with_audio(
         return Err(PlayerError::Usage(format!("--frames {frames}: at most {MAX_FRAMES}")));
     }
     let mut player = Player::new(bundle, scene, &default_providers())?;
+    // A 720p view, so games that pick with the pointer behave as in a window.
+    player.world.input.viewport = [1280.0, 720.0];
     player.start()?;
     let mut audio = OfflineAudio::new(record);
     let mut steps = 0u64;
@@ -133,16 +143,22 @@ pub fn run_with_audio(
         missing_models: frame.missing_models,
         unhandled_behaviours: player.unhandled.clone(),
         events: player.event_counts.clone(),
+        hud: player.hud.slots.values().cloned().collect::<Vec<_>>().join("\n"),
+        errors: player.hud.log.iter().filter(|(e, _)| *e).map(|(_, t)| t.clone()).collect(),
         final_objects,
+        hud_panel: crate::hud::of_world(&player.world).map(|h| h.text),
         audio: audio.report(&player.audio),
     };
     Ok((report, audio.wav()))
 }
 
 pub const USAGE: &str = "\
-usage: solidcraft-player [GAME] [--scene NAME] [--headless] [--frames N] [--hold BINDING[@FROM..UNTIL]]...
+usage: solidcraft-player [GAME] [--scene NAME] [--renderer pbr|flat] [--headless] [--frames N] [--hold BINDING[@FROM..UNTIL]]...
+                         [--audio-wav FILE]
 
-  GAME          a game folder, a .scgame bundle or a game.json (default: the built-in demo)
+  GAME          a game folder, a .scgame bundle or a game.json (default: player.json or
+                game.scgame next to the player, else the built-in demo)
+  --renderer R  pbr (the game renderer, the default) or flat (the simple fallback)
   --scene NAME  start in this scene instead of the game's start scene
   --headless    no window: step the game and print a JSON report
   --frames N    fixed steps a headless run takes (default 60)
@@ -164,6 +180,7 @@ pub struct Options {
     pub export_demo: Option<String>,
     /// Save a headless run's sound here.
     pub audio_wav: Option<String>,
+    pub renderer: crate::renderer::RendererChoice,
 }
 
 impl Options {
@@ -185,6 +202,11 @@ impl Options {
                 "--hold" => o.holds.push(Hold::parse(&value("--hold")?)?),
                 "--export-demo" => o.export_demo = Some(value("--export-demo")?),
                 "--audio-wav" => o.audio_wav = Some(value("--audio-wav")?),
+                "--renderer" => {
+                    let v = value("--renderer")?;
+                    o.renderer =
+                        crate::renderer::RendererChoice::parse(&v).ok_or_else(|| PlayerError::Usage(format!("--renderer {v:?}: pbr or flat")))?;
+                }
                 flag if flag.starts_with("--") => return Err(PlayerError::Usage(format!("unknown option {flag}\n{USAGE}"))),
                 game => {
                     if o.game.is_some() {

@@ -6,16 +6,151 @@ The Game workspace in `ui-egui`, the three windows on desktop and in the browser
 
 ## Status
 
-Not started.
+In review on branch `game/editor-app`. The Game workspace runs in the desktop app and in the
+browser with its three views: the Scene Editor, the GameObject Editor and the Game View. Each view
+can open in a window of its own. All windows share one session. 29 `game.*` commands have input
+and output schemas.
 
 ## Design
 
+- **One session, many windows.** The engine keeps the game (`Session::game`, `cmd/game.rs`), as
+  this window's `game_session::Peer` on a `QueueTransport`. That transport only queues frames, so
+  the engine session stays `Send` and `Sync`. Once a frame, the UI carries the queued frames to and
+  from the real channel with `Session::game_pump`.
+  - **Desktop:** every window is an egui viewport of the same app and reads the same engine session,
+    so there is nothing to carry.
+  - **Browser:** each window is a page at `?window=<scene|object|game>&session=<id>`. It runs
+    `game.join` on its first frame, and its frames travel over a `BroadcastChannel` named after the
+    session. The host answers, numbers each change and sends snapshots (see
+    [session](session.md)).
+- **Everything is a command.** The panels from `solidcraft-game-editor` return `EditorIntent`s, and
+  `game_workspace::apply_intents` turns each one into a `game.*` command. A script, the control
+  channel and MCP therefore edit a game exactly as the panels do. No command opens a window or a
+  dialog. `game.window.open` only queues a request, which the UI takes with
+  `GameWork::take_window_requests`.
+- **Nothing in the design changes.** The game is not part of the design's history or its file. It
+  lives in its own folder:
+  - `game.json`;
+  - text files under `scripts/`, `graphs/`, `materials/` and `shaders/`, held in
+    `GameWork::files`;
+  - baked models under `baked/`, held in `GameWork::baked`.
+
+  `game.save` writes the folder.
+- **Drawing.** `solidcraft-game-render` draws each view into its own texture on the window's GPU
+  (the `RenderState` from `adopt_wgpu`). The texture is registered with egui and shown as an image.
+  This works on native and on WebGL2/WebGPU, with no paint callback. The scene camera
+  (`game_session::SceneCamera`) is the Scene Editor's own camera. The design's camera path
+  (`navigation::handle`) is untouched.
+  - An object whose design has not been baked yet is drawn as its collider's shape (box, sphere or
+    capsule), so a new scene shows where things are.
+  - The selection is tinted in the theme's accent.
+- **Game View.** On each Play press (`play.generation`), a fresh `game_core::World` starts from the
+  edited scene.
+  - It runs with `game_script::ScriptSystem` (the TypeScript modules in `scripts/`) and
+    `game_logic::LogicSystem` (the graphs in `graphs/`).
+  - While playing, the game runs in real time times the time scale. While paused, it runs the steps
+    asked for (`steps_requested`), so every window's Game View agrees.
+  - Keys over the view reach the game as `key:<Name>`.
+  - The edited scene never changes while playing.
+
+### The three views
+
+- **Scene Editor**
+  - Hierarchy on the left, inspector on the right (with the scene camera settings under it), and
+    the scene's view in the middle.
+  - Orbit the view with a secondary drag, pan with a middle drag or Shift + secondary drag, and zoom
+    with the wheel. With fly navigation, W A S D Q E fly.
+  - A click picks the nearest object marker; Shift adds it to the selection.
+  - The selected object has a move gizmo with an X, Y and Z axis. The drag shows live, and one
+    `SetTransform` (one undo step) is sent on release.
+  - A corner inset shows what the game's highest-priority camera sees.
+- **GameObject Editor**
+  - On the left: the prefabs (open one with `game.prefab.open`, or edit the scene's objects) and
+    their hierarchy.
+  - On the right, three pages:
+    - **Components:** a turntable view of what is edited and the inspector. The selection is shared,
+      so picking an object in the Scene Editor shows it here.
+    - **Logic Graph:** the canvas on the object's graph, or any graph of the game. Its intents edit
+      the graph file, which `game.file.write` stores.
+    - **TypeScript:** the behaviour module with the behaviour API (`game.d.ts`) beside it. The API
+      is searchable. Save (or Ctrl/Cmd+S) stores the module, and the next Play runs it.
+- **Game View**
+  - The toolbar: Play, Pause, Resume, Stop, Step n and time scale, with frame stats.
+  - The running game, drawn from its own highest-priority camera.
+
 ## API
+
+Commands (`crates/engine/src/cmd/game.rs`, schemas in `crates/engine/src/schema/game.rs`):
+
+| Command | What it does |
+|---|---|
+| `game.new {name?, template?: empty\|starter, session?}` | A new game hosted by this window. `starter`: a floor, a block a TypeScript behaviour spins, a ball a Logic Graph turns. |
+| `game.open {path? \| json?, files?, session?}` | A game folder, its `game.json`, or its text (the browser, an unpacked `.scgame`). |
+| `game.from_design {name?, design?, session?}` | A scene showing the open design, with a camera and a light. The window bakes the design so it shows. On the ribbon under ASSEMBLE › MOTION. |
+| `game.join {session, window, id?}` | Follow a session another window hosts. |
+| `game.save {path?}` · `game.close` · `game.state {target?}` · `game.workspace {shown}` | |
+| `game.object.add {name?, parent?, position?, components?, target?, select?}` | |
+| `game.object.remove` · `game.object.duplicate` · `game.object.move {id, position?, rotation?, scale?}` | |
+| `game.component.set {id, component, index?}` · `game.component.remove {id, index}` | |
+| `game.edit {op}` | Any `game_session::EditOp`, as JSON. |
+| `game.select {ids, target?}` · `game.undo` · `game.redo` | Shared by every window. |
+| `game.play` · `game.pause` · `game.resume` · `game.stop` · `game.step {steps?}` · `game.time_scale {scale}` | |
+| `game.window.open {window}` | Returns `query` (`?window=game&session=…`). |
+| `game.prefab.open {prefab?}` · `game.prefab.make {id, name?}` · `game.scene.activate {scene}` | |
+| `game.file.write {path, text}` | A script, graph, material or shader file of the game. |
+
+For other crates:
+
+- The engine: `Session::game()`, `game_mut()` and `game_pump(incoming) -> (outgoing, events)`.
+  `GameWork` provides `session()`, `is_host()`, `files`, `baked` and `add_baked(BakedModel)`.
+- `game_session::QueueTransport`.
+- `game_editor::ScriptEditor` / `ScriptEditorState`.
+- `game_render::world_transforms` (now public).
 
 ## How to try it
 
+- **Desktop:**
+  1. Open a design.
+  2. Go to ASSEMBLE › MOTION › New Game from Design (or New Game), or run
+     `game.new {"template": "starter"}` from the command palette or the control channel.
+  3. To move a view into its own OS window, use "In its own window" on the workspace bar.
+- **Browser:** <https://propanes-vm-sc.myworkbench.ai/game/editor/>
+  1. Run New Game.
+  2. Use "In its own window" on each view. This opens `?window=<view>&session=<id>`; allow pop-ups.
+  3. Edit in one window (select, rename, move with the gizmo, change a component) and see the other
+     windows follow.
+- **Tests:**
+  - `cargo test -p solidcraft-engine game_tests`: the commands, two windows over queued frames, and
+    the starter's behaviours.
+  - `cargo test -p solidcraft-ui-egui game_workspace`: the views, a joined window's edit reaching
+    the host window, the gizmo, the graph canvas's file edits, the Game View running, and hostile
+    scenes.
+  - `cargo test -p solidcraft-game-session queue`.
+
 ## Progress log
+
+- 2027-01-01: `QueueTransport` in game-session.
+- 2027-01-01: the `game.*` commands with schemas, and their tests.
+- 2027-01-01: the Game workspace in ui-egui, with the three views, desktop windows and browser
+  windows.
+- 2027-01-01: the TypeScript editor widget in game-editor.
+- 2027-01-01: the web build deployed to `/game/editor/`.
 
 ## Needs from others
 
+- **Runtime ([runtime](runtime.md)):** the Game View runs `World` with the script and logic
+  systems directly. When the runtime crate has a `Runtime` with physics and audio, the Game View
+  should run that instead.
+- **Physics ([physics](physics.md)):** rigid bodies do not move in the Game View until
+  `game-physics` has a `System`.
+- **Session ([session](session.md)):** the game's text files (scripts, graphs) are not part of the
+  shared session. A browser window that joins sees the host's files only if they are in its own
+  engine. Desktop windows share them. A `files` operation in `EditOp` would fix this.
+
 ## Open questions
+
+- The material panel (`MaterialPanel`) is not hosted yet: a `Material` component is edited in the
+  inspector as its id. A material library file format (materials/*.json) would let the panel edit
+  it.
+- Opening a game folder or a `.scgame` from the window needs a file picker. Today it goes through
+  the command (`game.open {path}`, or `{json, files}` after unpacking).

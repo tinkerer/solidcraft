@@ -74,6 +74,8 @@ impl Default for RustBehaviourRegistry {
     fn default() -> Self {
         let mut r = RustBehaviourRegistry { entries: BTreeMap::new() };
         r.register("emit", Emit::create);
+        r.register(game_foundry::system::CAMERA, Foundry::camera);
+        r.register(game_foundry::system::FRONT, Foundry::front);
         r.register("lifetime", Lifetime::create);
         r.register("move", Move::create);
         r.register("spin", Spin::create);
@@ -97,58 +99,6 @@ impl RustBehaviourRegistry {
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.entries.keys().map(String::as_str)
-    }
-}
-
-/// Runs the game's TypeScript behaviours (`scripts/*.ts` in the bundle) with
-/// `solidcraft-game-script`, under its step limits. The player's own Rust behaviours keep running
-/// in [`RustBehaviours`]; the script system is given stand-ins that do nothing under the same
-/// names, so it does not report them as missing.
-pub struct TypeScriptProvider {
-    rust_names: Vec<String>,
-}
-
-impl TypeScriptProvider {
-    /// A provider that leaves the entries of `rust` to the player's [`RustBehaviours`].
-    pub fn new(rust: &RustBehaviourRegistry) -> Self {
-        TypeScriptProvider { rust_names: rust.names().map(str::to_owned).collect() }
-    }
-}
-
-/// Does nothing: the player's [`RustBehaviours`] runs the behaviour of this name.
-struct RunElsewhere;
-impl solidcraft_game_script::Behaviour for RunElsewhere {}
-
-impl SystemProvider for TypeScriptProvider {
-    fn name(&self) -> &str {
-        "typescript"
-    }
-
-    fn systems(&self, bundle: &Bundle) -> Result<Vec<Box<dyn System>>, PlayerError> {
-        let mut registry = solidcraft_game_script::BehaviourRegistry::new();
-        for name in &self.rust_names {
-            registry.register(name, |_| Box::new(RunElsewhere));
-        }
-        let mut scripts = solidcraft_game_script::ScriptSystem::new(registry);
-        let mut any = false;
-        for (path, bytes) in &bundle.files {
-            if !(path.starts_with("scripts/") && path.ends_with(".ts")) {
-                continue;
-            }
-            let source = std::str::from_utf8(bytes).map_err(|_| PlayerError::Bundle(format!("{path} is not UTF-8 text")))?;
-            scripts.add_script(path, source);
-            any = true;
-        }
-        if !any {
-            return Ok(Vec::new());
-        }
-        #[cfg(target_arch = "wasm32")]
-        scripts.set_clock(crate::web::now_ms);
-        Ok(vec![Box::new(scripts)])
-    }
-
-    fn handles(&self, source: &BehaviourSource) -> bool {
-        matches!(source, BehaviourSource::Script { language: ScriptLanguage::TypeScript, .. })
     }
 }
 
@@ -269,6 +219,31 @@ impl System for RustBehaviours {
             }
         }
         Ok(())
+    }
+}
+
+/// Foundry Front's behaviours (`foundry_camera`, `foundry_front`), from `game-foundry`.
+pub struct Foundry(game_foundry::Behaviour);
+
+impl Foundry {
+    fn make(entry: &str, props: &Map<String, Value>) -> Result<Box<dyn RustBehaviour>, GameError> {
+        game_foundry::Behaviour::make(entry, props)
+            .map(|b| Box::new(Foundry(b)) as Box<dyn RustBehaviour>)
+            .ok_or_else(|| GameError::Invalid(format!("no Foundry Front behaviour {entry:?}")))
+    }
+
+    fn camera(props: &Map<String, Value>) -> Result<Box<dyn RustBehaviour>, GameError> {
+        Foundry::make(game_foundry::system::CAMERA, props)
+    }
+
+    fn front(props: &Map<String, Value>) -> Result<Box<dyn RustBehaviour>, GameError> {
+        Foundry::make(game_foundry::system::FRONT, props)
+    }
+}
+
+impl RustBehaviour for Foundry {
+    fn step(&mut self, world: &mut World, me: ObjectId, dt: f64) -> Result<(), GameError> {
+        self.0.step(world, me, dt)
     }
 }
 

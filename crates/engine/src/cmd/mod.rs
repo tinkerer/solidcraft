@@ -390,6 +390,7 @@ mod frame_joint_plate;
 pub mod frame_profile_file;
 mod frame_rotate_member;
 mod free_occurrences;
+pub(crate) mod game;
 mod gear_profile;
 mod gears;
 mod generator;
@@ -1190,6 +1191,7 @@ fn gather_command_specs() -> Vec<&'static CommandSpec> {
     v.extend(motion::COMMANDS.iter());
     v.extend(motion_simulate::COMMANDS.iter());
     v.extend(play::COMMANDS.iter());
+    v.extend(game::COMMANDS.iter());
     v.extend(motion_simulate::load_case::COMMANDS.iter());
     v.extend(motion_simulate::motor_check::COMMANDS.iter());
     v.extend(panels::COMMANDS.iter());

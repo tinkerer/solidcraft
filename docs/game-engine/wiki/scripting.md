@@ -73,7 +73,7 @@ TypeScript (the full declaration is [`game.d.ts`](../game.d.ts), also `solidcraf
 |---|---|
 | `world` | `find(name)`, `findAll(tag)`, `get(id)`, `spawn(prefab, at?, parent?)`, `despawn(obj)`, `send(name, data?, to?)` |
 | `input` | `action(name)` (−1..1), `pressed(name)` |
-| `physics` | `applyImpulse(obj, impulse, point?)` |
+| `physics` | `applyImpulse(obj, impulse, point?)`, `applyTorqueImpulse(obj, torque)`, `addForce(obj, force, point?)`, `setVelocity(obj, velocity?, angular?)`, `driveJoint(obj, joint, rate, maxForce?)`, `holdJoint(obj, joint, value, maxForce?)`, `freeJoint(obj, joint)`, `drive(vehicle, drive, steer)`, `raycast(origin, direction, {maxDistance, exclude, reply, tag}?)` (answered by a `raycast_hit` message; see [physics](physics.md#calling-physics-from-behaviours)) |
 | `time` | `dt`, `now`, `frame` |
 | `random` | `next()`, `range(lo, hi)`, `int(lo, hi)` (seeded) |
 | `GameObject` | `id`, `name`, `tags`, `alive`, `transform`, `position`, `rotation`, `worldTransform`, `getComponent(kind)`, `setComponent(value)`, `getProperty(name)`, `setProperty(name, value)`, `hasTag`, `send`, `despawn` |
@@ -174,8 +174,9 @@ To type-check a game's scripts in an editor, put [`game.d.ts`](../game.d.ts) nex
   cross between Logic Graphs and scripts. Until then targeted messages stay inside `ScriptSystem`;
   broadcast ones are `GameEvent::Message`. (Not done here: adding a field breaks other crates'
   constructors.)
-- **physics**: read `GameEvent::Message { name: "physics.impulse", from, data: { target, impulse: [x,y,z], point: [x,y,z] | null } }`
-  and apply it (newton-seconds, scene space; `point: null` means the centre of mass).
+- **physics**: done (2027-01-01). `crates/game-physics` reads `physics.impulse` and the other requests
+  `BehaviourCtx::physics_request` sends (`PHYSICS_REQUESTS`); Rust behaviours call
+  `ctx.physics_request("physics.joint", json!({"joint": "Turret yaw", "drive": "velocity", "value": 1.0}))`.
 - **editor / session**: show `script.error` messages (data is a `BehaviourError` as JSON) in the
   Game View console, and offer `BehaviourRegistry::names()` in the inspector's Rust picker.
 - **build / player**: pack `scripts/*.ts` and pass each to `ScriptSystem::add_script(path, source)`;

@@ -5090,6 +5090,7 @@ dependencies = [
  "foldhash 0.2.0",
  "glamx",
  "hashbrown 0.17.1",
+ "indexmap",
  "log",
  "num-derive 0.5.1",
  "num-traits",
@@ -7015,6 +7016,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1a7200d82ff1c7b4235efd12f11e2537a402c91cf83a5cb97ce80eef787fde7"
 dependencies = [
  "approx",
+ "libm",
  "num-complex",
  "num-traits",
  "wide",
@@ -7672,6 +7674,10 @@ dependencies = [
  "solidcraft-feature-sheet-metal",
  "solidcraft-feature-tolerance",
  "solidcraft-feature-weld",
+ "solidcraft-game-core",
+ "solidcraft-game-logic",
+ "solidcraft-game-script",
+ "solidcraft-game-session",
  "solidcraft-geom",
  "solidcraft-icon-svg",
  "solidcraft-io",
@@ -7993,6 +7999,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "solidcraft-game-foundry"
+version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "solidcraft-game-erp",
+]
+
+[[package]]
 name = "solidcraft-game-logic"
 version = "0.79.0"
 dependencies = [
@@ -8018,6 +8035,13 @@ dependencies = [
 [[package]]
 name = "solidcraft-game-physics"
 version = "0.79.0"
+dependencies = [
+ "proptest",
+ "rapier3d",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+]
 
 [[package]]
 name = "solidcraft-game-render"
@@ -8358,11 +8382,16 @@ dependencies = [
  "cpal",
  "js-sys",
  "log",
+ "png",
  "pollster 0.4.0",
  "serde",
  "serde_json",
  "solidcraft-game-audio",
  "solidcraft-game-core",
+ "solidcraft-game-foundry",
+ "solidcraft-game-logic",
+ "solidcraft-game-material",
+ "solidcraft-game-render",
  "solidcraft-game-script",
  "tempfile",
  "thiserror 2.0.21",
@@ -8522,6 +8551,13 @@ dependencies = [
  "solidcraft-feature-forms",
  "solidcraft-feature-frames",
  "solidcraft-feature-weld",
+ "solidcraft-game-build",
+ "solidcraft-game-core",
+ "solidcraft-game-editor",
+ "solidcraft-game-logic",
+ "solidcraft-game-render",
+ "solidcraft-game-script",
+ "solidcraft-game-session",
  "solidcraft-gpu",
  "solidcraft-io",
  "solidcraft-kernel",
@@ -8543,6 +8579,7 @@ dependencies = [
  "tiny-skia",
  "ttf-parser",
  "wat",
+ "web-sys",
  "web-time",
  "winreg",
  "zip",

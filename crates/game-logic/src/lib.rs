@@ -25,8 +25,8 @@ pub use error::{ErrorCode, LogicError};
 pub use graph::{Graph, Link, MAX_FILE_BYTES, MAX_LINKS, MAX_NODES, MAX_VARIABLES, Node, NodeId, PinRef, Variable, graph_name, graph_path};
 pub use library::{COMPARE_TESTS, Category, NodeDescriptor, PinDescriptor, SOUND_PARAMS, SPACES, descriptor, descriptors, library_json};
 pub use run::{
-    AUDIO_PLAY, AUDIO_SET, AUDIO_STOP, ERROR_MESSAGE, Limits, LogicSystem, OBJECT_VARIABLES, PHYSICS_IMPULSE, PHYSICS_SET_VELOCITY, PRINT_MESSAGE,
-    RuntimeError, euler_to_quat, quat_to_euler,
+    AUDIO_PLAY, AUDIO_SET, AUDIO_STOP, ERROR_MESSAGE, Limits, LogicSystem, OBJECT_VARIABLES, PHYSICS_IMPULSE, PHYSICS_JOINT, PHYSICS_SET_VELOCITY,
+    PHYSICS_VEHICLE, PRINT_MESSAGE, RuntimeError, euler_to_quat, quat_to_euler,
 };
 pub use value::{MAX_TEXT, PinType, Value, can_link, conversions, finite};
 

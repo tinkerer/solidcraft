@@ -9,13 +9,19 @@ use game_core::{GameEvent, System, World};
 use crate::PlayerError;
 use crate::bundle::Bundle;
 use crate::frame::FrameScene;
-use crate::systems::{RustBehaviourRegistry, SystemProvider, TypeScriptProvider, unhandled_behaviours};
+use crate::hud::Hud;
+use crate::providers::{LogicProvider, ScriptProvider};
+use crate::systems::{RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
 
 /// The most fixed steps one [`Player::advance`] takes (as `game_core::World::advance`).
 pub const MAX_STEPS_PER_ADVANCE: u32 = 8;
 
 /// The most recent events a player keeps for its host to show.
 pub const RECENT_EVENTS: usize = 64;
+
+/// How long the world's event list grows before the player empties it (well under
+/// `game_core::world::MAX_EVENTS`).
+pub const DRAIN_EVENTS_AT: usize = 8192;
 
 pub struct Player {
     pub world: World,
@@ -37,18 +43,20 @@ pub struct Player {
     pub audio: AudioDirector,
     /// Events since the last [`Player::audio_commands`], for the director.
     audio_events: Vec<GameEvent>,
+    /// Text the game shows over the view.
+    pub hud: Hud,
+    /// How many of the world's events the player has read.
+    seen: usize,
 }
 
 /// The most events kept for the audio director between two frames.
 pub const MAX_AUDIO_EVENTS: usize = 10_000;
 
-/// The providers every player has: the Rust behaviours compiled into it, then the game's
-/// TypeScript behaviours. Hosts add the Logic Graph and physics providers when those crates
-/// are linked in.
+/// The providers every player has, in step order: the Rust behaviours compiled into it,
+/// TypeScript, then Logic Graphs. Physics (`game-physics`) goes between TypeScript and the
+/// graphs when it is linked in, so the graphs see the step's collisions.
 pub fn default_providers() -> Vec<Box<dyn SystemProvider>> {
-    let rust = RustBehaviourRegistry::default();
-    let scripts = TypeScriptProvider::new(&rust);
-    vec![Box::new(rust), Box::new(scripts)]
+    vec![Box::new(RustBehaviourRegistry::default()), Box::new(ScriptProvider), Box::new(LogicProvider)]
 }
 
 impl Player {
@@ -77,6 +85,8 @@ impl Player {
             recent: Vec::new(),
             audio,
             audio_events: Vec::new(),
+            hud: Hud::default(),
+            seen: 0,
         })
     }
 
@@ -95,6 +105,33 @@ impl Player {
         }
     }
 
+    /// The player's own keys, for a key the game does not bind: P pauses, `.` takes one step
+    /// while paused, `[` and `]` halve and double the time scale, `\\` sets it back to 1.
+    /// Returns whether the key was one of them. Errors of a single step are returned.
+    pub fn host_key(&mut self, binding: &str) -> Result<bool, PlayerError> {
+        match binding {
+            "key:P" => self.paused = !self.paused,
+            "key:Period" if self.paused => self.step_once()?,
+            "key:BracketLeft" => self.set_time_scale(self.time_scale * 0.5),
+            "key:BracketRight" => self.set_time_scale((self.time_scale * 2.0).max(1.0 / 64.0)),
+            "key:Backslash" => self.set_time_scale(1.0),
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// One line about the clock for a host's status display: paused and time scale.
+    pub fn clock_status(&self) -> String {
+        let mut parts = Vec::new();
+        if self.paused {
+            parts.push("paused (P resumes, . steps)".to_owned());
+        }
+        if (self.time_scale - 1.0).abs() > 1e-9 {
+            parts.push(format!("time × {}", self.time_scale));
+        }
+        parts.join(" · ")
+    }
+
     /// The names of the systems, in the order they step.
     pub fn system_names(&self) -> Vec<String> {
         self.systems.iter().map(|s| s.name().to_owned()).collect()
@@ -109,7 +146,7 @@ impl Player {
         for s in &mut self.systems {
             s.start(&mut self.world)?;
         }
-        self.collect_events();
+        self.after_step();
         Ok(())
     }
 
@@ -117,7 +154,7 @@ impl Player {
     pub fn step_once(&mut self) -> Result<(), PlayerError> {
         self.start()?;
         self.step_inner()?;
-        self.collect_events();
+        self.after_step();
         Ok(())
     }
 
@@ -146,8 +183,8 @@ impl Player {
             self.step_inner()?;
             self.accumulator -= dt;
             n += 1;
+            self.after_step();
         }
-        self.collect_events();
         Ok(n)
     }
 
@@ -159,7 +196,10 @@ impl Player {
     }
 
     fn collect_events(&mut self) {
-        for e in self.world.drain_events() {
+        let fresh: Vec<GameEvent> = self.world.events().get(self.seen..).unwrap_or_default().to_vec();
+        self.seen = self.world.events().len();
+        for e in fresh {
+            self.hud.apply(&e);
             let kind = match &e {
                 GameEvent::Spawned { .. } => "spawned".to_owned(),
                 GameEvent::Despawned { .. } => "despawned".to_owned(),
@@ -190,6 +230,17 @@ impl Player {
     pub fn audio_commands(&mut self, elapsed: f64) -> Vec<AudioCommand> {
         let events = std::mem::take(&mut self.audio_events);
         self.audio.update(&self.world, &events, elapsed)
+    }
+
+    /// Reads the step's events, and empties the world's list once it is long. Systems read the
+    /// list through their own cursors and a message sent after a system ran reaches it next step,
+    /// so the list is kept across steps and frames and emptied only rarely.
+    fn after_step(&mut self) {
+        self.collect_events();
+        if self.world.events().len() >= DRAIN_EVENTS_AT {
+            self.world.drain_events();
+            self.seen = 0;
+        }
     }
 
     /// What to draw now.

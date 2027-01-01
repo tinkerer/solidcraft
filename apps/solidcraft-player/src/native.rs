@@ -3,11 +3,12 @@
 //!
 //! Keys: the game's bindings; Escape quits (unless the game binds `key:Escape`), F3 toggles
 //! the frame statistics in the title, P pauses (unless bound), and `.` single-steps while paused.
+use std::io::Write;
 use std::sync::Arc;
 
 use std::time::Instant;
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
@@ -16,7 +17,7 @@ use crate::PlayerError;
 use crate::audio::DeviceAudio;
 use crate::input::{HeldKeys, key_binding};
 use crate::player::Player;
-use crate::renderer::{FlatRenderer, RenderTarget, Renderer, pick_format};
+use crate::renderer::{RenderTarget, Renderer, RendererChoice, pick_format};
 
 struct Gpu {
     window: Arc<Window>,
@@ -37,10 +38,14 @@ struct App {
     fps: (u32, Instant, f64),
     title: String,
     audio: DeviceAudio,
+    choice: RendererChoice,
+    /// The HUD revision last shown.
+    hud_seen: u64,
+    shown_title: String,
 }
 
 /// Opens a window and plays until it is closed.
-pub fn run(player: Player) -> Result<(), PlayerError> {
+pub fn run(player: Player, choice: RendererChoice) -> Result<(), PlayerError> {
     let event_loop = EventLoop::new().map_err(|e| PlayerError::Gpu(format!("no window system: {e}")))?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let title = if player.bundle().game.name.is_empty() { "SolidCraft Player".to_owned() } else { player.bundle().game.name.clone() };
@@ -54,6 +59,9 @@ pub fn run(player: Player) -> Result<(), PlayerError> {
         fps: (0, Instant::now(), 0.0),
         title,
         audio: DeviceAudio::open(),
+        choice,
+        hud_seen: 0,
+        shown_title: String::new(),
     };
     event_loop.run_app(&mut app).map_err(|e| PlayerError::Gpu(e.to_string()))?;
     match app.error {
@@ -96,7 +104,7 @@ impl App {
         surface.configure(&device, &config);
         let info = adapter.get_info();
         log::info!("drawing with {} on {:?}", info.name, info.backend);
-        let renderer: Box<dyn Renderer> = Box::new(FlatRenderer::new(&device, format));
+        let renderer: Box<dyn Renderer> = self.choice.make(&device, &queue, format, self.player.bundle());
         Ok(Gpu { window, surface, device, queue, config, renderer })
     }
 
@@ -116,6 +124,26 @@ impl App {
         let sounds = self.player.audio_commands(elapsed);
         self.audio.apply(&self.player.audio, &sounds);
         let Some(gpu) = &mut self.gpu else { return };
+        // The HUD: every change on stdout, the main text and the clock in the title.
+        if self.player.hud.revision != self.hud_seen {
+            self.hud_seen = self.player.hud.revision;
+            let text = self.player.hud.text();
+            if !text.is_empty() {
+                let _ = writeln!(std::io::stdout(), "── {}\n{text}", self.title);
+            }
+        }
+        if !self.show_stats {
+            let mut title = self.title.clone();
+            for part in [self.player.hud.text().lines().next().unwrap_or_default().to_owned(), self.player.clock_status()] {
+                if !part.is_empty() {
+                    title = format!("{title} · {part}");
+                }
+            }
+            if title != self.shown_title {
+                gpu.window.set_title(&title);
+                self.shown_title = title;
+            }
+        }
         let frame = match gpu.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             _ => {
@@ -185,6 +213,19 @@ impl ApplicationHandler for App {
                     gpu.config.height = size.height.max(1);
                     gpu.surface.configure(&gpu.device, &gpu.config);
                 }
+                self.player.world.input.viewport = [f64::from(size.width.max(1)), f64::from(size.height.max(1))];
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                // A wheel notch is a press and release (one step sees it).
+                let dy = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => f64::from(y),
+                    MouseScrollDelta::PixelDelta(p) => p.y,
+                };
+                if dy.is_finite() && dy != 0.0 {
+                    let binding = if dy > 0.0 { "mouse:wheel_up" } else { "mouse:wheel_down" };
+                    self.player.world.input.press(binding);
+                    self.player.world.input.release(binding);
+                }
             }
             WindowEvent::Focused(false) => self.held.release_all(&mut self.player.world.input),
             WindowEvent::KeyboardInput { event, .. } => {
@@ -195,13 +236,11 @@ impl ApplicationHandler for App {
                     match binding.as_str() {
                         "key:Escape" => return event_loop.exit(),
                         "key:F3" => self.show_stats = !self.show_stats,
-                        "key:P" => self.player.paused = !self.player.paused,
-                        "key:Period" if self.player.paused => {
-                            if let Err(e) = self.player.step_once() {
+                        other => {
+                            if let Err(e) = self.player.host_key(other) {
                                 log::error!("the game stopped: {e}");
                             }
                         }
-                        _ => {}
                     }
                 }
                 if event.repeat {
@@ -231,6 +270,7 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(gpu) = &self.gpu {
                     let (w, h) = (f64::from(gpu.config.width.max(1)), f64::from(gpu.config.height.max(1)));
+                    self.player.world.input.viewport = [w, h];
                     crate::input::set_pointer(&mut self.player.world.input, position.x / w, position.y / h);
                 }
             }

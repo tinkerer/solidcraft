@@ -100,9 +100,54 @@ interface Input {
   pressed(name: string): boolean;
 }
 
+/** What a raycast met: the answer message's `hit` (null when the ray met nothing). */
+interface RayHit {
+  /** The object whose collider was hit. */
+  object: number;
+  /** The object that owns the body the collider is on (the same, or an ancestor with the rigid body). */
+  body: number;
+  point: Vec3;
+  normal: Vec3;
+  distance: number;
+}
+
+interface RaycastOptions {
+  /** Metres (default 1000). */
+  maxDistance?: number;
+  /** An object whose colliders the ray passes through (default: the caller). */
+  exclude?: GameObject | number;
+  /** The answer's message name (default "raycast_hit"). */
+  reply?: string;
+  /** Any JSON, handed back in the answer to tell raycasts apart. */
+  tag?: Json;
+}
+
+/**
+ * Requests to the physics bridge. They act when physics next steps (the same step when it runs
+ * after behaviours); every vector is in scene axes and SI units.
+ */
 interface Physics {
   /** Pushes a body: an impulse in newton-seconds, at a point in scene space (default: its centre of mass). */
   applyImpulse(object: GameObject | number, impulse: Vec3, point?: Vec3): void;
+  /** Twists a body: an angular impulse in N·m·s. */
+  applyTorqueImpulse(object: GameObject | number, torque: Vec3): void;
+  /** A force in newtons for the next step only (call it every step to keep pushing). */
+  addForce(object: GameObject | number, force: Vec3, point?: Vec3): void;
+  /** Sets a body's velocity (m/s) and, if given, its angular velocity (rad/s); null keeps one as it is. */
+  setVelocity(object: GameObject | number, velocity?: Vec3 | null, angular?: Vec3 | null): void;
+  /** Runs a joint the object's design kept at a rate (rad/s, or m/s for a slider), with at most `maxForce` (N·m or N). */
+  driveJoint(object: GameObject | number, joint: string, rate: number, maxForce?: number): void;
+  /** Takes a kept joint to a value (rad or m) and holds it there. */
+  holdJoint(object: GameObject | number, joint: string, value: number, maxForce?: number): void;
+  /** Lets a kept joint move freely (its limits still hold). */
+  freeJoint(object: GameObject | number, joint: string): void;
+  /** A vehicle's inputs, -1..1 each; `steer` +1 turns right. They stay until changed. */
+  drive(vehicle: GameObject | number, drive: number, steer: number): void;
+  /**
+   * Casts a ray after the next physics step. The answer comes as a message (`onMessage`) named
+   * `options.reply` (default "raycast_hit") with data `{ for: caller id, tag, hit: RayHit | null }`.
+   */
+  raycast(origin: Vec3, direction: Vec3, options?: RaycastOptions): void;
 }
 
 interface Time {

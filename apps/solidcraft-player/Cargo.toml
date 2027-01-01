@@ -27,8 +27,16 @@ native-audio = ["dep:cpal"]
 solidcraft-game-core = { workspace = true }
 # Sound: audio sources, procedural sounds and the mixer (WebAudio plays them on the web)
 solidcraft-game-audio = { workspace = true }
-# TypeScript behaviours (scripts/*.ts) on the embedded script runtime
+# Behaviour: Logic Graphs and TypeScript (the player's own Rust behaviours are in systems.rs).
+solidcraft-game-logic = { workspace = true }
 solidcraft-game-script = { workspace = true }
+# Drawing: the PBR game renderer, fed from the game's material files.
+solidcraft-game-material = { workspace = true }
+solidcraft-game-render = { workspace = true }
+# Texture files in materials (decoded here; the renderer takes RGBA8).
+png = { workspace = true }
+# Foundry Front's Rust behaviours (the sample RTS), compiled into the player
+solidcraft-game-foundry = { workspace = true }
 # det: the same transcendental bits on every platform (clippy.toml)
 cad-geom = { workspace = true }
 log = { workspace = true }
@@ -57,8 +65,8 @@ wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
 js-sys = { workspace = true }
 web-sys = { workspace = true, features = [
-    "console", "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Location", "Navigator", "Performance",
-    "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "FocusEvent", "Response", "RequestInit", "Headers",
+    "console", "Window", "Document", "Element", "HtmlElement", "Node", "HtmlCanvasElement", "Location", "Navigator", "Performance",
+    "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "WheelEvent", "FocusEvent", "Response", "RequestInit", "Headers",
     "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url",
     # sound (web_audio.rs)
     "AudioContext", "AudioContextState", "BaseAudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode",

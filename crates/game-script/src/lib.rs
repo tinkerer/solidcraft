@@ -21,8 +21,8 @@ mod system;
 mod ts;
 
 pub use api::{
-    AUDIO_PLAY, AUDIO_PLAY_OPTIONS, AUDIO_SET, AUDIO_STOP, BehaviourCtx, ENGINE_MESSAGE_PREFIXES, ERROR_MESSAGE, IMPULSE_MESSAGE, Letter, Rng,
-    is_engine_message,
+    AUDIO_PLAY, AUDIO_PLAY_OPTIONS, AUDIO_SET, AUDIO_STOP, BehaviourCtx, ENGINE_MESSAGE_PREFIXES, ERROR_MESSAGE, IMPULSE_MESSAGE, Letter,
+    MAX_PHYSICS_REQUEST_BYTES, PHYSICS_REQUESTS, Rng, is_engine_message,
 };
 pub use module::{BehaviourModule, HOOKS, ModuleError};
 pub use rust::{Behaviour, BehaviourFactory, BehaviourRegistry};

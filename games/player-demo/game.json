@@ -1,0 +1,328 @@
+{
+  "format": "solidcraft-game/1",
+  "name": "SolidCraft Player demo",
+  "version": "0.1.0",
+  "start_scene": "yard",
+  "scenes": [
+    {
+      "name": "yard",
+      "settings": {
+        "gravity": [
+          0.0,
+          0.0,
+          -9.81
+        ],
+        "fixed_dt": 0.016666666666666666,
+        "ambient": [
+          0.12,
+          0.13,
+          0.15
+        ],
+        "environment": null
+      },
+      "objects": [
+        {
+          "id": 1,
+          "name": "Camera",
+          "parent": null,
+          "transform": {
+            "translation": [
+              10.5,
+              -12.0,
+              7.5
+            ],
+            "rotation": [
+              0.5174592496072394,
+              0.18122896339924785,
+              0.2764315805120689,
+              0.7892892810096602
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "camera",
+              "projection": {
+                "perspective": {
+                  "fov_y": 0.7853981633974483
+                }
+              },
+              "near": 0.1,
+              "far": 500.0,
+              "priority": 0,
+              "viewport": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "clear_color": [
+                0.05,
+                0.06,
+                0.08,
+                1.0
+              ]
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 2,
+          "name": "Sun",
+          "parent": null,
+          "transform": {
+            "translation": [
+              6.0,
+              -4.0,
+              12.0
+            ],
+            "rotation": [
+              0.2356374482293591,
+              0.12610933518390907,
+              0.45469367432025914,
+              0.8496029020104455
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "light",
+              "kind": "directional",
+              "color": [
+                1.0,
+                0.97,
+                0.92
+              ],
+              "intensity": 9000.0,
+              "range": 50.0,
+              "spot_angle": 0.6,
+              "shadows": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 3,
+          "name": "Yard",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              -0.12
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              16.0,
+              14.0,
+              3.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/arena.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "concrete",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 4,
+          "name": "Turntable",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "behaviour",
+              "source": "graph",
+              "graph": "turntable",
+              "properties": {
+                "speed": 0.6
+              },
+              "enabled": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 5,
+          "name": "Light tank",
+          "parent": 4,
+          "transform": {
+            "translation": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "camo",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 6,
+          "name": "Boulder",
+          "parent": null,
+          "transform": {
+            "translation": [
+              4.0,
+              1.5,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              0.55,
+              0.55,
+              0.55
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/boulder.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "#8c8478",
+              "face_overrides": []
+            },
+            {
+              "type": "behaviour",
+              "source": "script",
+              "language": "type_script",
+              "entry": "mover",
+              "properties": {
+                "speed": 3.0,
+                "limit": 6.0
+              },
+              "enabled": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        }
+      ]
+    }
+  ],
+  "prefabs": [],
+  "input": {
+    "actions": [
+      {
+        "name": "boost",
+        "positive": [
+          "key:Space",
+          "mouse:left",
+          "pad:south"
+        ],
+        "negative": []
+      },
+      {
+        "name": "move_x",
+        "positive": [
+          "key:D",
+          "key:Right",
+          "axis:pad_left_x"
+        ],
+        "negative": [
+          "key:A",
+          "key:Left"
+        ]
+      },
+      {
+        "name": "move_y",
+        "positive": [
+          "key:W",
+          "key:Up",
+          "axis:pad_left_y"
+        ],
+        "negative": [
+          "key:S",
+          "key:Down"
+        ]
+      }
+    ]
+  }
+}

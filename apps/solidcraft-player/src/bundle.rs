@@ -247,6 +247,9 @@ pub struct WebManifest {
     pub baked: Vec<String>,
     /// The scene to start in, if not the game's start scene.
     pub scene: Option<String>,
+    /// With an unpacked game: its other files the systems read (`scripts/mover.ts`,
+    /// `graphs/spin.json`, `materials/steel.json`), relative to `player.json`.
+    pub files: Vec<String>,
 }
 
 impl WebManifest {
@@ -282,7 +285,7 @@ fn merge_part(into: &mut BakedPart, from: &BakedPart) {
     let mut new_faces: Vec<String> = Vec::new();
     let mut vertex: HashMap<u32, u32> = HashMap::new();
     let mut added = false;
-    for (t, tri) in b.indices.chunks_exact(3).enumerate() {
+    for (t, tri) in b.indices.as_chunks::<3>().0.iter().enumerate() {
         let Some(name) = b.triangle_faces.get(t).and_then(|&f| b.face_names.get(f as usize)) else { continue };
         if known.contains(name) || a.positions.len() + 3 > MAX_MERGED_VERTICES {
             continue;
