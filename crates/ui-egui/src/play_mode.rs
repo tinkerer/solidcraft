@@ -454,7 +454,7 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::Rect) {
     let t = solidcraft_theme::Tokens::get();
     let (pause, resume, restart_label, stop) =
         (tr!(app, "ui.play.pause"), tr!(app, "ui.play.resume"), tr!(app, "ui.play.restart"), tr!(app, "ui.play.stop"));
-    let (hold, release, hint) = (tr!(app, "ui.play.hold"), tr!(app, "ui.play.free"), tr!(app, "ui.play.hint"));
+    let (hold, release) = (tr!(app, "ui.play.hold"), tr!(app, "ui.play.free"));
     let mut clock = tr!(app, "ui.play.time", seconds = &format!("{:.1}", app.viewport.play.time)).to_string();
     if let Some(pace) = app.viewport.play.pace.filter(|pace| *pace < 0.95) {
         clock.push_str(&format!(" \u{d7}{pace:.2}"));
@@ -512,7 +512,6 @@ pub(crate) fn show(app: &mut SolveApp, ui: &mut egui::Ui, free: egui::Rect) {
                     let max = app.viewport.play.loads.iter().map(|(_, p, _)| *p).fold(0.0, f64::max);
                     ui_kit::text(ui, &format!("0 – {max:.3} MPa"), ui_kit::Text::Note("play_pressure"));
                 }
-                ui_kit::text(ui, hint, ui_kit::Text::Note("play_hint"));
                 if view.game {
                     ui_kit::text(ui, tr!(app, "ui.play.camera_mouse"), ui_kit::Text::Note("play_camera"));
                     if loader_controls(app) {
