@@ -165,13 +165,13 @@ impl Frame {
     }
 
     /// A world point in this frame.
-    fn to_local(&self, p: [f64; 3]) -> [f64; 3] {
+    fn local_point(&self, p: [f64; 3]) -> [f64; 3] {
         let d = [p[0] - self.origin[0], p[1] - self.origin[1], p[2] - self.origin[2]];
-        self.dir_to_local(d)
+        self.local_dir(d)
     }
 
     /// A world direction in this frame.
-    fn dir_to_local(&self, d: [f64; 3]) -> [f64; 3] {
+    fn local_dir(&self, d: [f64; 3]) -> [f64; 3] {
         self.axes.map(|a| a[0] * d[0] + a[1] * d[1] + a[2] * d[2])
     }
 
@@ -318,7 +318,7 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
             if base + mesh.positions.len() > MAX_VERTICES {
                 return Err(BuildError::TooLarge { what: format!("part {:?}'s mesh (vertices)", acc.path), limit: MAX_VERTICES as u64 });
             }
-            let to_part = |v: [f64; 3]| frame.to_local(p.frame.point(v));
+            let to_part = |v: [f64; 3]| frame.local_point(p.frame.point(v));
             let mut local_points = Vec::with_capacity(mesh.positions.len());
             for v in &mesh.positions {
                 let q = to_part([v.x, v.y, v.z]).map(|c| c / MM_PER_M);
@@ -327,7 +327,7 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
             }
             for (i, _) in mesh.positions.iter().enumerate() {
                 let n = mesh.normals.get(i).map(|n| [n.x, n.y, n.z]).unwrap_or([0.0, 0.0, 1.0]);
-                acc.mesh.normals.push(normalize(frame.dir_to_local(p.frame.dir(n))).map(|c| c as f32));
+                acc.mesh.normals.push(normalize(frame.local_dir(p.frame.dir(n))).map(|c| c as f32));
             }
             let flip = p.frame.mirrors() != frame.mirrors();
             let mut tris = Vec::with_capacity(mesh.triangles.len());
@@ -358,7 +358,7 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
             match (entry.and_then(|e| e.mass_kg), body.is_closed().then(|| body.measure()).transpose()) {
                 (Some(m), Ok(Some(measure))) if m.is_finite() && m > 0.0 => {
                     let c = measure.centroid;
-                    let c = frame.to_local(p.frame.point([c.x, c.y, c.z]));
+                    let c = frame.local_point(p.frame.point([c.x, c.y, c.z]));
                     acc.mass += m;
                     for k in 0..3 {
                         acc.moment[k] += m * c[k];
@@ -471,11 +471,11 @@ fn bake_joints(
             warnings.push(format!("joint {name:?}'s frame is not readable; left out"));
             continue;
         };
-        let z = normalize(parent_frame.dir_to_local(z));
-        let x = normalize(parent_frame.dir_to_local(x));
+        let z = normalize(parent_frame.local_dir(z));
+        let x = normalize(parent_frame.local_dir(x));
         let y = cross(z, x);
         let frame = Transform {
-            translation: parent_frame.to_local(origin).map(|c| c / MM_PER_M),
+            translation: parent_frame.local_point(origin).map(|c| c / MM_PER_M),
             rotation: quat_from_axes(x, normalize(y), z),
             scale: [1.0; 3],
         };

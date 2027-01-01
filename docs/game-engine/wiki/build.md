@@ -74,6 +74,7 @@ cargo test -p solidcraft-game-build
 
 ## Progress log
 
+- **2027-01-01 (later)**: Checked end to end with the real CLI. `solidcraft-cli run examples/material-card.json --save box.sc`, then `game bake box.sc` gives one part: 12 triangles, 6 named faces, 0.0008 kg at (5, 10, 2.5) mm, and one 8-point hull. `game build <folder> --target web --player <dir>` writes `game.scgame` (1.9 kB), `player.json`, `index.html` and the player files. A second build takes the bake from the cache. `--target native` without a player warns and still writes the bundle. `exec game.bake` and `commands game.bake --schemas` show the command and its schemas.
 - **2027-01-01**: First working pipeline on `game/build`:
   - the bundle format, bounded and checked both ways;
   - convex hulls and convex pieces;
