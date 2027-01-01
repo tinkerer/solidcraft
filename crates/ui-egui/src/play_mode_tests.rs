@@ -114,7 +114,7 @@ fn game_drags_move_a_body_and_leave_empty_space_unselected() {
     let proj = crate::viewport::projection(&h.app, rect);
     let (eye, along) = proj.ray(center);
     let (_, hit) = h.app.session.play_hit(eye, along).unwrap();
-    h.app.preferences.zoom_to_cursor = true;
+    h.app.preferences.navigation.zoom_to_cursor = true;
     let anchor = crate::navigation::zoom_anchor(&mut h.app, rect, Some(center), true).unwrap();
     assert!((anchor - hit).len() < 1e-6);
     assert!((crate::prefs::pivot_under(&h.app, &proj, center) - hit).len() < 1e-6);

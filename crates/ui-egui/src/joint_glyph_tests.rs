@@ -405,7 +405,7 @@ fn occurrence_sizes_uses_outline_bounds_for_cold_bodies_and_refreshes_once_meshe
 
     // Cache is now populated for this revision with exact mesh-bounds diagonals.
     let cached = super::OCCURRENCE_SIZES
-        .with(|o| o.borrow().as_ref().filter(|(k, _)| *k == app.session.revision).map(|(_, v)| v.clone()))
+        .with(|o| o.borrow().as_ref().filter(|(k, _)| *k == (app.session.uid, app.session.revision)).map(|(_, v)| v.clone()))
         .expect("OCCURRENCE_SIZES should be cached once every body is meshed");
     let model = app.session.model.state();
     let by_name = crate::preview::by_name(&world);
@@ -465,7 +465,7 @@ fn occurrence_sizes_caches_provisional_sizes_for_cold_masked_body_and_refreshes_
     let _ = world.bodies[0].mesh_bounds();
     let refreshed = super::occurrence_sizes(&app.session);
     assert_eq!(app.session.revision, rev_before);
-    assert!(super::OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().is_some_and(|(k, _)| *k == rev_before)));
+    assert!(super::OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().is_some_and(|(k, _)| *k == (app.session.uid, rev_before))));
     assert_eq!(super::occurrence_sizes(&app.session), refreshed);
 }
 
