@@ -219,13 +219,39 @@ fn yes() -> bool {
     true
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+/// A sound an object plays (the audio wiki page: `docs/game-engine/wiki/audio.md`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioSource {
-    /// A sound file in the game's `sounds/` folder.
+    /// A sound file in the game's `sounds/` folder (`sounds/boom.wav`, or just `boom.wav`), a
+    /// procedural sound description there (`sounds/engine.synth.json`), or a procedural sound
+    /// written inline (`synth:engine?rpm=900&cylinders=6`).
     pub clip: String,
+    /// Loudness, 0..=4 (1 is the clip as made).
     pub volume: f32,
+    /// Playback speed and pitch, 1 as made, 2 an octave up.
+    pub pitch: f32,
     pub looping: bool,
     pub play_on_start: bool,
+    /// Heard from where the object is, relative to the listening camera.
     pub spatial: bool,
+    /// Metres within which a spatial sound plays at full volume.
+    pub min_distance: f32,
+    /// Metres beyond which a spatial sound is silent.
+    pub max_distance: f32,
+}
+
+impl Default for AudioSource {
+    fn default() -> Self {
+        AudioSource {
+            clip: String::new(),
+            volume: 1.0,
+            pitch: 1.0,
+            looping: false,
+            play_on_start: false,
+            spatial: false,
+            min_distance: 1.0,
+            max_distance: 100.0,
+        }
+    }
 }

@@ -907,3 +907,11 @@ mod hostile {
         }
     }
 }
+
+#[test]
+fn audio_source_fields_left_out_keep_a_playable_default() {
+    let c: Component = serde_json::from_str(r#"{"type":"audio_source","clip":"boom.wav"}"#).unwrap_or(Component::Custom { kind: String::new(), data: serde_json::Value::Null });
+    let Component::AudioSource(a) = c else { panic!("not an audio source: {c:?}") };
+    assert_eq!((a.volume, a.pitch, a.min_distance, a.max_distance), (1.0, 1.0, 1.0, 100.0));
+    assert!(!a.looping && !a.play_on_start && !a.spatial);
+}
