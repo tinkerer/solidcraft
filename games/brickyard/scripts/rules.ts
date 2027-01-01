@@ -16,6 +16,8 @@
 //   `score`: score, lives and level; slot `status`: what to press on the title and at the end).
 //
 // Properties: level (the scene's level, 1..3), mode ("title" or "play"), lives.
+// Sounds (procedural, in sounds/): a falling tone when the ball is lost, a bright one for a
+// cleared level (higher still when the game is won).
 
 const LEVELS = 3;
 const BASE_SPEED = [0.6, 0.7, 0.8];
@@ -135,6 +137,7 @@ export function onMessage(self: Self, name: string, data: Json) {
     self.state.score = num(self.state.score, 0) + 1;
     show(self);
   } else if (name === "ball_lost") {
+    audio.play(self, { clip: "sounds/lost.synth.json" });
     const lives = num(self.state.lives, 0) - 1;
     self.state.lives = lives;
     if (lives <= 0) {
@@ -159,6 +162,7 @@ export function onStep(self: Self) {
   if (self.state.checkBoard && world.findAll("brick").length === 0) {
     self.state.checkBoard = false;
     const level = num(self.state.level, 1);
+    audio.play(self, { clip: "sounds/level.synth.json", pitch: level >= LEVELS ? 1.5 : 1 });
     if (level >= LEVELS) {
       self.state.phase = "won";
       world.send("game_won", { score: self.state.score as number });

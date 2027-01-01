@@ -34,10 +34,33 @@ TOP_ROW_Y = 0.40
 # Brick kinds: the CAD design decides the material (Concrete, Steel, Glass), which decides how
 # it looks (the game material of the same CAD material) and how many hits it takes.
 BRICKS = {
-    "c": {"prefab": "Clay brick", "design": "models/brick.sc", "material": "clay-brick", "hits": 2, "points": 20, "shards": 0},
-    "s": {"prefab": "Steel brick", "design": "models/brick-steel.sc", "material": "steel-brick", "hits": 3, "points": 50, "shards": 0},
-    "g": {"prefab": "Glass brick", "design": "models/brick-glass.sc", "material": "glass-brick", "hits": 1, "points": 10, "shards": 5},
+    "c": {"prefab": "Clay brick", "design": "models/brick.sc", "material": "clay-brick", "hits": 2, "points": 20, "shards": 0, "sound": "clay"},
+    "s": {"prefab": "Steel brick", "design": "models/brick-steel.sc", "material": "steel-brick", "hits": 3, "points": 50, "shards": 0, "sound": "steel"},
+    "g": {"prefab": "Glass brick", "design": "models/brick-glass.sc", "material": "glass-brick", "hits": 1, "points": 10, "shards": 5, "sound": "glass"},
 }
+
+# Sounds: procedural descriptions (crates/game-audio synth kinds), written to sounds/*.synth.json.
+# No recorded samples: each is made from these numbers when the game loads. A brick's material
+# decides how it sounds when the ball strikes it (`<sound>-hit`) and when it breaks
+# (`<sound>-break`): fired clay thuds, steel rings, glass clinks and then shatters.
+SOUNDS = {
+    "wall": {"synth": "click", "freq": 1700, "seconds": 0.025, "gain": 0.45},
+    "paddle": {"synth": "impact", "hardness": 0.75, "size": 0.12, "ring": 0.18, "gain": 0.7},
+    "clay-hit": {"synth": "impact", "hardness": 0.25, "size": 0.07, "ring": 0.05, "gain": 0.7},
+    "clay-break": {"synth": "impact", "hardness": 0.15, "size": 0.35, "ring": 0.02, "seed": 3, "gain": 0.85},
+    "steel-hit": {"synth": "impact", "hardness": 0.95, "size": 0.07, "ring": 0.75, "gain": 0.6},
+    "steel-break": {"synth": "impact", "hardness": 1.0, "size": 0.12, "ring": 1.0, "seed": 5, "gain": 0.8},
+    "glass-hit": {"synth": "impact", "hardness": 1.0, "size": 0.03, "ring": 0.45, "gain": 0.55},
+    "glass-break": {"synth": "shatter", "size": 0.06, "shards": 28, "seconds": 0.9, "gain": 0.8},
+    "serve": {"synth": "tone", "freq": 880, "seconds": 0.07, "wave": 3, "gain": 0.4},
+    "lost": {"synth": "tone", "freq": 196, "seconds": 0.45, "wave": 2, "release": 0.3, "gain": 0.45},
+    "level": {"synth": "tone", "freq": 1320, "seconds": 0.25, "wave": 0, "release": 0.2, "gain": 0.45},
+}
+
+
+def sound(name):
+    return f"sounds/{name}.synth.json"
+
 
 # Level layouts, top row first; "." is a gap.
 LAYOUTS = {
@@ -131,7 +154,9 @@ def brick_components(kind):
         mat(b["material"]),
         {"type": "collider", "shape": {"shape": "from_cad"}},
         {"type": "rigid_body", "kind": "static"},
-        graph("brick", hits=b["hits"], points=b["points"], shards=b["shards"], struck=0),
+        # Heard from where the brick sits, panned across the table.
+        {"type": "audio_source", "clip": sound(b["sound"] + "-hit"), "spatial": True, "min_distance": 1.5, "max_distance": 20.0},
+        graph("brick", hits=b["hits"], points=b["points"], shards=b["shards"], struck=0, break_sound=sound(b["sound"] + "-break")),
     ]
 
 
@@ -184,7 +209,8 @@ def prefabs():
                         mat("ball-bearing"),
                         {"type": "collider", "shape": {"shape": "sphere", "radius": BALL_R}, "restitution": 1.0, "friction": 0.0},
                         {"type": "rigid_body", "kind": "kinematic"},
-                        ts("ball", speed=0.6, radius=BALL_R),
+                        {"type": "audio_source", "clip": sound("wall"), "spatial": True, "min_distance": 1.5, "max_distance": 20.0},
+                        ts("ball", speed=0.6, radius=BALL_R, wall_sound=sound("wall"), paddle_sound=sound("paddle"), serve_sound=sound("serve")),
                     ],
                 }
             ],
@@ -375,12 +401,14 @@ def brick_graph():
     """A brick counts the hits the ball reports (its `struck` property) against its `hits`.
 
     At zero it breaks once: a glass brick throws `shards` pieces, then the brick tells the rules
-    `brick_broken` with its points and removes itself.
+    `brick_broken` with its points, plays its `break_sound` where it stood and removes itself.
+    A hit it survives plays its own audio source (the material's hit sound).
     """
     g = G("brick")
     g.var("hits", "number", num(1))
     g.var("points", "number", num(10))
     g.var("shards", "number", num(0))
+    g.var("break_sound", "text", text(sound("clay-break")))
     step = g.node("event.step", 0, 0, "Each step: has the ball reported a hit?")
     struck = g.node("object.get_property", 0, 160, name=text("struck"))
     any_hit = g.node("maths.compare", 220, 160, test=text(">"), b=num(0))
@@ -405,6 +433,8 @@ def brick_graph():
     dented = g.node("message.send", 1100, 200, "Still standing: tell the rules", name=text("brick_dented"))
     g.link(broken, "no", dented, "in")
     g.link(set_hits, "value", dented, "data")
+    clunk = g.node("audio.play", 1320, 200, "Its material's hit sound (the brick's audio source)")
+    g.link(dented, "then", clunk, "in")
     once = g.node("flow.do_once", 1100, 0)
     g.link(broken, "yes", once, "in")
     # Glass: scatter shards around the brick's place, each turned at random.
@@ -432,8 +462,13 @@ def brick_graph():
     tell = g.node("message.send", 2200, 0, "Score it", name=text("brick_broken"))
     g.link(repeat, "done", tell, "in")
     g.link(points, "value", tell, "data")
-    gone = g.node("object.despawn", 2420, 0)
-    g.link(tell, "then", gone, "in")
+    break_sound = g.node("variable.get", 2200, 200, name=text("break_sound"))
+    crash = g.node("audio.play_at", 2420, 0, "Breaks: glass shatters, steel rings, clay crumbles")
+    g.link(tell, "then", crash, "in")
+    g.link(break_sound, "value", crash, "clip")
+    g.link(where, "world_position", crash, "position")
+    gone = g.node("object.despawn", 2640, 0)
+    g.link(crash, "then", gone, "in")
     return g.g
 
 
@@ -596,6 +631,8 @@ def files():
     out["graphs/paddle.json"] = paddle_graph()
     for mid, m in material_files().items():
         out[f"materials/{mid}.json"] = m
+    for name, spec in SOUNDS.items():
+        out[f"sounds/{name}.synth.json"] = spec
     return {k: json.dumps(v, indent=1) + "\n" for k, v in out.items()}
 
 

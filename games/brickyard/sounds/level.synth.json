@@ -1,0 +1,8 @@
+{
+ "synth": "tone",
+ "freq": 1320,
+ "seconds": 0.25,
+ "wave": 0,
+ "release": 0.2,
+ "gain": 0.45
+}

@@ -7,7 +7,8 @@
 // `struck` on its behaviour: the brick's Logic Graph (graphs/brick.json) counts its hits and
 // decides when it breaks. Past the paddle the ball is lost: `ball_lost` goes to the rules.
 //
-// Properties: speed (m/s, the rules raise it as bricks break), radius (m).
+// Properties: speed (m/s, the rules raise it as bricks break), radius (m), and its sounds:
+// wall_sound (its audio source: a click off the walls), paddle_sound and serve_sound.
 // Messages in: `ball_reset` (back onto the paddle), `score` (the rules' phase: the ball serves
 // only in `play`, so the press that starts a game on the title or after the end does not serve).
 
@@ -72,6 +73,7 @@ export function onStep(self: Self, dt: number) {
       self.state.vx = speed * Math.sin(a);
       self.state.vy = speed * Math.cos(a);
       self.state.attached = false;
+      audio.play(self, { clip: self.props.serve_sound as string });
       world.send("ball_served", null);
     }
     return;
@@ -96,19 +98,24 @@ export function onStep(self: Self, dt: number) {
   const n = Math.max(1, Math.min(16, Math.ceil(travel / (r * 0.5))));
   const h = dt / n;
   const hit = new Set<number>();
+  let wall = false;
+  let bat = false;
   for (let i = 0; i < n; i++) {
     x += vx * h;
     y += vy * h;
     if (x < -ARENA_HALF_X + r) {
       x = -ARENA_HALF_X + r;
       vx = Math.abs(vx);
+      wall = true;
     } else if (x > ARENA_HALF_X - r) {
       x = ARENA_HALF_X - r;
       vx = -Math.abs(vx);
+      wall = true;
     }
     if (y > ARENA_TOP_Y - r) {
       y = ARENA_TOP_Y - r;
       vy = -Math.abs(vy);
+      wall = true;
     }
     if (paddle && vy < 0) {
       const pp = paddle.position;
@@ -119,6 +126,7 @@ export function onStep(self: Self, dt: number) {
         vy = speed * Math.cos(a);
         y = pp[1] + PADDLE_HALF[1] + r;
         self.state.bounces = num(self.state.bounces, 0) + 1;
+        bat = true;
       }
     }
     for (const b of bricks) {
@@ -152,4 +160,8 @@ export function onStep(self: Self, dt: number) {
   self.state.vx = vx;
   self.state.vy = vy;
   self.position = [x, y, p[2]];
+  // Bounces are heard from where they happen; a faster ball hits a little harder and higher.
+  const lift = 0.85 + 0.25 * Math.min(1, speed / 1.2);
+  if (wall) audio.play(self, { pitch: lift * random.range(0.95, 1.05) });
+  if (bat) audio.play(self, { clip: self.props.paddle_sound as string, pitch: lift, volume: lift });
 }
