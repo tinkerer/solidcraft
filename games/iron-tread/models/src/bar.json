@@ -1,0 +1,46 @@
+{
+ "title": "Iron Tread gauge bar",
+ "generator": "games/tools/build_models.py (iron_tread.bar)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1000,
+    "width": 100,
+    "height": 100,
+    "operation": "new",
+    "corner": [
+     0,
+     -50,
+     -50
+    ],
+    "body_name": "Bar",
+    "name": "Bar"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Bar"
+    ],
+    "material": "ABS Plastic"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Bar"
+    ],
+    "color": "#e0b040",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

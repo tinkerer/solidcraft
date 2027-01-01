@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <meta name="color-scheme" content="dark">
+  <!-- The TypeScript runtime (QuickJS, built for wasm by rquickjs) imports a microsecond clock
+       from its host as env.__rquickjs_host_now_us; the import map supplies it. -->
+  <script type="importmap">{"imports": {"env": "data:text/javascript,export const __rquickjs_host_now_us = () => performance.now() * 1000;"}}</script>
   <title>SolidCraft Player</title>
   <link data-trunk rel="rust" data-bin="solidcraft-player" />
   <style>

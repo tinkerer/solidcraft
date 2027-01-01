@@ -1,0 +1,16 @@
+{
+ "id": "hud-score",
+ "name": "Score gauge",
+ "description": "A driver's gauge bar: flat, glowing.",
+ "cad_material": "ABS Plastic",
+ "surface": {
+  "base_color": "#f2e6c0",
+  "emission": [
+   0.9,
+   0.8,
+   0.5
+  ],
+  "emission_strength": 1.5,
+  "roughness": 1.0
+ }
+}

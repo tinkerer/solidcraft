@@ -1,0 +1,17 @@
+{
+ "id": "shell-brass",
+ "name": "Tracer shell",
+ "description": "A shell in flight: brass with a glowing tracer so it reads at range (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#c9a227",
+  "metallic": 1.0,
+  "roughness": 0.3,
+  "emission": [
+   1.0,
+   0.33,
+   0.05
+  ],
+  "emission_strength": 3.0
+ }
+}

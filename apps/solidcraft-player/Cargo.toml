@@ -27,6 +27,8 @@ native-audio = ["dep:cpal"]
 solidcraft-game-core = { workspace = true }
 # Sound: audio sources, procedural sounds and the mixer (WebAudio plays them on the web)
 solidcraft-game-audio = { workspace = true }
+# TypeScript behaviours (scripts/*.ts) on the embedded script runtime
+solidcraft-game-script = { workspace = true }
 # det: the same transcendental bits on every platform (clippy.toml)
 cad-geom = { workspace = true }
 log = { workspace = true }

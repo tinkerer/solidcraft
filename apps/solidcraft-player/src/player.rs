@@ -9,7 +9,7 @@ use game_core::{GameEvent, System, World};
 use crate::PlayerError;
 use crate::bundle::Bundle;
 use crate::frame::FrameScene;
-use crate::systems::{RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
+use crate::systems::{RustBehaviourRegistry, SystemProvider, TypeScriptProvider, unhandled_behaviours};
 
 /// The most fixed steps one [`Player::advance`] takes (as `game_core::World::advance`).
 pub const MAX_STEPS_PER_ADVANCE: u32 = 8;
@@ -42,10 +42,13 @@ pub struct Player {
 /// The most events kept for the audio director between two frames.
 pub const MAX_AUDIO_EVENTS: usize = 10_000;
 
-/// The providers every player has: the Rust behaviours compiled into it. Hosts add the
-/// Logic Graph, TypeScript and physics providers when those crates are linked in.
+/// The providers every player has: the Rust behaviours compiled into it, then the game's
+/// TypeScript behaviours. Hosts add the Logic Graph and physics providers when those crates
+/// are linked in.
 pub fn default_providers() -> Vec<Box<dyn SystemProvider>> {
-    vec![Box::new(RustBehaviourRegistry::default())]
+    let rust = RustBehaviourRegistry::default();
+    let scripts = TypeScriptProvider::new(&rust);
+    vec![Box::new(rust), Box::new(scripts)]
 }
 
 impl Player {

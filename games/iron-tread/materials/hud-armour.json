@@ -1,0 +1,16 @@
+{
+ "id": "hud-armour",
+ "name": "Armour gauge",
+ "description": "A driver's gauge bar: flat, glowing.",
+ "cad_material": "ABS Plastic",
+ "surface": {
+  "base_color": "#3ccf4e",
+  "emission": [
+   0.05,
+   0.6,
+   0.08
+  ],
+  "emission_strength": 1.5,
+  "roughness": 1.0
+ }
+}

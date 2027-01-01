@@ -1,0 +1,139 @@
+{
+ "title": "Iron Tread arena",
+ "generator": "games/tools/build_models.py (iron_tread.arena)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 160000,
+    "width": 160000,
+    "height": 500,
+    "operation": "new",
+    "corner": [
+     -80000,
+     -80000,
+     -500
+    ],
+    "body_name": "Ground",
+    "name": "Ground"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 162000,
+    "width": 1000,
+    "height": 2000,
+    "operation": "new",
+    "corner": [
+     -81000,
+     80000,
+     0
+    ],
+    "body_name": "Wall N",
+    "name": "Wall N"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 162000,
+    "width": 1000,
+    "height": 2000,
+    "operation": "new",
+    "corner": [
+     -81000,
+     -81000,
+     0
+    ],
+    "body_name": "Wall S",
+    "name": "Wall S"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1000,
+    "width": 160000,
+    "height": 2000,
+    "operation": "new",
+    "corner": [
+     80000,
+     -80000,
+     0
+    ],
+    "body_name": "Wall E",
+    "name": "Wall E"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1000,
+    "width": 160000,
+    "height": 2000,
+    "operation": "new",
+    "corner": [
+     -81000,
+     -80000,
+     0
+    ],
+    "body_name": "Wall W",
+    "name": "Wall W"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Ground",
+     "Wall N",
+     "Wall S",
+     "Wall E",
+     "Wall W"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Ground"
+    ],
+    "color": "#6f6a57",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Wall N",
+     "Wall S",
+     "Wall E",
+     "Wall W"
+    ],
+    "color": "#9a968c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}
