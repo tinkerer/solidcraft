@@ -125,13 +125,14 @@ For other crates:
   2. Go to ASSEMBLE › MOTION › New Game from Design (or New Game), or run
      `game.new {"template": "starter"}` from the command palette or the control channel.
   3. To move a view into its own OS window, use "In its own window" on the workspace bar.
-- **Browser:** <https://propanes-vm-sc.myworkbench.ai/game/editor/>
+- **Browser (not deployed yet):** once the web build is deployed, at
+  <https://propanes-vm-sc.myworkbench.ai/game/editor/>:
   1. Run New Game.
   2. Use "In its own window" on each view. This opens `?window=<view>&session=<id>`; allow pop-ups.
   3. Edit in one window (select, rename, move with the gizmo, change a component) and see the other
      windows follow.
 - **Tests:**
-  - `cargo test -p solidcraft-engine game_tests`: the commands, two windows over queued frames, and
+  - `cargo test -p solidcraft-engine cmd::game`: the commands, two windows over queued frames, and
     the starter's behaviours.
   - `cargo test -p solidcraft-ui-egui game_workspace`: the views, a joined window's edit reaching
     the host window, the gizmo, the graph canvas's file edits, the Game View running, and hostile
@@ -145,7 +146,17 @@ For other crates:
 - 2027-01-01: the Game workspace in ui-egui, with the three views, desktop windows and browser
   windows.
 - 2027-01-01: the TypeScript editor widget in game-editor.
-- 2027-01-01: the web build deployed to `/game/editor/`.
+- 2027-01-01: the workspace is laid out in the part of the window that the ribbon, the Browser and
+  the History leave free. Before this, the ribbon covered the bar and the views ran past the
+  window's right edge.
+
+## What's left
+
+- The web build: `cargo check -p solidcraft-web --target wasm32-unknown-unknown`, then a trunk
+  build into `/game/editor/`, and browser screenshots of the three windows following one another.
+  Queued behind the VM's one-build-at-a-time lock, so not done in this pass.
+- Merge `game/editor-app` into `feat/game-engine` (the integrator).
+- Opening a game folder or `.scgame` from a file picker (see the open questions below).
 
 ## Needs from others
 
