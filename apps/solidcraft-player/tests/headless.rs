@@ -39,3 +39,16 @@ fn bad_input_fails_with_a_message() {
     assert!(!ok);
     assert!(err.contains("--headless"), "{err}");
 }
+
+#[test]
+fn exported_demo_plays_from_its_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("demo").to_string_lossy().into_owned();
+    let (ok, _, err) = player(&["--export-demo", &path]);
+    assert!(ok, "{err}");
+    let manifest = std::fs::read_to_string(dir.path().join("demo/player.json")).unwrap();
+    assert!(solidcraft_player::bundle::WebManifest::from_json(&manifest).is_ok());
+    let (ok, r, err) = player(&[&path, "--headless", "--frames", "2"]);
+    assert!(ok, "{err}");
+    assert_eq!(r["draws"], 3);
+}

@@ -127,7 +127,8 @@ usage: solidcraft-player [GAME] [--scene NAME] [--headless] [--frames N] [--hold
   --headless    no window: step the game and print a JSON report
   --frames N    fixed steps a headless run takes (default 60)
   --hold B      hold input binding B (key:W, mouse:left, pad:south) in a headless run,
-                throughout or from frame FROM until frame UNTIL (key:Space@10..20)";
+                throughout or from frame FROM until frame UNTIL (key:Space@10..20)
+  --export-demo DIR  write the built-in demo as a game folder (with a web player.json) and exit";
 
 /// The command line.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -138,6 +139,8 @@ pub struct Options {
     pub frames: u64,
     pub holds: Vec<Hold>,
     pub help: bool,
+    /// Write the demo game folder here and exit.
+    pub export_demo: Option<String>,
 }
 
 impl Options {
@@ -157,6 +160,7 @@ impl Options {
                     frames_given = true;
                 }
                 "--hold" => o.holds.push(Hold::parse(&value("--hold")?)?),
+                "--export-demo" => o.export_demo = Some(value("--export-demo")?),
                 flag if flag.starts_with("--") => return Err(PlayerError::Usage(format!("unknown option {flag}\n{USAGE}"))),
                 game => {
                     if o.game.is_some() {

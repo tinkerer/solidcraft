@@ -36,6 +36,9 @@ fn native_main(args: Vec<String>) -> Result<(), solidcraft_player::PlayerError> 
         let _ = writeln!(std::io::stdout(), "{}", solidcraft_player::headless::USAGE);
         return Ok(());
     }
+    if let Some(dir) = &opts.export_demo {
+        return solidcraft_player::demo::export(std::path::Path::new(dir));
+    }
     let bundle = match &opts.game {
         Some(path) => Bundle::load_path(std::path::Path::new(path))?,
         None => solidcraft_player::demo::demo_bundle()?,

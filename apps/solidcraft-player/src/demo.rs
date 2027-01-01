@@ -145,3 +145,20 @@ pub fn demo_game() -> Game {
 pub fn demo_bundle() -> Result<Bundle, PlayerError> {
     Bundle::new(demo_game(), vec![cube_model()], "built-in demo")
 }
+
+/// Writes the demo as a game folder (`game.json`, `baked/cube.json`) with a `player.json` for
+/// the web player beside them: a sample of the layout the build step writes.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn export(dir: &std::path::Path) -> Result<(), PlayerError> {
+    let err = |p: &std::path::Path, e: std::io::Error| PlayerError::Read { path: p.display().to_string(), message: e.to_string() };
+    let baked = dir.join("baked");
+    std::fs::create_dir_all(&baked).map_err(|e| err(&baked, e))?;
+    let game = demo_game().to_json()?;
+    let model = serde_json::to_string(&cube_model()).map_err(|e| PlayerError::Bundle(e.to_string()))?;
+    let manifest = crate::bundle::WebManifest { game: Some("game.json".into()), baked: vec!["baked/cube.json".into()], ..Default::default() };
+    let manifest = serde_json::to_string_pretty(&manifest).map_err(|e| PlayerError::Bundle(e.to_string()))?;
+    for (path, text) in [(dir.join("game.json"), game), (baked.join("cube.json"), model), (dir.join("player.json"), manifest)] {
+        std::fs::write(&path, text).map_err(|e| err(&path, e))?;
+    }
+    Ok(())
+}
