@@ -320,7 +320,7 @@ mod baking {
         assert_eq!(part.convex_hulls[0].len(), 8);
         // Normals are unit and point away from the centre.
         for (p, n) in part.mesh.positions.iter().zip(&part.mesh.normals) {
-            let len = n.iter().map(|v| (*v as f64).powi(2)).sum::<f64>().sqrt();
+            let len = n.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>().sqrt();
             assert!((len - 1.0).abs() < 1e-5);
             let out: f64 = (0..3).map(|k| (p[k] as f64 - c[k]) * n[k] as f64).sum();
             assert!(out > 0.0);

@@ -55,7 +55,7 @@ pub fn mouse_binding(button: i16) -> Option<&'static str> {
 }
 
 /// Standard-layout gamepad buttons by index (the Gamepad API's "standard" mapping).
-pub const PAD_BUTTONS: [&str; 17] = [
+pub const PAD_BUTTONS: &[&str] = &[
     "pad:south",
     "pad:east",
     "pad:west",
