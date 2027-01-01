@@ -265,6 +265,33 @@ fn profile(host: &Arc<Mutex<HostState>>, limits: TsLimits) -> TsProfile {
             };
             with_ctx(h, |c| c.apply_impulse(target, impulse, point).map(|()| Json::Null).map_err(failed))
         }),
+        ("__game.audioPlay", |h, a| {
+            sender(h, a, "audio.play")?;
+            let target = opt_id_arg(a, 1, "audio.play")?;
+            let options = a.get(2).cloned().unwrap_or(Json::Null);
+            with_ctx(h, |c| c.play_sound(target, options).map(|()| Json::Null).map_err(failed))
+        }),
+        ("__game.audioPlayAt", |h, a| {
+            sender(h, a, "audio.playAt")?;
+            let clip = str_arg(a, 1, "audio.playAt")?.to_owned();
+            let at = vec3_arg(a.get(2), "audio.playAt")?;
+            let options = a.get(3).cloned().unwrap_or(Json::Null);
+            with_ctx(h, |c| c.play_sound_at(&clip, at, options).map(|()| Json::Null).map_err(failed))
+        }),
+        ("__game.audioStop", |h, a| {
+            sender(h, a, "audio.stop")?;
+            let target = opt_id_arg(a, 1, "audio.stop")?;
+            let channel = a.get(2).and_then(Json::as_str).map(str::to_owned);
+            with_ctx(h, |c| c.stop_sound(target, channel.as_deref()).map(|()| Json::Null).map_err(failed))
+        }),
+        ("__game.audioSet", |h, a| {
+            sender(h, a, "audio.setParam")?;
+            let target = opt_id_arg(a, 1, "audio.setParam")?;
+            let name = str_arg(a, 2, "audio.setParam")?.to_owned();
+            let value = a.get(3).and_then(Json::as_f64).ok_or_else(|| HostError::failed("audio.setParam: the value must be a number"))?;
+            let channel = a.get(4).and_then(Json::as_str).map(str::to_owned);
+            with_ctx(h, |c| c.set_sound_param(target, &name, value, channel.as_deref()).map(|()| Json::Null).map_err(failed))
+        }),
         ("__game.action", |h, a| {
             let name = str_arg(a, 0, "input.action")?;
             with_ctx(h, |c| Ok(json!(c.action(name))))

@@ -110,6 +110,13 @@
   g.physics = {
     applyImpulse: (o: any, impulse: number[], point?: number[]) => h.impulse(current, idOf(o), impulse, point === undefined ? null : point),
   };
+  const opt = (v: any): any => (v === undefined ? null : v);
+  g.audio = {
+    play: (o?: any, options?: any) => h.audioPlay(current, idOf(o), opt(options)),
+    playAt: (clip: string, at: number[], options?: any) => h.audioPlayAt(current, clip, at, opt(options)),
+    stop: (o?: any, channel?: string) => h.audioStop(current, idOf(o), opt(channel)),
+    setParam: (o: any, name: string, value: number, channel?: string) => h.audioSet(current, idOf(o), name, value, opt(channel)),
+  };
   const time = { dt: 0, now: 0, frame: 0 };
   g.time = time;
   g.random = {

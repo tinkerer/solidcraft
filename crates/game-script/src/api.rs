@@ -5,9 +5,16 @@ use serde_json::{Map, Value as Json, json};
 use solidcraft_game_core::{Component, GameError, GameEvent, ObjectId, Transform, Vec3, World};
 
 /// Message names that belong to the engine: they go to their systems, not to `onMessage`.
-pub const ENGINE_MESSAGE_PREFIXES: &[&str] = &["physics.", "script."];
+pub const ENGINE_MESSAGE_PREFIXES: &[&str] = &["audio.", "physics.", "script."];
 /// The message the physics bridge reads to push a body (see the scripting wiki page).
 pub const IMPULSE_MESSAGE: &str = "physics.impulse";
+/// The messages the audio director reads (see the audio wiki page): play, stop and set a
+/// sound's parameter.
+pub const AUDIO_PLAY: &str = "audio.play";
+pub const AUDIO_STOP: &str = "audio.stop";
+pub const AUDIO_SET: &str = "audio.set";
+/// The options `audio.play` takes.
+pub const AUDIO_PLAY_OPTIONS: &[&str] = &["channel", "clip", "loop", "pitch", "volume"];
 /// The message a behaviour's error is reported with, for the Game View's console.
 pub const ERROR_MESSAGE: &str = "script.error";
 /// The most messages one step may queue for single objects.
@@ -228,7 +235,7 @@ impl<'a> BehaviourCtx<'a> {
     /// [`GameEvent::Message`].
     pub fn send(&mut self, name: &str, data: Json, to: Option<ObjectId>) -> Result<(), GameError> {
         if is_engine_message(name) {
-            return Err(GameError::Invalid(format!("the message name {name:?} belongs to the engine (physics., script.)")));
+            return Err(GameError::Invalid(format!("the message name {name:?} belongs to the engine (audio., physics., script.)")));
         }
         let from = Some(self.me);
         match to {
@@ -267,6 +274,51 @@ impl<'a> BehaviourCtx<'a> {
         self.world.input.action_pressed(&self.world.game.input, name)
     }
 
+    /// Plays a sound on `target` (default: this object): its `audio_source`, or the options'
+    /// `clip` (`{"clip", "volume", "pitch", "loop", "channel"}`, each optional). It goes to the
+    /// audio director as an [`AUDIO_PLAY`] event.
+    pub fn play_sound(&mut self, target: Option<ObjectId>, options: Json) -> Result<(), GameError> {
+        let target = target.unwrap_or(self.me);
+        if !self.exists(target) {
+            return Err(GameError::NoObject(target));
+        }
+        let mut data = sound_options(options)?;
+        data.insert("object".into(), json!(target.0));
+        self.world.emit(GameEvent::Message { name: AUDIO_PLAY.to_owned(), from: Some(self.me), data: Json::Object(data) });
+        Ok(())
+    }
+
+    /// Plays `clip` once at a point in the scene, heard from there.
+    pub fn play_sound_at(&mut self, clip: &str, at: Vec3, options: Json) -> Result<(), GameError> {
+        if !at.iter().all(|v| v.is_finite()) {
+            return Err(GameError::NotFinite { field: "at" });
+        }
+        let mut data = sound_options(options)?;
+        data.insert("clip".into(), json!(clip));
+        data.insert("at".into(), json!(at));
+        self.world.emit(GameEvent::Message { name: AUDIO_PLAY.to_owned(), from: Some(self.me), data: Json::Object(data) });
+        Ok(())
+    }
+
+    /// Stops `target`'s sounds (default: this object's), or only those on `channel`.
+    pub fn stop_sound(&mut self, target: Option<ObjectId>, channel: Option<&str>) -> Result<(), GameError> {
+        let target = target.unwrap_or(self.me);
+        let data = json!({"object": target.0, "channel": channel});
+        self.world.emit(GameEvent::Message { name: AUDIO_STOP.to_owned(), from: Some(self.me), data });
+        Ok(())
+    }
+
+    /// Changes a playing sound: `volume`, `pitch`, or a procedural engine's `rpm` and `load`.
+    pub fn set_sound_param(&mut self, target: Option<ObjectId>, param: &str, value: f64, channel: Option<&str>) -> Result<(), GameError> {
+        if !value.is_finite() {
+            return Err(GameError::NotFinite { field: "value" });
+        }
+        let target = target.unwrap_or(self.me);
+        let data = json!({"object": target.0, "param": param, "value": value, "channel": channel});
+        self.world.emit(GameEvent::Message { name: AUDIO_SET.to_owned(), from: Some(self.me), data });
+        Ok(())
+    }
+
     /// 0 <= x < 1 from the game's seeded stream.
     pub fn random(&mut self) -> f64 {
         self.shared.rng.next_f64()
@@ -276,4 +328,22 @@ impl<'a> BehaviourCtx<'a> {
     pub fn random_range(&mut self, lo: f64, hi: f64) -> f64 {
         lo + (hi - lo) * self.random()
     }
+}
+
+/// `audio.play`'s options: an object (or nothing) with only the known keys, numbers finite.
+fn sound_options(options: Json) -> Result<Map<String, Json>, GameError> {
+    let map = match options {
+        Json::Null => Map::new(),
+        Json::Object(m) => m,
+        _ => return Err(GameError::Invalid("audio options must be an object".into())),
+    };
+    for (k, v) in &map {
+        if !AUDIO_PLAY_OPTIONS.contains(&k.as_str()) {
+            return Err(GameError::Invalid(format!("audio.play has no option {k:?} (it has {})", AUDIO_PLAY_OPTIONS.join(", "))));
+        }
+        if v.is_number() && !v.as_f64().is_some_and(f64::is_finite) {
+            return Err(GameError::NotFinite { field: "audio option" });
+        }
+    }
+    Ok(map)
 }

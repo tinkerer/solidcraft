@@ -124,11 +124,48 @@ interface Random {
   int(lo: number, hi: number): number;
 }
 
+/** What `audio.play` may change from the object's `audio_source`. */
+interface PlayOptions {
+  /**
+   * A sound in the game's `sounds/` folder (`boom.wav`, `engine.synth.json`) or a procedural one
+   * (`synth:impact?hardness=0.9&size=0.3`). Default: the object's `audio_source` clip.
+   */
+  clip?: string;
+  /** Multiplies the source's volume (0..4). */
+  volume?: number;
+  /** Multiplies the source's pitch: 2 is an octave up. */
+  pitch?: number;
+  /** Loop it (a looping sound replaces the one already on its channel). */
+  loop?: boolean;
+  /** Sounds on different channels of one object are started, stopped and changed separately. */
+  channel?: string;
+}
+
+/**
+ * Sound. Objects play their `audio_source`; spatial sounds are heard from where the object is,
+ * relative to the highest-priority camera. Procedural sounds (`synth:engine`, `synth:impact`,
+ * `synth:click`, `synth:shatter`, `synth:boom`, `synth:tone`) need no files.
+ */
+interface Audio {
+  /** Plays a sound on an object (default: this one): its `audio_source`, or `options.clip`. */
+  play(object?: GameObject | number | null, options?: PlayOptions): void;
+  /** Plays a clip once at a point in the scene. */
+  playAt(clip: string, position: Vec3, options?: PlayOptions): void;
+  /** Stops an object's sounds (default: this one's), or only those on `channel`. */
+  stop(object?: GameObject | number | null, channel?: string): void;
+  /**
+   * Changes a playing sound: `volume`, `pitch`, or a procedural engine's `rpm` and `load`
+   * (relative to the values it was made with).
+   */
+  setParam(object: GameObject | number | null, name: string, value: number, channel?: string): void;
+}
+
 declare const world: World;
 declare const input: Input;
 declare const physics: Physics;
 declare const time: Time;
 declare const random: Random;
+declare const audio: Audio;
 
 /** The hooks a behaviour module may export. Every one is optional. */
 interface BehaviourHooks {

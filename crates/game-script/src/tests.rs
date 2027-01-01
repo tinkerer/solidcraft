@@ -492,9 +492,24 @@ fn module_exports_are_blanked_in_place() {
 
 #[test]
 fn game_d_ts_declares_the_whole_api() {
-    for name in
-        ["world", "input", "physics", "time", "random", "onStart", "onStep", "onCollision", "onMessage", "applyImpulse", "spawn", "despawn", "send"]
-    {
+    for name in [
+        "world",
+        "input",
+        "physics",
+        "time",
+        "random",
+        "audio",
+        "onStart",
+        "onStep",
+        "onCollision",
+        "onMessage",
+        "applyImpulse",
+        "spawn",
+        "despawn",
+        "send",
+        "playAt",
+        "setParam",
+    ] {
         assert!(GAME_D_TS.contains(name), "{name}");
     }
     // The shipped copy in the docs is the same file.
@@ -600,4 +615,54 @@ export function onStep(self: Self, dt: number) {
     // The last brick's message may still be on its way (messages arrive the next step).
     assert!(score == 10 * broken || score == 10 * (broken - 1), "score {score}, broken {broken}");
     assert_eq!(props.get("lost").and_then(Json::as_u64).unwrap_or(0), 0, "the autopilot paddle never misses");
+}
+
+const NOISY: &str = r#"
+export function onStart(self: Self) {
+  audio.play(self, { clip: "synth:click", volume: 0.5, channel: "ui" });
+  audio.play();
+  audio.playAt("synth:boom", [1, 2, 3]);
+  audio.setParam(self, "rpm", 1500);
+  audio.stop(self, "ui");
+  const tries: Array<() => void> = [
+    () => { audio.play(self, { bogus: 1 } as any); },
+    () => { audio.play(self, 5 as any); },
+    () => { audio.play(99999); },
+    () => { audio.playAt("synth:boom", [NaN, 0, 0] as any); },
+    () => { audio.setParam(self, "volume", "loud" as any); },
+    () => { audio.setParam(self, "volume", Infinity); },
+    () => { world.send("audio.play", {}); },
+  ];
+  let n = 0;
+  for (const t of tries) { try { t(); } catch (e) { n++; } }
+  self.state.failed = n;
+}
+"#;
+
+#[test]
+fn ts_audio_calls_send_audio_requests_and_refuse_bad_ones() {
+    let mut w = world(vec![GameObject::new(ObjectId(1), "Tank").with(ts("scripts/noisy.ts", json!({})))]);
+    let mut sys = ScriptSystem::new(BehaviourRegistry::new());
+    sys.add_script("scripts/noisy.ts", NOISY);
+    step(&mut w, &mut sys, 1);
+    assert!(sys.errors().is_empty(), "{:?}", sys.errors());
+    assert_eq!(sys.ts_state(ObjectId(1), 0), Some(&json!({"failed": 7})));
+    let sent: Vec<(String, Json)> = w
+        .drain_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            GameEvent::Message { name, data, from: Some(ObjectId(1)) } if name.starts_with("audio.") => Some((name, data)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        sent,
+        vec![
+            (AUDIO_PLAY.to_owned(), json!({"clip": "synth:click", "volume": 0.5, "channel": "ui", "object": 1})),
+            (AUDIO_PLAY.to_owned(), json!({"object": 1})),
+            (AUDIO_PLAY.to_owned(), json!({"clip": "synth:boom", "at": [1.0, 2.0, 3.0]})),
+            (AUDIO_SET.to_owned(), json!({"object": 1, "param": "rpm", "value": 1500.0, "channel": null})),
+            (AUDIO_STOP.to_owned(), json!({"object": 1, "channel": "ui"})),
+        ]
+    );
 }
