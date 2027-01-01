@@ -7904,6 +7904,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "solidcraft-player"
+version = "0.79.0"
+dependencies = [
+ "cad-geom",
+ "js-sys",
+ "log",
+ "pollster 0.4.0",
+ "serde",
+ "serde_json",
+ "solidcraft-game-core",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "wgpu",
+ "winit",
+ "zip",
+]
+
+[[package]]
 name = "solidcraft-profile"
 version = "0.79.0"
 dependencies = [

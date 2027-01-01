@@ -1,0 +1,12 @@
+# The web player. Build with: trunk build --release   (from apps/solidcraft-player)
+# The output is a static folder: index.html, the wasm and its script. Put a player.json (or a
+# .scgame and ?game=URL) beside it to play a game; with neither it plays the built-in demo.
+[build]
+target = "index.html"
+dist = "../../dist/player"
+public_url = "./"
+filehash = true
+
+[serve]
+addresses = ["127.0.0.1"]
+port = 8782
