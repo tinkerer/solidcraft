@@ -69,7 +69,9 @@ impl FrameScene {
         let mut light: Option<FrameLight> = None;
         for o in &scene.objects {
             let Some(&(t, true)) = world.get(&o.id) else { continue };
-            let color = object_color(o);
+            let color = params_color(o).unwrap_or_else(|| object_color(o));
+            // Parts moved by the object's joints, when it has them.
+            let posed = game_core::Joints::read(o).ok().flatten();
             for c in &o.components {
                 match c {
                     Component::CadModel(cad) => {
@@ -79,8 +81,10 @@ impl FrameScene {
                             }
                             continue;
                         };
+                        let placed = posed.as_ref().and_then(|j| bundle.model_for(&cad.design).map(|m| j.part_transforms(m)));
                         for (i, part) in bundle.parts_for(cad) {
-                            draws.push(Draw { object: o.id, model: key.to_owned(), part: i, transform: t.mul(&part.transform), color });
+                            let at = placed.as_ref().and_then(|p| p.get(&part.path)).copied().unwrap_or(part.transform);
+                            draws.push(Draw { object: o.id, model: key.to_owned(), part: i, transform: t.mul(&at), color });
                         }
                     }
                     Component::Camera(cam) => cameras.push((cam.priority, o.id, cam)),
@@ -153,6 +157,14 @@ pub fn object_color(o: &game_core::GameObject) -> [f32; 4] {
         Some(Component::Material(m)) => parse_hex(&m.id).unwrap_or_else(|| palette(&m.id)),
         _ => [0.78, 0.79, 0.81, 1.0],
     }
+}
+
+/// The `base_color` an animation's material track wrote (`material_params`), if any.
+pub fn params_color(o: &game_core::GameObject) -> Option<[f32; 4]> {
+    let Some(Component::Custom { data, .. }) = o.component(game_core::animation::MATERIAL_PARAMS_KIND) else { return None };
+    let v = data.get("base_color")?.as_array()?;
+    let c = |i: usize, d: f64| v.get(i).and_then(serde_json::Value::as_f64).filter(|x| x.is_finite()).unwrap_or(d).clamp(0.0, 1.0) as f32;
+    (v.len() >= 3).then(|| [c(0, 0.0), c(1, 0.0), c(2, 0.0), c(3, 1.0)])
 }
 
 pub fn parse_hex(s: &str) -> Option<[f32; 4]> {

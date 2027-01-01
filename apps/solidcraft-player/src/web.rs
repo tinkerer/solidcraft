@@ -8,6 +8,11 @@
 //!
 //! The canvas carries `data-frames`, `data-steps`, `data-draws` and `data-objects` (updated
 //! every frame), so a test can tell the game runs without reading pixels.
+//!
+//! When the scene has animation clips on the timeline, the page's `#timeline` bar shows: a play
+//! button, a slider that scrubs (the game pauses while it is dragged) and the time, with the
+//! latest HUD text above; the canvas then carries `data-timeline` (seconds). The player's keys
+//! (P, `.`, `,`, `[`, `]`, Home, End; `Player::host_key`) work when the game does not bind them.
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -124,8 +129,55 @@ async fn load_bundle() -> Result<(Bundle, Option<String>), PlayerError> {
     Ok((Bundle::from_texts(&game_json, &baked, game_url)?, manifest.scene))
 }
 
+/// The page's timeline bar.
+struct TimelineBar {
+    root: web_sys::Element,
+    scrub: web_sys::HtmlInputElement,
+    time: web_sys::Element,
+    play: web_sys::Element,
+    hud: web_sys::Element,
+    /// The slider is being dragged, and whether the game was playing before.
+    dragging: Option<bool>,
+}
+
+impl TimelineBar {
+    fn find(document: &web_sys::Document) -> Option<TimelineBar> {
+        let get = |id: &str| document.get_element_by_id(id);
+        Some(TimelineBar {
+            root: get("timeline")?,
+            scrub: get("tl-scrub")?.dyn_into().ok()?,
+            time: get("tl-time")?,
+            play: get("tl-play")?,
+            hud: get("hud")?,
+            dragging: None,
+        })
+    }
+
+    fn show(&self, player: &Player) {
+        let Some(tl) = player.timeline() else {
+            let _ = self.root.set_attribute("hidden", "");
+            return;
+        };
+        let _ = self.root.remove_attribute("hidden");
+        self.scrub.set_max(&format!("{}", tl.length.max(0.001)));
+        if self.dragging.is_none() {
+            self.scrub.set_value(&format!("{}", tl.time));
+        }
+        self.time.set_text_content(Some(&format!("{:.2} / {:.2} s", tl.time, tl.length)));
+        let (label, glyph) = if player.paused { ("Play", "\u{25B6}") } else { ("Pause", "\u{275A}\u{275A}") };
+        if self.play.text_content().as_deref() != Some(glyph) {
+            self.play.set_text_content(Some(glyph));
+            let _ = self.play.set_attribute("aria-label", label);
+        }
+        if self.hud.text_content().as_deref() != Some(player.hud.as_str()) {
+            self.hud.set_text_content(Some(&player.hud));
+        }
+    }
+}
+
 struct State {
     player: Player,
+    timeline: Option<TimelineBar>,
     canvas: web_sys::HtmlCanvasElement,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
@@ -190,6 +242,7 @@ async fn run() -> Result<(), PlayerError> {
 
     let state = Rc::new(RefCell::new(State {
         player,
+        timeline: TimelineBar::find(&document),
         canvas: canvas.clone(),
         surface,
         device,
@@ -245,6 +298,16 @@ fn listen(window: &web_sys::Window, canvas: &web_sys::HtmlCanvasElement, state: 
             if e.repeat() {
                 return;
             }
+            if down && !bound {
+                match st.player.host_key(&binding) {
+                    Ok(true) => {
+                        e.prevent_default();
+                        return;
+                    }
+                    Ok(false) => {}
+                    Err(err) => log_error(&format!("the game stopped: {err}")),
+                }
+            }
             if down {
                 st.held.press(&mut st.player.world.input, &binding);
             } else {
@@ -288,9 +351,57 @@ fn listen(window: &web_sys::Window, canvas: &web_sys::HtmlCanvasElement, state: 
     });
     on(canvas, "pointermove", moved.as_ref())?;
     moved.forget();
+    listen_timeline(state)?;
     let menu = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| e.prevent_default());
     on(canvas, "contextmenu", menu.as_ref())?;
     menu.forget();
+    Ok(())
+}
+
+/// The timeline bar: the play button toggles pause; dragging the slider pauses the game and
+/// seeks as it moves; letting go resumes it if it was playing.
+fn listen_timeline(state: &Rc<RefCell<State>>) -> Result<(), PlayerError> {
+    let Ok(st) = state.try_borrow() else { return Ok(()) };
+    let Some(bar) = &st.timeline else { return Ok(()) };
+    let (play, scrub): (web_sys::EventTarget, web_sys::EventTarget) = (bar.play.clone().into(), bar.scrub.clone().into());
+    drop(st);
+    let on = |target: &web_sys::EventTarget, name: &str, f: &JsValue| {
+        target.add_event_listener_with_callback(name, f.unchecked_ref()).map_err(js_err("listening to the timeline"))
+    };
+    let s = Rc::clone(state);
+    let click = Closure::<dyn FnMut(web_sys::Event)>::new(move |_e: web_sys::Event| {
+        if let Ok(mut st) = s.try_borrow_mut() {
+            st.player.paused = !st.player.paused;
+        }
+    });
+    on(&play, "click", click.as_ref())?;
+    click.forget();
+    let s = Rc::clone(state);
+    let input = Closure::<dyn FnMut(web_sys::Event)>::new(move |_e: web_sys::Event| {
+        let Ok(mut st) = s.try_borrow_mut() else { return };
+        let st = &mut *st;
+        let Some(bar) = st.timeline.as_mut() else { return };
+        if bar.dragging.is_none() {
+            bar.dragging = Some(!st.player.paused);
+            st.player.paused = true;
+        }
+        let t = bar.scrub.value().parse::<f64>().unwrap_or(0.0);
+        if let Err(e) = st.player.seek(t) {
+            log_error(&format!("seeking: {e}"));
+        }
+    });
+    on(&scrub, "input", input.as_ref())?;
+    input.forget();
+    let s = Rc::clone(state);
+    let change = Closure::<dyn FnMut(web_sys::Event)>::new(move |_e: web_sys::Event| {
+        let Ok(mut st) = s.try_borrow_mut() else { return };
+        let st = &mut *st;
+        if let Some(was_playing) = st.timeline.as_mut().and_then(|b| b.dragging.take()) {
+            st.player.paused = !was_playing;
+        }
+    });
+    on(&scrub, "change", change.as_ref())?;
+    change.forget();
     Ok(())
 }
 
@@ -368,5 +479,11 @@ impl State {
         let _ = c.set_attribute("data-steps", &self.steps.to_string());
         let _ = c.set_attribute("data-draws", &draws.to_string());
         let _ = c.set_attribute("data-objects", &self.player.world.scene.objects.len().to_string());
+        if let Some(bar) = &self.timeline {
+            bar.show(&self.player);
+        }
+        if let Some(tl) = self.player.timeline() {
+            let _ = c.set_attribute("data-timeline", &format!("{:.3}", tl.time));
+        }
     }
 }

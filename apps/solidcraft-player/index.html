@@ -14,11 +14,28 @@
       border-radius: 6px; background: rgba(20, 23, 30, 0.9); max-width: 80vw; text-align: center; }
     #status.hidden { display: none; }
     #status.error { color: #ffb4a8; }
+    #timeline { position: fixed; left: 12px; right: 12px; bottom: 12px; padding: 8px 12px; border-radius: 6px;
+      background: rgba(20, 23, 30, 0.88); display: flex; flex-direction: column; gap: 6px; }
+    #timeline[hidden] { display: none; }
+    #timeline .bar { display: flex; align-items: center; gap: 10px; }
+    #tl-play { width: 34px; height: 28px; border: 0; border-radius: 4px; background: #2b3140; color: #d8dce4; font-size: 14px; cursor: pointer; }
+    #tl-scrub { flex: 1; accent-color: #6aa0ff; }
+    #tl-time { font-variant-numeric: tabular-nums; min-width: 9em; text-align: right; }
+    #hud { min-height: 1.4em; }
+    #hud:empty { display: none; }
   </style>
 </head>
 <body>
   <canvas id="player" tabindex="0"></canvas>
   <div id="status">Loading…</div>
+  <div id="timeline" hidden>
+    <div id="hud"></div>
+    <div class="bar">
+      <button id="tl-play" type="button" aria-label="Pause">&#10074;&#10074;</button>
+      <input id="tl-scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Timeline">
+      <span id="tl-time">0.00 / 0.00 s</span>
+    </div>
+  </div>
   <noscript>The SolidCraft Player needs JavaScript and WebAssembly.</noscript>
 </body>
 </html>

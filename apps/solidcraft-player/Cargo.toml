@@ -48,7 +48,7 @@ js-sys = { workspace = true }
 web-sys = { workspace = true, features = [
     "console", "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "Location", "Navigator", "Performance",
     "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "FocusEvent", "Response", "RequestInit", "Headers",
-    "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url",
+    "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url", "HtmlInputElement",
 ] }
 
 [dev-dependencies]

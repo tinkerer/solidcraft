@@ -3,12 +3,13 @@
 //! and real time, and draw [`Player::frame_scene`].
 use std::collections::BTreeMap;
 
+use game_core::animation::{self, HUD_MESSAGE, Timeline};
 use game_core::{GameEvent, System, World};
 
 use crate::PlayerError;
 use crate::bundle::Bundle;
 use crate::frame::FrameScene;
-use crate::systems::{RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
+use crate::systems::{AnimationProvider, RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
 
 /// The most fixed steps one [`Player::advance`] takes (as `game_core::World::advance`).
 pub const MAX_STEPS_PER_ADVANCE: u32 = 8;
@@ -32,13 +33,19 @@ pub struct Player {
     pub event_counts: BTreeMap<String, u64>,
     /// The last [`RECENT_EVENTS`] events, oldest first.
     pub recent: Vec<GameEvent>,
+    /// The latest HUD text an animation clip showed (empty: none).
+    pub hud: String,
 }
 
-/// The providers every player has: the Rust behaviours compiled into it. Hosts add the
-/// Logic Graph, TypeScript and physics providers when those crates are linked in.
+/// The providers every player has: the Rust behaviours compiled into it, then animation clips
+/// and joints. Hosts add the Logic Graph, TypeScript and physics providers when those crates are
+/// linked in.
 pub fn default_providers() -> Vec<Box<dyn SystemProvider>> {
-    vec![Box::new(RustBehaviourRegistry::default())]
+    vec![Box::new(RustBehaviourRegistry::default()), Box::new(AnimationProvider)]
 }
+
+/// Seconds one `[` or `]` press seeks.
+pub const SEEK_STEP: f64 = 1.0;
 
 impl Player {
     /// Opens `scene` (or the game's start scene) and makes each provider's systems, in order.
@@ -63,6 +70,7 @@ impl Player {
             started: false,
             event_counts: BTreeMap::new(),
             recent: Vec::new(),
+            hud: String::new(),
         })
     }
 
@@ -156,11 +164,60 @@ impl Player {
             if self.event_counts.len() < 1024 || self.event_counts.contains_key(&kind) {
                 *self.event_counts.entry(kind).or_insert(0) += 1;
             }
+            if let GameEvent::Message { name, data, .. } = &e
+                && name == HUD_MESSAGE
+            {
+                self.hud = data.get("text").and_then(serde_json::Value::as_str).unwrap_or_default().chars().take(512).collect();
+            }
             if self.recent.len() >= RECENT_EVENTS {
                 self.recent.remove(0);
             }
             self.recent.push(e);
         }
+    }
+
+    /// Where the scene's animation timeline is (`None`: nothing in the scene is on it).
+    pub fn timeline(&self) -> Option<Timeline> {
+        animation::timeline(&self.world)
+    }
+
+    /// Seeks every object on the timeline to clip time `t` (clamped to the timeline) and shows
+    /// that pose now, paused or not. No clip events fire for the jump.
+    pub fn seek(&mut self, t: f64) -> Result<(), PlayerError> {
+        self.start()?;
+        let length = self.timeline().map_or(0.0, |tl| tl.length);
+        let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, length.max(0.0)) };
+        animation::seek_timeline(&mut self.world, t)?;
+        self.world.refresh_transforms();
+        self.collect_events();
+        Ok(())
+    }
+
+    /// Seeks by `by` seconds from where the timeline is.
+    pub fn seek_by(&mut self, by: f64) -> Result<(), PlayerError> {
+        let at = self.timeline().map_or(0.0, |tl| tl.time);
+        self.seek(at + by)
+    }
+
+    /// The player's own keys, shared by the hosts (each only when the game does not bind it): P
+    /// pauses, `.` steps while paused, `,` steps the timeline back one fixed step (and pauses),
+    /// `[` and `]` seek a second, Home and End seek to the ends. True if the key was the player's.
+    pub fn host_key(&mut self, binding: &str) -> Result<bool, PlayerError> {
+        match binding {
+            "key:P" => self.paused = !self.paused,
+            "key:Period" if self.paused => self.step_once()?,
+            "key:Comma" => {
+                self.paused = true;
+                let dt = self.world.scene.settings.fixed_dt;
+                self.seek_by(-dt)?;
+            }
+            "key:BracketLeft" => self.seek_by(-SEEK_STEP)?,
+            "key:BracketRight" => self.seek_by(SEEK_STEP)?,
+            "key:Home" => self.seek(0.0)?,
+            "key:End" => self.seek(f64::INFINITY)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
     }
 
     /// What to draw now.

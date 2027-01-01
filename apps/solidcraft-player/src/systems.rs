@@ -13,7 +13,8 @@
 //! [`RustBehaviourRegistry`].
 use std::collections::{BTreeMap, BTreeSet};
 
-use game_core::{BehaviourSource, Component, GameError, GameEvent, ObjectId, ScriptLanguage, System, Transform, World};
+use game_core::joint::Joints;
+use game_core::{AnimationSystem, BehaviourSource, Component, GameError, GameEvent, ObjectId, ScriptLanguage, System, Transform, World};
 use serde_json::{Map, Value};
 
 use crate::PlayerError;
@@ -372,5 +373,35 @@ impl RustBehaviour for Emit {
         let root = world.game.prefab(&self.prefab).and_then(|pf| pf.objects.first()).map(|o| o.transform).unwrap_or_default();
         world.spawn(&self.prefab, Transform { translation: place.translation, ..root }, None)?;
         Ok(())
+    }
+}
+
+/// Animation clips and joints ([`AnimationSystem`]): every object whose `cad_model` keeps joints
+/// gets the joints of its baked design, and `animation` components play.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AnimationProvider;
+
+impl SystemProvider for AnimationProvider {
+    fn name(&self) -> &str {
+        "animation"
+    }
+
+    fn systems(&self, bundle: &Bundle) -> Result<Vec<Box<dyn System>>, PlayerError> {
+        let mut system = AnimationSystem::new();
+        let objects = bundle.game.scenes.iter().flat_map(|s| s.objects.iter()).chain(bundle.game.prefabs.iter().flat_map(|p| p.objects.iter()));
+        let mut seen = BTreeSet::new();
+        for o in objects {
+            for c in &o.components {
+                if let Component::CadModel(cad) = c
+                    && cad.keep_joints
+                    && seen.insert(cad.design.clone())
+                    && let Some(model) = bundle.model_for(&cad.design)
+                    && !model.joints.is_empty()
+                {
+                    system = system.with_joints(cad.design.clone(), Joints::from_baked(model));
+                }
+            }
+        }
+        Ok(vec![Box::new(system)])
     }
 }

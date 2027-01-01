@@ -39,7 +39,7 @@ fn demo_plays_headless() {
     assert_eq!(report.draws, 3, "floor, cube and moon");
     assert!(report.missing_models.is_empty());
     assert!(report.unhandled_behaviours.is_empty(), "{:?}", report.unhandled_behaviours);
-    assert_eq!(report.systems, vec!["rust-behaviours".to_owned()]);
+    assert_eq!(report.systems, vec!["rust-behaviours".to_owned(), "animation".to_owned()]);
     let cube = report.final_objects.iter().find(|o| o.name == "Cube").unwrap();
     let start = demo_game().scenes[0].find("Cube").unwrap().transform.rotation;
     assert_ne!(cube.rotation, start, "the cube spins");
@@ -510,4 +510,84 @@ fn log_levels() {
     assert_eq!(crate::logger::level_from(Some(" INFO ")), Level::Info);
     assert_eq!(crate::logger::level_from(Some("wgpu=trace")), Level::Warn);
     assert_eq!(crate::logger::level_from(Some("debug")), Level::Debug);
+}
+
+/// A lid on a hinge, baked with its joint kept, and a clip that opens it, lights it and captions it.
+fn hinge_bundle() -> Bundle {
+    use game_core::{BakedJoint, BakedModel, BakedPart};
+    let part = |path: &str, at: [f64; 3]| BakedPart { path: path.into(), transform: Transform::from_translation(at), ..BakedPart::default() };
+    let model = BakedModel {
+        design: "models/box.sc".into(),
+        parts: vec![part("Box", [0.0; 3]), part("Lid", [0.5, 0.0, 0.0])],
+        joints: vec![BakedJoint {
+            name: "hinge".into(),
+            kind: "revolute".into(),
+            parent: "Box".into(),
+            child: "Lid".into(),
+            frame: Transform::IDENTITY,
+            limits: Some([0.0, 2.0]),
+        }],
+        ..BakedModel::default()
+    };
+    let clip = json!({"timeline": true, "autoplay": "open", "clips": [{"name": "open", "tracks": [
+        {"property": "joint", "name": "hinge", "keys": [{"t": 0, "v": 0}, {"t": 2, "v": std::f64::consts::FRAC_PI_2}]},
+        {"property": "material", "name": "base_color", "keys": [{"t": 0, "v": [0, 0, 0, 1]}, {"t": 2, "v": [1, 0, 0, 1]}]},
+        {"property": "hud", "keys": [{"t": 0, "text": "Opening"}, {"t": 0.95, "text": "Half open"}]}
+    ]}]});
+    let lid = GameObject::new(ObjectId(1), "Box")
+        .with(Component::CadModel(CadModel { design: "models/box.sc".into(), keep_joints: true, ..CadModel::default() }))
+        .with(Component::Custom { kind: game_core::animation::ANIMATION_KIND.into(), data: clip });
+    let mut scene = Scene::new("main");
+    scene.add(lid).unwrap();
+    scene.settings.fixed_dt = 0.1;
+    let game = Game { name: "Hinge".into(), start_scene: "main".into(), scenes: vec![scene], ..Game::default() };
+    Bundle::new(game, vec![model], "test").unwrap()
+}
+
+#[test]
+fn timeline_seeks_scrubs_and_draws_joint_poses() {
+    let mut p = Player::new(hinge_bundle(), None, &default_providers()).unwrap();
+    assert_eq!(p.system_names(), vec!["rust-behaviours".to_owned(), "animation".to_owned()]);
+    let tl = p.timeline().unwrap();
+    assert!(tl.time == 0.0 && (tl.length - 2.0).abs() < 1e-9 && !tl.playing, "autoplay pending: {tl:?}");
+    for _ in 0..10 {
+        p.step_once().unwrap();
+    }
+    // The joints came from the baked model; after 1 s the lid is at 45 degrees.
+    let hinge = game_core::joint::joint(&p.world, ObjectId(1), "hinge").unwrap();
+    assert!((hinge.value - std::f64::consts::FRAC_PI_4).abs() < 1e-9, "{}", hinge.value);
+    assert_eq!(p.hud, "Half open");
+    let lid = |p: &Player| {
+        let f = p.frame_scene();
+        let d = f.draws.iter().find(|d| d.part == 1).cloned().unwrap();
+        (d.transform.translation, d.color)
+    };
+    let (at, color) = lid(&p);
+    let h = 0.5 * std::f64::consts::FRAC_1_SQRT_2;
+    assert!((at[0] - h).abs() < 1e-9 && (at[1] - h).abs() < 1e-9, "the lid part swung about the hinge: {at:?}");
+    assert!((color[0] - 0.5).abs() < 1e-6 && color[1] == 0.0, "material track's base colour: {color:?}");
+
+    // Seeking shows the exact pose at once, paused or not; keys seek too.
+    p.paused = true;
+    p.seek(2.0).unwrap();
+    assert!((p.timeline().unwrap().time - 2.0).abs() < 1e-9);
+    assert!((lid(&p).0[1] - 0.5).abs() < 1e-9, "a quarter turn puts the lid on +Y");
+    assert!(p.host_key("key:Home").unwrap());
+    assert!(p.timeline().unwrap().time.abs() < 1e-9);
+    assert!((lid(&p).0[0] - 0.5).abs() < 1e-9);
+    assert_eq!(p.hud, "Opening");
+    assert!(p.host_key("key:BracketRight").unwrap());
+    assert!((p.timeline().unwrap().time - 1.0).abs() < 1e-9);
+    assert!(p.host_key("key:Comma").unwrap() && p.paused);
+    assert!((p.timeline().unwrap().time - 0.9).abs() < 1e-9);
+    assert!(p.host_key("key:End").unwrap());
+    assert!((p.timeline().unwrap().time - 2.0).abs() < 1e-9);
+    p.seek(f64::NAN).unwrap();
+    assert!(p.timeline().unwrap().time.abs() < 1e-9, "NaN seeks to the start");
+    assert!(!p.host_key("key:W").unwrap());
+    // Playing on from a seek continues from there.
+    p.seek(1.5).unwrap();
+    p.paused = false;
+    p.advance(0.1 + 1e-9).unwrap();
+    assert!((p.timeline().unwrap().time - 1.6).abs() < 1e-6, "{:?}", p.timeline());
 }

@@ -2,7 +2,8 @@
 //! real time to [`Player::advance`] (fixed steps) and draws the scene through a [`Renderer`].
 //!
 //! Keys: the game's bindings; Escape quits (unless the game binds `key:Escape`), F3 toggles
-//! the frame statistics in the title, P pauses (unless bound), and `.` single-steps while paused.
+//! the frame statistics in the title, P pauses (unless bound), `.` single-steps while paused, and
+//! the timeline keys seek (`,` `[` `]` Home End; see `Player::host_key`).
 use std::sync::Arc;
 
 use std::time::Instant;
@@ -127,15 +128,24 @@ impl App {
                 if since >= 0.5 {
                     self.fps = (0, now, f64::from(self.fps.0) / since);
                     if self.show_stats {
-                        gpu.window.set_title(&format!(
-                            "{} · {:.0} fps · {} draws · {} triangles · {} objects{}",
-                            self.title,
-                            self.fps.2,
-                            stats.draws,
-                            stats.triangles,
-                            self.player.world.scene.objects.len(),
-                            if self.player.paused { " · paused" } else { "" }
-                        ));
+                        gpu.window.set_title(
+                            &format!(
+                                "{} · {:.0} fps · {} draws · {} triangles · {} objects{}",
+                                self.title,
+                                self.fps.2,
+                                stats.draws,
+                                stats.triangles,
+                                self.player.world.scene.objects.len(),
+                                if self.player.paused { " · paused" } else { "" }
+                            ) + &self.player.timeline().map_or_else(String::new, |tl| {
+                                format!(
+                                    " · {:.2} / {:.2} s{}",
+                                    tl.time,
+                                    tl.length,
+                                    if self.player.hud.is_empty() { String::new() } else { format!(" · {}", self.player.hud) }
+                                )
+                            }),
+                        );
                     }
                 }
             }
@@ -182,13 +192,11 @@ impl ApplicationHandler for App {
                     match binding.as_str() {
                         "key:Escape" => return event_loop.exit(),
                         "key:F3" => self.show_stats = !self.show_stats,
-                        "key:P" => self.player.paused = !self.player.paused,
-                        "key:Period" if self.player.paused => {
-                            if let Err(e) = self.player.step_once() {
+                        other => {
+                            if let Err(e) = self.player.host_key(other) {
                                 log::error!("the game stopped: {e}");
                             }
                         }
-                        _ => {}
                     }
                 }
                 if event.repeat {
