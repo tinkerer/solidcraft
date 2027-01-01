@@ -1,0 +1,42 @@
+{
+ "id": "camo-desert",
+ "name": "Desert camouflage",
+ "description": "Enemy tanks: sand and earth paint, so friend and foe read apart at range (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "camo",
+  "metallic": 0.15,
+  "roughness": 0.72
+ },
+ "textures": {
+  "camo": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "camo",
+     "scale": 3,
+     "seed": 21,
+     "colors": [
+      "#b59a63",
+      "#8c6d45",
+      "#d2bd8c",
+      "#5e4a33"
+     ]
+    },
+    "size": 512
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 4.0
+  }
+ }
+}

@@ -1,0 +1,3410 @@
+{
+  "format": "solidcraft-game/1",
+  "name": "Iron Tread showcase",
+  "version": "0.1.0",
+  "start_scene": "showroom",
+  "modes": [
+    {
+      "scene": "showroom",
+      "title": "Showroom",
+      "description": "Use the tank: jog the turret and gun, fire, drive"
+    },
+    {
+      "scene": "drill",
+      "title": "Turret drill",
+      "description": "A timeline you can scrub: the pose is a function of time"
+    }
+  ],
+  "scenes": [
+    {
+      "name": "showroom",
+      "settings": {
+        "gravity": [
+          0.0,
+          0.0,
+          -9.81
+        ],
+        "fixed_dt": 0.016666666666666666,
+        "ambient": [
+          0.3,
+          0.32,
+          0.36
+        ],
+        "environment": null,
+        "view": {
+          "free_camera": true,
+          "bookmarks": [
+            {
+              "name": "front",
+              "title": "Front",
+              "eye": [
+                13.0,
+                0.0,
+                2.4
+              ],
+              "target": [
+                0.0,
+                0.0,
+                1.2
+              ]
+            },
+            {
+              "name": "side",
+              "title": "Side",
+              "eye": [
+                0.0,
+                -13.0,
+                2.2
+              ],
+              "target": [
+                0.0,
+                0.0,
+                1.2
+              ]
+            },
+            {
+              "name": "turret",
+              "title": "Turret close-up",
+              "eye": [
+                2.6,
+                -3.6,
+                3.4
+              ],
+              "target": [
+                0.4,
+                0.0,
+                1.8
+              ],
+              "fov_deg": 40
+            },
+            {
+              "name": "overhead",
+              "title": "Overhead",
+              "eye": [
+                0.5,
+                -1.0,
+                19.0
+              ],
+              "target": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        }
+      },
+      "objects": [
+        {
+          "id": 1,
+          "name": "Sun",
+          "parent": null,
+          "transform": {
+            "translation": [
+              8.0,
+              -6.0,
+              14.0
+            ],
+            "rotation": [
+              0.27295899237304133,
+              0.13647949618652067,
+              0.4258794983568398,
+              0.8517589967136795
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "light",
+              "kind": "directional",
+              "color": [
+                1.0,
+                0.96,
+                0.9
+              ],
+              "intensity": 60000.0,
+              "range": 50.0,
+              "spot_angle": 0.6,
+              "shadows": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 2,
+          "name": "Yard",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              -0.12
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              34.0,
+              22.0,
+              3.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/arena.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "arena-concrete",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 3,
+          "name": "Overview",
+          "parent": null,
+          "transform": {
+            "translation": [
+              10.0,
+              -12.0,
+              5.5
+            ],
+            "rotation": [
+              0.5698515809856346,
+              0.20631472795882796,
+              0.27078329569710696,
+              0.7479169843283816
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "camera",
+              "projection": {
+                "perspective": {
+                  "fov_y": 0.7853981633974483
+                }
+              },
+              "near": 0.05,
+              "far": 800.0,
+              "priority": 1,
+              "viewport": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "clear_color": [
+                0.42,
+                0.55,
+                0.68,
+                1.0
+              ]
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 4,
+          "name": "Boulder",
+          "parent": null,
+          "transform": {
+            "translation": [
+              10.5,
+              5.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              0.9,
+              0.9,
+              0.9
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/boulder.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "granite",
+              "face_overrides": []
+            },
+            {
+              "type": "custom",
+              "kind": "usable",
+              "data": {
+                "title": "Granite boulder",
+                "description": "A target to aim at. It has no controls: the info panel just describes it.",
+                "labels": [
+                  "target"
+                ],
+                "fields": [
+                  {
+                    "label": "Design",
+                    "value": "models/boulder.sc"
+                  }
+                ]
+              }
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 10,
+          "name": "Light tank",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "behaviour",
+              "source": "script",
+              "language": "type_script",
+              "entry": "showroom_tank",
+              "properties": {},
+              "enabled": true
+            },
+            {
+              "type": "custom",
+              "kind": "usable",
+              "data": {
+                "title": "Iron Tread light tank",
+                "description": "A SolidCraft assembly: every part below is a CAD body, the turret and the gun turn on their pivots.",
+                "labels": [
+                  "CAD assembly",
+                  "Iron Tread",
+                  "usable"
+                ],
+                "fields": [
+                  {
+                    "label": "Design",
+                    "value": "models/light-tank.sc"
+                  },
+                  {
+                    "label": "Bodies",
+                    "value": "19"
+                  },
+                  {
+                    "label": "Turret",
+                    "value": "360° traverse"
+                  },
+                  {
+                    "label": "Gun",
+                    "value": "-6° to +20° elevation"
+                  }
+                ],
+                "hotspot": [
+                  0.2,
+                  0.0,
+                  2.7
+                ],
+                "controls": [
+                  {
+                    "id": "fire",
+                    "label": "Fire",
+                    "kind": "button",
+                    "key": "key:Enter",
+                    "tone": "danger",
+                    "hotspot": true
+                  },
+                  {
+                    "id": "turret",
+                    "label": "Turret traverse",
+                    "kind": "jog",
+                    "min": -3.1416,
+                    "max": 3.1416,
+                    "speed": 0.9,
+                    "unit": "rad",
+                    "key": "key:Left",
+                    "key_back": "key:Right",
+                    "hotspot": true,
+                    "drive": {
+                      "object": "Turret pivot",
+                      "motion": "rotate",
+                      "axis": [
+                        0,
+                        0,
+                        1
+                      ]
+                    }
+                  },
+                  {
+                    "id": "gun",
+                    "label": "Gun elevation",
+                    "kind": "jog",
+                    "min": -0.1,
+                    "max": 0.35,
+                    "speed": 0.25,
+                    "unit": "rad",
+                    "key": "key:Up",
+                    "key_back": "key:Down",
+                    "drive": {
+                      "object": "Turret pivot/Gun pivot",
+                      "motion": "rotate",
+                      "axis": [
+                        0,
+                        -1,
+                        0
+                      ]
+                    }
+                  },
+                  {
+                    "id": "engine",
+                    "label": "Engine",
+                    "kind": "toggle",
+                    "key": "key:I",
+                    "tone": "primary"
+                  },
+                  {
+                    "id": "direction",
+                    "label": "Direction",
+                    "kind": "choice",
+                    "options": [
+                      "Forward",
+                      "Reverse"
+                    ],
+                    "key": "key:R"
+                  },
+                  {
+                    "id": "speed",
+                    "label": "Speed",
+                    "kind": "slider",
+                    "min": 0,
+                    "max": 4,
+                    "step": 0.5,
+                    "value": 2,
+                    "unit": "m/s"
+                  },
+                  {
+                    "id": "e_stop",
+                    "label": "E-stop",
+                    "kind": "button",
+                    "key": "key:X",
+                    "tone": "danger"
+                  }
+                ]
+              }
+            }
+          ],
+          "tags": [
+            "tank"
+          ],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 11,
+          "name": "Hull",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Hull:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "camo-desert",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 12,
+          "name": "Turret pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -0.1,
+              0.0,
+              1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 13,
+          "name": "Turret",
+          "parent": 12,
+          "transform": {
+            "translation": [
+              0.1,
+              0.0,
+              -1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Turret:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "camo-desert",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 14,
+          "name": "Gun pivot",
+          "parent": 12,
+          "transform": {
+            "translation": [
+              1.0656,
+              0.0,
+              0.265
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 15,
+          "name": "Gun",
+          "parent": 14,
+          "transform": {
+            "translation": [
+              -0.9656,
+              0.0,
+              -1.665
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Gun:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "gun-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 16,
+          "name": "Muzzle",
+          "parent": 14,
+          "transform": {
+            "translation": [
+              3.716,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 17,
+          "name": "Track L",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Track L:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 18,
+          "name": "Track R",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Track R:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 19,
+          "name": "Sprocket L pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -2.3515,
+              1.15,
+              0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 20,
+          "name": "Sprocket L",
+          "parent": 19,
+          "transform": {
+            "translation": [
+              2.3515,
+              -1.15,
+              -0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Sprocket L:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 21,
+          "name": "Idler L pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              2.3625,
+              1.15,
+              0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 22,
+          "name": "Idler L",
+          "parent": 21,
+          "transform": {
+            "translation": [
+              -2.3625,
+              -1.15,
+              -0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Idler L:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 23,
+          "name": "Sprocket R pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -2.3515,
+              -1.15,
+              0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 24,
+          "name": "Sprocket R",
+          "parent": 23,
+          "transform": {
+            "translation": [
+              2.3515,
+              1.15,
+              -0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Sprocket R:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 25,
+          "name": "Idler R pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              2.3625,
+              -1.15,
+              0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 26,
+          "name": "Idler R",
+          "parent": 25,
+          "transform": {
+            "translation": [
+              -2.3625,
+              1.15,
+              -0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Idler R:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 27,
+          "name": "Road wheel L1 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -1.75,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 28,
+          "name": "Road wheel L1",
+          "parent": 27,
+          "transform": {
+            "translation": [
+              1.75,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L1:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 29,
+          "name": "Road wheel L2 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -0.875,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 30,
+          "name": "Road wheel L2",
+          "parent": 29,
+          "transform": {
+            "translation": [
+              0.875,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L2:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 31,
+          "name": "Road wheel L3 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 32,
+          "name": "Road wheel L3",
+          "parent": 31,
+          "transform": {
+            "translation": [
+              -0.0,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L3:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 33,
+          "name": "Road wheel L4 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.875,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 34,
+          "name": "Road wheel L4",
+          "parent": 33,
+          "transform": {
+            "translation": [
+              -0.875,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L4:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 35,
+          "name": "Road wheel L5 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              1.75,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 36,
+          "name": "Road wheel L5",
+          "parent": 35,
+          "transform": {
+            "translation": [
+              -1.75,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L5:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 37,
+          "name": "Road wheel R1 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -1.75,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 38,
+          "name": "Road wheel R1",
+          "parent": 37,
+          "transform": {
+            "translation": [
+              1.75,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R1:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 39,
+          "name": "Road wheel R2 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -0.875,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 40,
+          "name": "Road wheel R2",
+          "parent": 39,
+          "transform": {
+            "translation": [
+              0.875,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R2:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 41,
+          "name": "Road wheel R3 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 42,
+          "name": "Road wheel R3",
+          "parent": 41,
+          "transform": {
+            "translation": [
+              -0.0,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R3:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 43,
+          "name": "Road wheel R4 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.875,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 44,
+          "name": "Road wheel R4",
+          "parent": 43,
+          "transform": {
+            "translation": [
+              -0.875,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R4:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 45,
+          "name": "Road wheel R5 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              1.75,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 46,
+          "name": "Road wheel R5",
+          "parent": 45,
+          "transform": {
+            "translation": [
+              -1.75,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R5:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 47,
+          "name": "Gunner sight",
+          "parent": 14,
+          "transform": {
+            "translation": [
+              0.3,
+              0.55,
+              0.4
+            ],
+            "rotation": [
+              -0.5,
+              0.5,
+              0.5,
+              -0.5
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "camera",
+              "projection": {
+                "perspective": {
+                  "fov_y": 0.6108652381980153
+                }
+              },
+              "near": 0.05,
+              "far": 800.0,
+              "priority": 0,
+              "viewport": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "clear_color": [
+                0.42,
+                0.55,
+                0.68,
+                1.0
+              ]
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        }
+      ]
+    },
+    {
+      "name": "drill",
+      "settings": {
+        "gravity": [
+          0.0,
+          0.0,
+          -9.81
+        ],
+        "fixed_dt": 0.016666666666666666,
+        "ambient": [
+          0.3,
+          0.32,
+          0.36
+        ],
+        "environment": null,
+        "view": {
+          "free_camera": true,
+          "bookmarks": [
+            {
+              "name": "behind",
+              "title": "Behind the gun",
+              "eye": [
+                -9.0,
+                -1.5,
+                3.6
+              ],
+              "target": [
+                8.0,
+                0.0,
+                2.0
+              ]
+            },
+            {
+              "name": "range",
+              "title": "Down range",
+              "eye": [
+                40.0,
+                -14.0,
+                9.0
+              ],
+              "target": [
+                10.0,
+                0.0,
+                1.5
+              ]
+            }
+          ],
+          "timeline": {
+            "duration": 12.0,
+            "looping": true,
+            "seek": "pure",
+            "markers": [
+              {
+                "time": 0.0,
+                "name": "ready",
+                "label": "Ready",
+                "caption": "The drill: turret and gun follow the clock"
+              },
+              {
+                "time": 2.0,
+                "name": "left",
+                "label": "Traverse left",
+                "caption": "Traverse left to 52°"
+              },
+              {
+                "time": 4.5,
+                "name": "fire1",
+                "label": "Fire 1",
+                "caption": "Fire!"
+              },
+              {
+                "time": 6.0,
+                "name": "right",
+                "label": "Traverse right",
+                "caption": "Traverse right to −40°"
+              },
+              {
+                "time": 8.0,
+                "name": "elevate",
+                "label": "Elevate",
+                "caption": "Elevate the gun to 12.6°"
+              },
+              {
+                "time": 10.5,
+                "name": "fire2",
+                "label": "Fire 2",
+                "caption": "Fire at range!"
+              },
+              {
+                "time": 11.0,
+                "name": "rest",
+                "label": "Back to rest",
+                "caption": "Back to rest"
+              }
+            ]
+          }
+        }
+      },
+      "objects": [
+        {
+          "id": 1,
+          "name": "Sun",
+          "parent": null,
+          "transform": {
+            "translation": [
+              8.0,
+              -6.0,
+              14.0
+            ],
+            "rotation": [
+              0.27295899237304133,
+              0.13647949618652067,
+              0.4258794983568398,
+              0.8517589967136795
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "light",
+              "kind": "directional",
+              "color": [
+                1.0,
+                0.96,
+                0.9
+              ],
+              "intensity": 60000.0,
+              "range": 50.0,
+              "spot_angle": 0.6,
+              "shadows": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 2,
+          "name": "Yard",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              -0.12
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              34.0,
+              22.0,
+              3.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/arena.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "arena-concrete",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 3,
+          "name": "Range camera",
+          "parent": null,
+          "transform": {
+            "translation": [
+              -9.0,
+              -9.0,
+              5.0
+            ],
+            "rotation": [
+              0.5573834876603658,
+              -0.26413240086870204,
+              -0.33706850888610757,
+              0.7112963818354471
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "camera",
+              "projection": {
+                "perspective": {
+                  "fov_y": 0.7853981633974483
+                }
+              },
+              "near": 0.05,
+              "far": 800.0,
+              "priority": 1,
+              "viewport": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "clear_color": [
+                0.42,
+                0.55,
+                0.68,
+                1.0
+              ]
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 10,
+          "name": "Light tank",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "behaviour",
+              "source": "script",
+              "language": "type_script",
+              "entry": "drill",
+              "properties": {},
+              "enabled": true
+            }
+          ],
+          "tags": [
+            "tank"
+          ],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 11,
+          "name": "Hull",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Hull:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "camo-desert",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 12,
+          "name": "Turret pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -0.1,
+              0.0,
+              1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 13,
+          "name": "Turret",
+          "parent": 12,
+          "transform": {
+            "translation": [
+              0.1,
+              0.0,
+              -1.4
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Turret:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "camo-desert",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 14,
+          "name": "Gun pivot",
+          "parent": 12,
+          "transform": {
+            "translation": [
+              1.0656,
+              0.0,
+              0.265
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 15,
+          "name": "Gun",
+          "parent": 14,
+          "transform": {
+            "translation": [
+              -0.9656,
+              0.0,
+              -1.665
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Gun:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "gun-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 16,
+          "name": "Muzzle",
+          "parent": 14,
+          "transform": {
+            "translation": [
+              3.716,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 17,
+          "name": "Track L",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Track L:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 18,
+          "name": "Track R",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Track R:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 19,
+          "name": "Sprocket L pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -2.3515,
+              1.15,
+              0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 20,
+          "name": "Sprocket L",
+          "parent": 19,
+          "transform": {
+            "translation": [
+              2.3515,
+              -1.15,
+              -0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Sprocket L:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 21,
+          "name": "Idler L pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              2.3625,
+              1.15,
+              0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 22,
+          "name": "Idler L",
+          "parent": 21,
+          "transform": {
+            "translation": [
+              -2.3625,
+              -1.15,
+              -0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Idler L:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 23,
+          "name": "Sprocket R pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -2.3515,
+              -1.15,
+              0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 24,
+          "name": "Sprocket R",
+          "parent": 23,
+          "transform": {
+            "translation": [
+              2.3515,
+              1.15,
+              -0.5521
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Sprocket R:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 25,
+          "name": "Idler R pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              2.3625,
+              -1.15,
+              0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 26,
+          "name": "Idler R",
+          "parent": 25,
+          "transform": {
+            "translation": [
+              -2.3625,
+              1.15,
+              -0.5131
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Idler R:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "track-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 27,
+          "name": "Road wheel L1 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -1.75,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 28,
+          "name": "Road wheel L1",
+          "parent": 27,
+          "transform": {
+            "translation": [
+              1.75,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L1:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 29,
+          "name": "Road wheel L2 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -0.875,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 30,
+          "name": "Road wheel L2",
+          "parent": 29,
+          "transform": {
+            "translation": [
+              0.875,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L2:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 31,
+          "name": "Road wheel L3 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 32,
+          "name": "Road wheel L3",
+          "parent": 31,
+          "transform": {
+            "translation": [
+              -0.0,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L3:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 33,
+          "name": "Road wheel L4 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.875,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 34,
+          "name": "Road wheel L4",
+          "parent": 33,
+          "transform": {
+            "translation": [
+              -0.875,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L4:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 35,
+          "name": "Road wheel L5 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              1.75,
+              1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 36,
+          "name": "Road wheel L5",
+          "parent": 35,
+          "transform": {
+            "translation": [
+              -1.75,
+              -1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel L5:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 37,
+          "name": "Road wheel R1 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -1.75,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 38,
+          "name": "Road wheel R1",
+          "parent": 37,
+          "transform": {
+            "translation": [
+              1.75,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R1:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 39,
+          "name": "Road wheel R2 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              -0.875,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 40,
+          "name": "Road wheel R2",
+          "parent": 39,
+          "transform": {
+            "translation": [
+              0.875,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R2:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 41,
+          "name": "Road wheel R3 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.0,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 42,
+          "name": "Road wheel R3",
+          "parent": 41,
+          "transform": {
+            "translation": [
+              -0.0,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R3:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 43,
+          "name": "Road wheel R4 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              0.875,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 44,
+          "name": "Road wheel R4",
+          "parent": 43,
+          "transform": {
+            "translation": [
+              -0.875,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R4:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 45,
+          "name": "Road wheel R5 pivot",
+          "parent": 10,
+          "transform": {
+            "translation": [
+              1.75,
+              -1.15,
+              0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 46,
+          "name": "Road wheel R5",
+          "parent": 45,
+          "transform": {
+            "translation": [
+              -1.75,
+              1.15,
+              -0.3631
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/light-tank.sc",
+              "part": "Road wheel R5:1",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "tyre-rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 47,
+          "name": "Drill shell",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              -50.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/shell.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "shell-brass",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        }
+      ]
+    }
+  ],
+  "prefabs": [
+    {
+      "name": "Shell",
+      "objects": [
+        {
+          "id": 1,
+          "name": "Shell",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/shell.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "shell-brass",
+              "face_overrides": []
+            },
+            {
+              "type": "behaviour",
+              "source": "script",
+              "language": "type_script",
+              "entry": "shell",
+              "properties": {
+                "speed": 90.0,
+                "life": 2.5
+              },
+              "enabled": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        }
+      ]
+    },
+    {
+      "name": "Blast",
+      "objects": [
+        {
+          "id": 1,
+          "name": "Blast",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              0.2,
+              0.2,
+              0.2
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/blast.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "blast-fire",
+              "face_overrides": []
+            },
+            {
+              "type": "behaviour",
+              "source": "script",
+              "language": "type_script",
+              "entry": "blast",
+              "properties": {
+                "life": 0.6,
+                "size": 2.5
+              },
+              "enabled": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        }
+      ]
+    }
+  ],
+  "input": {
+    "actions": []
+  }
+}
