@@ -85,6 +85,8 @@ pub(crate) enum Op {
     SendMessage,
     ApplyImpulse,
     SetVelocity,
+    DriveJoint,
+    DriveVehicle,
     GetVariable,
     SetVariable,
     GetObjectVariable,
@@ -569,6 +571,21 @@ fn build() -> Vec<NodeDescriptor> {
             .flow_in("in", "")
             .target()
             .input("velocity", "Velocity", Vector)
+            .flow_out("then", "")
+            .done(),
+        node(DriveJoint, "physics.joint", C::Physics, "Drive joint", "Asks physics to run one of the joints the object's design kept (turret, wheel, slider) at a rate in rad/s or m/s; 0 holds it still.")
+            .flow_in("in", "")
+            .target()
+            .input("joint", "Joint", Text)
+            .required()
+            .input("rate", "Rate", Number)
+            .flow_out("then", "")
+            .done(),
+        node(DriveVehicle, "physics.vehicle", C::Physics, "Drive vehicle", "Asks physics to drive the object's vehicle: drive and steer from -1 to 1; steer 1 turns right.")
+            .flow_in("in", "")
+            .target()
+            .input("drive", "Drive", Number)
+            .input("steer", "Steer", Number)
             .flow_out("then", "")
             .done(),
         // variables
