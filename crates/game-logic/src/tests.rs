@@ -664,3 +664,40 @@ fn hostile_sizes_are_refused() {
     }
     assert_eq!(validate(&g).first().map(|e| e.code), Some(ErrorCode::TooLarge));
 }
+
+#[test]
+fn sound_nodes_send_audio_requests() {
+    let mut b = B::new("noisy");
+    let start = b.node("event.start");
+    let play = b.node("audio.play");
+    let at = b.node("audio.play_at");
+    let set = b.node("audio.set");
+    let stop = b.node("audio.stop");
+    b.val(play, "clip", Value::Text("synth:click".into())).val(play, "volume", Value::Number(0.5)).val(play, "channel", Value::Text("ui".into()));
+    b.val(at, "clip", Value::Text("synth:boom".into())).val(at, "position", Value::Vector([1.0, f64::NAN, 3.0]));
+    b.val(set, "param", Value::Text("rpm".into())).val(set, "value", Value::Number(1500.0));
+    b.link(start, "then", play, "in").link(play, "then", at, "in").link(at, "then", set, "in").link(set, "then", stop, "in");
+    assert!(validate(&b.0).is_empty(), "{:?}", validate(&b.0));
+    let (mut w, mut sys) = world_with(&b.0);
+    steps(&mut w, &mut sys, 1);
+    let events = w.drain_events();
+    let sent: Vec<(String, serde_json::Value)> = events
+        .into_iter()
+        .filter_map(|e| match e {
+            GameEvent::Message { name, data, from } if name.starts_with("audio.") => {
+                assert_eq!(from, Some(ObjectId(1)));
+                Some((name, data))
+            }
+            _ => None,
+        })
+        .collect();
+    let expected = vec![
+        (AUDIO_PLAY.to_owned(), serde_json::json!({"object": 1, "clip": "synth:click", "volume": 0.5, "pitch": 1.0, "channel": "ui"})),
+        (AUDIO_PLAY.to_owned(), serde_json::json!({"clip": "synth:boom", "at": [1.0, 0.0, 3.0], "volume": 1.0, "pitch": 1.0})),
+        (AUDIO_SET.to_owned(), serde_json::json!({"object": 1, "param": "rpm", "value": 1500.0, "channel": null})),
+        (AUDIO_STOP.to_owned(), serde_json::json!({"object": 1, "channel": null})),
+    ];
+    assert_eq!(sent, expected);
+    assert!(descriptors().iter().filter(|d| d.category == Category::Audio).count() == 4);
+    assert_eq!(descriptor("audio.set").and_then(|d| d.input("param")).map(|p| p.choices.clone()), Some(SOUND_PARAMS.to_vec()));
+}

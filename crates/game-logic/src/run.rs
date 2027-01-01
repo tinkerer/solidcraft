@@ -44,6 +44,13 @@ pub const OBJECT_VARIABLES: &str = "variables";
 /// scene axes. The physics bridge carries them out.
 pub const PHYSICS_IMPULSE: &str = "physics.impulse";
 pub const PHYSICS_SET_VELOCITY: &str = "physics.set_velocity";
+/// The messages the sound nodes send, from the graph's object, for the audio director (see the
+/// audio wiki page): `audio.play` `{"object", "clip"?, "volume", "pitch", "channel"?}` or
+/// `{"clip", "at": [x, y, z], ...}`, `audio.stop` `{"object", "channel"?}` and `audio.set`
+/// `{"object", "param", "value", "channel"?}`.
+pub const AUDIO_PLAY: &str = "audio.play";
+pub const AUDIO_STOP: &str = "audio.stop";
+pub const AUDIO_SET: &str = "audio.set";
 /// The message `Show in log` sends; data is the text.
 pub const PRINT_MESSAGE: &str = "logic.print";
 /// The message sent when a run is cut off (data is the error's text).
@@ -883,6 +890,50 @@ impl Runner<'_> {
                     }
                     None => self.soft(rt(node, "no object to push".to_owned())),
                 }
+                Ok(then)
+            }
+            Op::PlaySound | Op::PlaySoundAt | Op::StopSound | Op::SetSound => {
+                let from = Some(self.inst.object);
+                // An empty text is "not given".
+                let given = |t: String| if t.is_empty() { serde_json::Value::Null } else { serde_json::Value::String(t) };
+                let (name, data) = match i.op {
+                    Op::PlaySound => {
+                        let Some(id) = self.obj(i, 0) else {
+                            self.soft(rt(node, "no object to play a sound on".to_owned()));
+                            return Ok(then);
+                        };
+                        let data = serde_json::json!({
+                            "object": id.0, "clip": given(self.text(i, 1)), "volume": finite(self.num(i, 2)),
+                            "pitch": finite(self.num(i, 3)), "channel": given(self.text(i, 4)),
+                        });
+                        (AUDIO_PLAY, data)
+                    }
+                    Op::PlaySoundAt => {
+                        let at = self.vec(i, 1).map(finite);
+                        let data = serde_json::json!({
+                            "clip": self.text(i, 0), "at": at, "volume": finite(self.num(i, 2)), "pitch": finite(self.num(i, 3)),
+                        });
+                        (AUDIO_PLAY, data)
+                    }
+                    Op::StopSound => {
+                        let Some(id) = self.obj(i, 0) else {
+                            self.soft(rt(node, "no object to stop the sounds of".to_owned()));
+                            return Ok(then);
+                        };
+                        (AUDIO_STOP, serde_json::json!({ "object": id.0, "channel": given(self.text(i, 1)) }))
+                    }
+                    _ => {
+                        let Some(id) = self.obj(i, 0) else {
+                            self.soft(rt(node, "no object whose sound to change".to_owned()));
+                            return Ok(then);
+                        };
+                        let data = serde_json::json!({
+                            "object": id.0, "param": self.text(i, 1), "value": finite(self.num(i, 2)), "channel": given(self.text(i, 3)),
+                        });
+                        (AUDIO_SET, data)
+                    }
+                };
+                self.world.emit(GameEvent::Message { name: name.to_owned(), from, data });
                 Ok(then)
             }
             Op::SetVariable => {

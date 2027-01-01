@@ -22,6 +22,7 @@ pub enum Category {
     Input,
     Messages,
     Physics,
+    Audio,
     Variables,
     Debug,
 }
@@ -85,6 +86,10 @@ pub(crate) enum Op {
     SendMessage,
     ApplyImpulse,
     SetVelocity,
+    PlaySound,
+    PlaySoundAt,
+    StopSound,
+    SetSound,
     GetVariable,
     SetVariable,
     GetObjectVariable,
@@ -262,6 +267,9 @@ impl Builder {
 
 /// The comparison tests of `maths.compare`.
 pub const COMPARE_TESTS: [&str; 6] = ["<", "<=", "==", "!=", ">=", ">"];
+/// The parameters `audio.set` changes: every sound's volume and pitch, and a procedural engine's
+/// rpm and load.
+pub const SOUND_PARAMS: [&str; 4] = ["volume", "pitch", "rpm", "load"];
 /// The spaces `object.move` and `object.rotate` work in.
 pub const SPACES: [&str; 2] = ["parent", "local"];
 
@@ -569,6 +577,45 @@ fn build() -> Vec<NodeDescriptor> {
             .flow_in("in", "")
             .target()
             .input("velocity", "Velocity", Vector)
+            .flow_out("then", "")
+            .done(),
+        // audio
+        node(PlaySound, "audio.play", C::Audio, "Play sound", "Plays a sound on the object: its audio source, or the clip named here (a file in sounds/, or synth:impact, synth:click, ...). Volume and pitch multiply the source's.")
+            .flow_in("in", "")
+            .target()
+            .input("clip", "Clip", Text)
+            .input("volume", "Volume", Number)
+            .default(num(1.0))
+            .input("pitch", "Pitch", Number)
+            .default(num(1.0))
+            .input("channel", "Channel", Text)
+            .flow_out("then", "")
+            .done(),
+        node(PlaySoundAt, "audio.play_at", C::Audio, "Play sound at", "Plays a clip once at a point in the scene, heard from there.")
+            .flow_in("in", "")
+            .input("clip", "Clip", Text)
+            .required()
+            .input("position", "Position", Vector)
+            .input("volume", "Volume", Number)
+            .default(num(1.0))
+            .input("pitch", "Pitch", Number)
+            .default(num(1.0))
+            .flow_out("then", "")
+            .done(),
+        node(StopSound, "audio.stop", C::Audio, "Stop sound", "Stops the object's sounds, or only those on one channel.")
+            .flow_in("in", "")
+            .target()
+            .input("channel", "Channel", Text)
+            .flow_out("then", "")
+            .done(),
+        node(SetSound, "audio.set", C::Audio, "Set sound", "Changes the object's playing sound: volume, pitch, or a procedural engine's rpm and load.")
+            .flow_in("in", "")
+            .target()
+            .input("param", "Setting", Text)
+            .constant()
+            .choices(&SOUND_PARAMS)
+            .input("value", "Value", Number)
+            .input("channel", "Channel", Text)
             .flow_out("then", "")
             .done(),
         // variables
