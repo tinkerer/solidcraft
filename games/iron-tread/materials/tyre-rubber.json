@@ -1,0 +1,44 @@
+{
+ "id": "tyre-rubber",
+ "name": "Road wheel rubber",
+ "description": "Road wheels: black rubber tyres on steel discs (CAD materials Rubber and Steel).",
+ "cad_material": "Rubber",
+ "surface": {
+  "base_color": "#1d1d1d",
+  "roughness": 0.92,
+  "normal_map": "grain",
+  "normal_strength": 0.5
+ },
+ "textures": {
+  "grain": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "normal_from_height",
+     "strength": 1.5,
+     "source": {
+      "type": "noise",
+      "scale": 48,
+      "octaves": 2,
+      "seed": 5,
+      "a": "#000000",
+      "b": "#ffffff"
+     }
+    },
+    "size": 256
+   },
+   "color_space": "linear"
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 0.25
+  }
+ }
+}

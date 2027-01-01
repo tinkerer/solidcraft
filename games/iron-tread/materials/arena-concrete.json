@@ -1,0 +1,38 @@
+{
+ "id": "arena-concrete",
+ "name": "Arena concrete",
+ "description": "The arena's apron and wall: weathered concrete (CAD material Concrete).",
+ "cad_material": "Concrete",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "grain",
+  "roughness": 0.95
+ },
+ "textures": {
+  "grain": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 12,
+     "octaves": 3,
+     "seed": 17,
+     "a": "#6b6656",
+     "b": "#857f6c"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 8.0
+  }
+ }
+}

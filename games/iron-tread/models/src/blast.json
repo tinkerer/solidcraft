@@ -1,0 +1,34 @@
+{
+ "title": "Iron Tread blast",
+ "generator": "games/tools/build_models.py (iron_tread.blast)",
+ "commands": [
+  {
+   "command": "solid.sphere",
+   "params": {
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "radius": 500,
+    "body_name": "Blast",
+    "name": "Blast"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Blast"
+    ],
+    "color": "#ff8a1f",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

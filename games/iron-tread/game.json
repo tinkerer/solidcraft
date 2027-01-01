@@ -1,0 +1,7343 @@
+{
+ "format": "solidcraft-game/1",
+ "name": "Iron Tread",
+ "version": "0.1.0",
+ "start_scene": "arena",
+ "input": {
+  "actions": [
+   {
+    "name": "throttle",
+    "positive": [
+     "key:W",
+     "key:Up",
+     "pad:right_trigger"
+    ],
+    "negative": [
+     "key:S",
+     "key:Down",
+     "pad:left_trigger"
+    ]
+   },
+   {
+    "name": "steer",
+    "positive": [
+     "key:A",
+     "key:Left"
+    ],
+    "negative": [
+     "key:D",
+     "key:Right"
+    ]
+   },
+   {
+    "name": "steer_axis",
+    "positive": [],
+    "negative": [
+     "axis:pad_left_x"
+    ]
+   },
+   {
+    "name": "turret",
+    "positive": [
+     "key:Q"
+    ],
+    "negative": [
+     "key:E"
+    ]
+   },
+   {
+    "name": "turret_axis",
+    "positive": [],
+    "negative": [
+     "axis:pad_right_x"
+    ]
+   },
+   {
+    "name": "barrel",
+    "positive": [
+     "key:R",
+     "axis:pad_right_y"
+    ],
+    "negative": [
+     "key:F"
+    ]
+   },
+   {
+    "name": "fire",
+    "positive": [
+     "key:Space",
+     "mouse:left",
+     "pad:south"
+    ],
+    "negative": []
+   },
+   {
+    "name": "camera",
+    "positive": [
+     "key:C",
+     "pad:north"
+    ],
+    "negative": []
+   },
+   {
+    "name": "aim_x",
+    "positive": [
+     "pointer:x"
+    ],
+    "negative": []
+   },
+   {
+    "name": "aim_y",
+    "positive": [
+     "pointer:y"
+    ],
+    "negative": []
+   },
+   {
+    "name": "restart",
+    "positive": [
+     "key:Enter",
+     "pad:start"
+    ],
+    "negative": []
+   }
+  ]
+ },
+ "prefabs": [
+  {
+   "name": "Player tank",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Player tank",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/tank.ts",
+       "properties": {
+        "kind": "tank",
+        "control": "player",
+        "team": "player",
+        "rig": {
+         "turret": "3",
+         "gun": "5",
+         "muzzle": "7",
+         "meshes": [
+          "2",
+          "4",
+          "6"
+         ],
+         "wheels": [
+          {
+           "key": "10",
+           "side": "L",
+           "radius": 0.3234
+          },
+          {
+           "key": "12",
+           "side": "L",
+           "radius": 0.3032
+          },
+          {
+           "key": "14",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "16",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "18",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "20",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "22",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "24",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "26",
+           "side": "R",
+           "radius": 0.3234
+          },
+          {
+           "key": "28",
+           "side": "R",
+           "radius": 0.3032
+          },
+          {
+           "key": "30",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "32",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "34",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "36",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "38",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "40",
+           "side": "R",
+           "radius": 0.3638
+          }
+         ]
+        },
+        "track_half": 1.49,
+        "radius": 5.535,
+        "hull_box": {
+         "min": [
+          -3.6275,
+          -1.83,
+          0.35
+         ],
+         "max": [
+          1.53,
+          1.83,
+          1.62
+         ]
+        },
+        "turret_box": {
+         "min": [
+          -1.85,
+          -1.2,
+          1.62
+         ],
+         "max": [
+          1.63,
+          1.2,
+          2.52
+         ]
+        },
+        "gun_min": -0.13963,
+        "gun_max": 0.34907,
+        "turret_height": 1.62,
+        "paint": "camo-forest",
+        "max_speed": 9.0,
+        "reverse_speed": 4.0,
+        "accel": 4.0,
+        "turn_rate": 0.55,
+        "turret_rate": 0.7,
+        "pitch_rate": 0.3,
+        "muzzle_speed": 170.0,
+        "reload": 2.2,
+        "armour": 300,
+        "damage": 60,
+        "arena_half": 80.0,
+        "obstacles": {
+         "bunker": {
+          "min": [
+           -2.5,
+           -2.0,
+           0.0
+          ],
+          "max": [
+           2.5,
+           2.0,
+           2.2
+          ],
+          "radius": 3.202
+         },
+         "boulder": {
+          "min": [
+           -1.124,
+           -0.998,
+           0.0
+          ],
+          "max": [
+           1.4,
+           1.149,
+           1.5
+          ],
+          "radius": 1.657
+         },
+         "trap": {
+          "min": [
+           -0.781,
+           -0.781,
+           0.0
+          ],
+          "max": [
+           0.781,
+           0.781,
+           1.247
+          ],
+          "radius": 1.104
+         }
+        }
+       }
+      },
+      {
+       "type": "rigid_body",
+       "kind": "kinematic"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         5.079,
+         1.83,
+         1.26
+        ]
+       }
+      }
+     ],
+     "tags": [
+      "tank",
+      "player"
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Hull",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Hull:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-forest"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 3,
+     "name": "Turret pivot",
+     "transform": {
+      "translation": [
+       -0.25,
+       0.0,
+       1.62
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 4,
+     "name": "Turret",
+     "transform": {
+      "translation": [
+       0.25,
+       0.0,
+       -1.62
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Turret:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-forest"
+      }
+     ],
+     "parent": 3
+    },
+    {
+     "id": 5,
+     "name": "Gun pivot",
+     "transform": {
+      "translation": [
+       1.48,
+       0.0,
+       0.33
+      ]
+     },
+     "components": [],
+     "parent": 3
+    },
+    {
+     "id": 6,
+     "name": "Gun",
+     "transform": {
+      "translation": [
+       -1.23,
+       0.0,
+       -1.95
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Gun:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "gun-steel"
+      }
+     ],
+     "parent": 5
+    },
+    {
+     "id": 7,
+     "name": "Muzzle",
+     "transform": {
+      "translation": [
+       5.3,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [],
+     "parent": 5
+    },
+    {
+     "id": 8,
+     "name": "Track L",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Track L:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 9,
+     "name": "Track R",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Track R:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 10,
+     "name": "Sprocket L pivot",
+     "transform": {
+      "translation": [
+       -3.224,
+       1.49,
+       0.6678
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 11,
+     "name": "Sprocket L",
+     "transform": {
+      "translation": [
+       3.224,
+       -1.49,
+       -0.6678
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 10
+    },
+    {
+     "id": 12,
+     "name": "Idler L pivot",
+     "transform": {
+      "translation": [
+       3.235,
+       1.49,
+       0.6238
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 13,
+     "name": "Idler L",
+     "transform": {
+      "translation": [
+       -3.235,
+       -1.49,
+       -0.6238
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Idler L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 12
+    },
+    {
+     "id": 14,
+     "name": "Road wheel L1 pivot",
+     "transform": {
+      "translation": [
+       -2.4,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 15,
+     "name": "Road wheel L1",
+     "transform": {
+      "translation": [
+       2.4,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 14
+    },
+    {
+     "id": 16,
+     "name": "Road wheel L2 pivot",
+     "transform": {
+      "translation": [
+       -1.44,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 17,
+     "name": "Road wheel L2",
+     "transform": {
+      "translation": [
+       1.44,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 16
+    },
+    {
+     "id": 18,
+     "name": "Road wheel L3 pivot",
+     "transform": {
+      "translation": [
+       -0.48,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 19,
+     "name": "Road wheel L3",
+     "transform": {
+      "translation": [
+       0.48,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 18
+    },
+    {
+     "id": 20,
+     "name": "Road wheel L4 pivot",
+     "transform": {
+      "translation": [
+       0.48,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 21,
+     "name": "Road wheel L4",
+     "transform": {
+      "translation": [
+       -0.48,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 22,
+     "name": "Road wheel L5 pivot",
+     "transform": {
+      "translation": [
+       1.44,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 23,
+     "name": "Road wheel L5",
+     "transform": {
+      "translation": [
+       -1.44,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 22
+    },
+    {
+     "id": 24,
+     "name": "Road wheel L6 pivot",
+     "transform": {
+      "translation": [
+       2.4,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 25,
+     "name": "Road wheel L6",
+     "transform": {
+      "translation": [
+       -2.4,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L6:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 24
+    },
+    {
+     "id": 26,
+     "name": "Sprocket R pivot",
+     "transform": {
+      "translation": [
+       -3.224,
+       -1.49,
+       0.6678
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 27,
+     "name": "Sprocket R",
+     "transform": {
+      "translation": [
+       3.224,
+       1.49,
+       -0.6678
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 26
+    },
+    {
+     "id": 28,
+     "name": "Idler R pivot",
+     "transform": {
+      "translation": [
+       3.235,
+       -1.49,
+       0.6238
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 29,
+     "name": "Idler R",
+     "transform": {
+      "translation": [
+       -3.235,
+       1.49,
+       -0.6238
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Idler R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 28
+    },
+    {
+     "id": 30,
+     "name": "Road wheel R1 pivot",
+     "transform": {
+      "translation": [
+       -2.4,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 31,
+     "name": "Road wheel R1",
+     "transform": {
+      "translation": [
+       2.4,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 30
+    },
+    {
+     "id": 32,
+     "name": "Road wheel R2 pivot",
+     "transform": {
+      "translation": [
+       -1.44,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 33,
+     "name": "Road wheel R2",
+     "transform": {
+      "translation": [
+       1.44,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 32
+    },
+    {
+     "id": 34,
+     "name": "Road wheel R3 pivot",
+     "transform": {
+      "translation": [
+       -0.48,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 35,
+     "name": "Road wheel R3",
+     "transform": {
+      "translation": [
+       0.48,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 34
+    },
+    {
+     "id": 36,
+     "name": "Road wheel R4 pivot",
+     "transform": {
+      "translation": [
+       0.48,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 37,
+     "name": "Road wheel R4",
+     "transform": {
+      "translation": [
+       -0.48,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 36
+    },
+    {
+     "id": 38,
+     "name": "Road wheel R5 pivot",
+     "transform": {
+      "translation": [
+       1.44,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 39,
+     "name": "Road wheel R5",
+     "transform": {
+      "translation": [
+       -1.44,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 38
+    },
+    {
+     "id": 40,
+     "name": "Road wheel R6 pivot",
+     "transform": {
+      "translation": [
+       2.4,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 41,
+     "name": "Road wheel R6",
+     "transform": {
+      "translation": [
+       -2.4,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R6:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 40
+    }
+   ]
+  },
+  {
+   "name": "Light tank",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Light tank",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/tank.ts",
+       "properties": {
+        "kind": "tank",
+        "control": "ai",
+        "team": "enemy",
+        "rig": {
+         "turret": "3",
+         "gun": "5",
+         "muzzle": "7",
+         "meshes": [
+          "2",
+          "4",
+          "6"
+         ],
+         "wheels": [
+          {
+           "key": "10",
+           "side": "L",
+           "radius": 0.2548
+          },
+          {
+           "key": "12",
+           "side": "L",
+           "radius": 0.2359
+          },
+          {
+           "key": "14",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "16",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "18",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "20",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "22",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "24",
+           "side": "R",
+           "radius": 0.2548
+          },
+          {
+           "key": "26",
+           "side": "R",
+           "radius": 0.2359
+          },
+          {
+           "key": "28",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "30",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "32",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "34",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "36",
+           "side": "R",
+           "radius": 0.2831
+          }
+         ]
+        },
+        "track_half": 1.15,
+        "radius": 3.998,
+        "hull_box": {
+         "min": [
+          -2.6843,
+          -1.4,
+          0.35
+         ],
+         "max": [
+          1.2656,
+          1.4,
+          1.4
+         ]
+        },
+        "turret_box": {
+         "min": [
+          -1.7,
+          -1.2,
+          1.4
+         ],
+         "max": [
+          1.3656,
+          1.2,
+          1.92
+         ]
+        },
+        "gun_min": -0.17453,
+        "gun_max": 0.34907,
+        "turret_height": 1.4,
+        "paint": "camo-desert",
+        "max_speed": 11.0,
+        "reverse_speed": 5.0,
+        "accel": 5.0,
+        "turn_rate": 0.75,
+        "turret_rate": 0.55,
+        "pitch_rate": 0.3,
+        "muzzle_speed": 150.0,
+        "reload": 3.5,
+        "armour": 120,
+        "damage": 45,
+        "sight": 90.0,
+        "engage": 70.0,
+        "standoff": 35.0,
+        "aim_tolerance": 0.025,
+        "accuracy": 0.03,
+        "first_shot": 3.0,
+        "arena_half": 80.0,
+        "obstacles": {
+         "bunker": {
+          "min": [
+           -2.5,
+           -2.0,
+           0.0
+          ],
+          "max": [
+           2.5,
+           2.0,
+           2.2
+          ],
+          "radius": 3.202
+         },
+         "boulder": {
+          "min": [
+           -1.124,
+           -0.998,
+           0.0
+          ],
+          "max": [
+           1.4,
+           1.149,
+           1.5
+          ],
+          "radius": 1.657
+         },
+         "trap": {
+          "min": [
+           -0.781,
+           -0.781,
+           0.0
+          ],
+          "max": [
+           0.781,
+           0.781,
+           1.247
+          ],
+          "radius": 1.104
+         }
+        }
+       }
+      },
+      {
+       "type": "rigid_body",
+       "kind": "kinematic"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         3.683,
+         1.4,
+         0.96
+        ]
+       }
+      }
+     ],
+     "tags": [
+      "tank",
+      "enemy"
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Hull",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Hull:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 3,
+     "name": "Turret pivot",
+     "transform": {
+      "translation": [
+       -0.1,
+       0.0,
+       1.4
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 4,
+     "name": "Turret",
+     "transform": {
+      "translation": [
+       0.1,
+       0.0,
+       -1.4
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Turret:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 3
+    },
+    {
+     "id": 5,
+     "name": "Gun pivot",
+     "transform": {
+      "translation": [
+       1.0656,
+       0.0,
+       0.265
+      ]
+     },
+     "components": [],
+     "parent": 3
+    },
+    {
+     "id": 6,
+     "name": "Gun",
+     "transform": {
+      "translation": [
+       -0.9656,
+       0.0,
+       -1.665
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Gun:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "gun-steel"
+      }
+     ],
+     "parent": 5
+    },
+    {
+     "id": 7,
+     "name": "Muzzle",
+     "transform": {
+      "translation": [
+       3.716,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [],
+     "parent": 5
+    },
+    {
+     "id": 8,
+     "name": "Track L",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Track L:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 9,
+     "name": "Track R",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Track R:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 10,
+     "name": "Sprocket L pivot",
+     "transform": {
+      "translation": [
+       -2.3515,
+       1.15,
+       0.5521
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 11,
+     "name": "Sprocket L",
+     "transform": {
+      "translation": [
+       2.3515,
+       -1.15,
+       -0.5521
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 10
+    },
+    {
+     "id": 12,
+     "name": "Idler L pivot",
+     "transform": {
+      "translation": [
+       2.3625,
+       1.15,
+       0.5131
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 13,
+     "name": "Idler L",
+     "transform": {
+      "translation": [
+       -2.3625,
+       -1.15,
+       -0.5131
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Idler L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 12
+    },
+    {
+     "id": 14,
+     "name": "Road wheel L1 pivot",
+     "transform": {
+      "translation": [
+       -1.75,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 15,
+     "name": "Road wheel L1",
+     "transform": {
+      "translation": [
+       1.75,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 14
+    },
+    {
+     "id": 16,
+     "name": "Road wheel L2 pivot",
+     "transform": {
+      "translation": [
+       -0.875,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 17,
+     "name": "Road wheel L2",
+     "transform": {
+      "translation": [
+       0.875,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 16
+    },
+    {
+     "id": 18,
+     "name": "Road wheel L3 pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 19,
+     "name": "Road wheel L3",
+     "transform": {
+      "translation": [
+       0.0,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 18
+    },
+    {
+     "id": 20,
+     "name": "Road wheel L4 pivot",
+     "transform": {
+      "translation": [
+       0.875,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 21,
+     "name": "Road wheel L4",
+     "transform": {
+      "translation": [
+       -0.875,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 22,
+     "name": "Road wheel L5 pivot",
+     "transform": {
+      "translation": [
+       1.75,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 23,
+     "name": "Road wheel L5",
+     "transform": {
+      "translation": [
+       -1.75,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 22
+    },
+    {
+     "id": 24,
+     "name": "Sprocket R pivot",
+     "transform": {
+      "translation": [
+       -2.3515,
+       -1.15,
+       0.5521
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 25,
+     "name": "Sprocket R",
+     "transform": {
+      "translation": [
+       2.3515,
+       1.15,
+       -0.5521
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 24
+    },
+    {
+     "id": 26,
+     "name": "Idler R pivot",
+     "transform": {
+      "translation": [
+       2.3625,
+       -1.15,
+       0.5131
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 27,
+     "name": "Idler R",
+     "transform": {
+      "translation": [
+       -2.3625,
+       1.15,
+       -0.5131
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Idler R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 26
+    },
+    {
+     "id": 28,
+     "name": "Road wheel R1 pivot",
+     "transform": {
+      "translation": [
+       -1.75,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 29,
+     "name": "Road wheel R1",
+     "transform": {
+      "translation": [
+       1.75,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 28
+    },
+    {
+     "id": 30,
+     "name": "Road wheel R2 pivot",
+     "transform": {
+      "translation": [
+       -0.875,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 31,
+     "name": "Road wheel R2",
+     "transform": {
+      "translation": [
+       0.875,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 30
+    },
+    {
+     "id": 32,
+     "name": "Road wheel R3 pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 33,
+     "name": "Road wheel R3",
+     "transform": {
+      "translation": [
+       0.0,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 32
+    },
+    {
+     "id": 34,
+     "name": "Road wheel R4 pivot",
+     "transform": {
+      "translation": [
+       0.875,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 35,
+     "name": "Road wheel R4",
+     "transform": {
+      "translation": [
+       -0.875,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 34
+    },
+    {
+     "id": 36,
+     "name": "Road wheel R5 pivot",
+     "transform": {
+      "translation": [
+       1.75,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 37,
+     "name": "Road wheel R5",
+     "transform": {
+      "translation": [
+       -1.75,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 36
+    }
+   ]
+  },
+  {
+   "name": "Heavy tank",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Heavy tank",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/tank.ts",
+       "properties": {
+        "kind": "tank",
+        "control": "ai",
+        "team": "enemy",
+        "rig": {
+         "turret": "3",
+         "gun": "5",
+         "muzzle": "7",
+         "meshes": [
+          "2",
+          "4",
+          "6"
+         ],
+         "wheels": [
+          {
+           "key": "10",
+           "side": "L",
+           "radius": 0.3234
+          },
+          {
+           "key": "12",
+           "side": "L",
+           "radius": 0.3032
+          },
+          {
+           "key": "14",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "16",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "18",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "20",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "22",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "24",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "26",
+           "side": "R",
+           "radius": 0.3234
+          },
+          {
+           "key": "28",
+           "side": "R",
+           "radius": 0.3032
+          },
+          {
+           "key": "30",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "32",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "34",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "36",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "38",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "40",
+           "side": "R",
+           "radius": 0.3638
+          }
+         ]
+        },
+        "track_half": 1.49,
+        "radius": 5.535,
+        "hull_box": {
+         "min": [
+          -3.6275,
+          -1.83,
+          0.35
+         ],
+         "max": [
+          1.53,
+          1.83,
+          1.62
+         ]
+        },
+        "turret_box": {
+         "min": [
+          -1.85,
+          -1.2,
+          1.62
+         ],
+         "max": [
+          1.63,
+          1.2,
+          2.52
+         ]
+        },
+        "gun_min": -0.13963,
+        "gun_max": 0.34907,
+        "turret_height": 1.62,
+        "paint": "camo-desert",
+        "max_speed": 9.0,
+        "reverse_speed": 4.0,
+        "accel": 4.0,
+        "turn_rate": 0.55,
+        "turret_rate": 0.7,
+        "pitch_rate": 0.3,
+        "muzzle_speed": 170.0,
+        "reload": 3.5,
+        "armour": 220,
+        "damage": 60,
+        "sight": 90.0,
+        "engage": 70.0,
+        "standoff": 35.0,
+        "aim_tolerance": 0.025,
+        "accuracy": 0.02,
+        "first_shot": 3.0,
+        "arena_half": 80.0,
+        "obstacles": {
+         "bunker": {
+          "min": [
+           -2.5,
+           -2.0,
+           0.0
+          ],
+          "max": [
+           2.5,
+           2.0,
+           2.2
+          ],
+          "radius": 3.202
+         },
+         "boulder": {
+          "min": [
+           -1.124,
+           -0.998,
+           0.0
+          ],
+          "max": [
+           1.4,
+           1.149,
+           1.5
+          ],
+          "radius": 1.657
+         },
+         "trap": {
+          "min": [
+           -0.781,
+           -0.781,
+           0.0
+          ],
+          "max": [
+           0.781,
+           0.781,
+           1.247
+          ],
+          "radius": 1.104
+         }
+        }
+       }
+      },
+      {
+       "type": "rigid_body",
+       "kind": "kinematic"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         5.079,
+         1.83,
+         1.26
+        ]
+       }
+      }
+     ],
+     "tags": [
+      "tank",
+      "enemy"
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Hull",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Hull:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 3,
+     "name": "Turret pivot",
+     "transform": {
+      "translation": [
+       -0.25,
+       0.0,
+       1.62
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 4,
+     "name": "Turret",
+     "transform": {
+      "translation": [
+       0.25,
+       0.0,
+       -1.62
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Turret:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 3
+    },
+    {
+     "id": 5,
+     "name": "Gun pivot",
+     "transform": {
+      "translation": [
+       1.48,
+       0.0,
+       0.33
+      ]
+     },
+     "components": [],
+     "parent": 3
+    },
+    {
+     "id": 6,
+     "name": "Gun",
+     "transform": {
+      "translation": [
+       -1.23,
+       0.0,
+       -1.95
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Gun:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "gun-steel"
+      }
+     ],
+     "parent": 5
+    },
+    {
+     "id": 7,
+     "name": "Muzzle",
+     "transform": {
+      "translation": [
+       5.3,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [],
+     "parent": 5
+    },
+    {
+     "id": 8,
+     "name": "Track L",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Track L:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 9,
+     "name": "Track R",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Track R:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 1
+    },
+    {
+     "id": 10,
+     "name": "Sprocket L pivot",
+     "transform": {
+      "translation": [
+       -3.224,
+       1.49,
+       0.6678
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 11,
+     "name": "Sprocket L",
+     "transform": {
+      "translation": [
+       3.224,
+       -1.49,
+       -0.6678
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 10
+    },
+    {
+     "id": 12,
+     "name": "Idler L pivot",
+     "transform": {
+      "translation": [
+       3.235,
+       1.49,
+       0.6238
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 13,
+     "name": "Idler L",
+     "transform": {
+      "translation": [
+       -3.235,
+       -1.49,
+       -0.6238
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Idler L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 12
+    },
+    {
+     "id": 14,
+     "name": "Road wheel L1 pivot",
+     "transform": {
+      "translation": [
+       -2.4,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 15,
+     "name": "Road wheel L1",
+     "transform": {
+      "translation": [
+       2.4,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 14
+    },
+    {
+     "id": 16,
+     "name": "Road wheel L2 pivot",
+     "transform": {
+      "translation": [
+       -1.44,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 17,
+     "name": "Road wheel L2",
+     "transform": {
+      "translation": [
+       1.44,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 16
+    },
+    {
+     "id": 18,
+     "name": "Road wheel L3 pivot",
+     "transform": {
+      "translation": [
+       -0.48,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 19,
+     "name": "Road wheel L3",
+     "transform": {
+      "translation": [
+       0.48,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 18
+    },
+    {
+     "id": 20,
+     "name": "Road wheel L4 pivot",
+     "transform": {
+      "translation": [
+       0.48,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 21,
+     "name": "Road wheel L4",
+     "transform": {
+      "translation": [
+       -0.48,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 20
+    },
+    {
+     "id": 22,
+     "name": "Road wheel L5 pivot",
+     "transform": {
+      "translation": [
+       1.44,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 23,
+     "name": "Road wheel L5",
+     "transform": {
+      "translation": [
+       -1.44,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 22
+    },
+    {
+     "id": 24,
+     "name": "Road wheel L6 pivot",
+     "transform": {
+      "translation": [
+       2.4,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 25,
+     "name": "Road wheel L6",
+     "transform": {
+      "translation": [
+       -2.4,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L6:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 24
+    },
+    {
+     "id": 26,
+     "name": "Sprocket R pivot",
+     "transform": {
+      "translation": [
+       -3.224,
+       -1.49,
+       0.6678
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 27,
+     "name": "Sprocket R",
+     "transform": {
+      "translation": [
+       3.224,
+       1.49,
+       -0.6678
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 26
+    },
+    {
+     "id": 28,
+     "name": "Idler R pivot",
+     "transform": {
+      "translation": [
+       3.235,
+       -1.49,
+       0.6238
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 29,
+     "name": "Idler R",
+     "transform": {
+      "translation": [
+       -3.235,
+       1.49,
+       -0.6238
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Idler R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 28
+    },
+    {
+     "id": 30,
+     "name": "Road wheel R1 pivot",
+     "transform": {
+      "translation": [
+       -2.4,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 31,
+     "name": "Road wheel R1",
+     "transform": {
+      "translation": [
+       2.4,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 30
+    },
+    {
+     "id": 32,
+     "name": "Road wheel R2 pivot",
+     "transform": {
+      "translation": [
+       -1.44,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 33,
+     "name": "Road wheel R2",
+     "transform": {
+      "translation": [
+       1.44,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 32
+    },
+    {
+     "id": 34,
+     "name": "Road wheel R3 pivot",
+     "transform": {
+      "translation": [
+       -0.48,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 35,
+     "name": "Road wheel R3",
+     "transform": {
+      "translation": [
+       0.48,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 34
+    },
+    {
+     "id": 36,
+     "name": "Road wheel R4 pivot",
+     "transform": {
+      "translation": [
+       0.48,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 37,
+     "name": "Road wheel R4",
+     "transform": {
+      "translation": [
+       -0.48,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 36
+    },
+    {
+     "id": 38,
+     "name": "Road wheel R5 pivot",
+     "transform": {
+      "translation": [
+       1.44,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 39,
+     "name": "Road wheel R5",
+     "transform": {
+      "translation": [
+       -1.44,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 38
+    },
+    {
+     "id": 40,
+     "name": "Road wheel R6 pivot",
+     "transform": {
+      "translation": [
+       2.4,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 1
+    },
+    {
+     "id": 41,
+     "name": "Road wheel R6",
+     "transform": {
+      "translation": [
+       -2.4,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R6:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 40
+    }
+   ]
+  },
+  {
+   "name": "Shell",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Shell",
+     "tags": [
+      "shell"
+     ],
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       4.0,
+       4.0,
+       4.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/shell.sc",
+       "keep_joints": true,
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "shell-brass"
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/shell.ts",
+       "properties": {
+        "kind": "shell",
+        "life": 4.0,
+        "gravity": 9.81,
+        "arena_half": 80.0,
+        "obstacles": {
+         "bunker": {
+          "min": [
+           -2.5,
+           -2.0,
+           0.0
+          ],
+          "max": [
+           2.5,
+           2.0,
+           2.2
+          ],
+          "radius": 3.202
+         },
+         "boulder": {
+          "min": [
+           -1.124,
+           -0.998,
+           0.0
+          ],
+          "max": [
+           1.4,
+           1.149,
+           1.5
+          ],
+          "radius": 1.657
+         },
+         "trap": {
+          "min": [
+           -0.781,
+           -0.781,
+           0.0
+          ],
+          "max": [
+           0.781,
+           0.781,
+           1.247
+          ],
+          "radius": 1.104
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Blast",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Blast",
+     "tags": [
+      "blast"
+     ],
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/blast.sc",
+       "keep_joints": true,
+       "tolerance_mm": 20.0
+      },
+      {
+       "type": "material",
+       "id": "blast-fire"
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/shell.ts",
+       "properties": {
+        "kind": "blast",
+        "life": 0.6,
+        "size": 5.0
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scenes": [
+  {
+   "name": "arena",
+   "settings": {
+    "gravity": [
+     0.0,
+     0.0,
+     -9.81
+    ],
+    "fixed_dt": 0.03333,
+    "ambient": [
+     0.35,
+     0.36,
+     0.4
+    ]
+   },
+   "objects": [
+    {
+     "id": 1,
+     "name": "Sun",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       50.0
+      ],
+      "rotation": [
+       0.2,
+       0.35,
+       0.3,
+       0.86
+      ]
+     },
+     "components": [
+      {
+       "type": "light",
+       "kind": "directional",
+       "color": [
+        1.0,
+        0.96,
+        0.88
+       ],
+       "intensity": 60000.0,
+       "shadows": true
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Arena",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/arena.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "arena-concrete"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "ground"
+     ]
+    },
+    {
+     "id": 3,
+     "name": "Bunker 1",
+     "transform": {
+      "translation": [
+       -5.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/bunker.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "bunker-concrete"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "bunker"
+     ]
+    },
+    {
+     "id": 4,
+     "name": "Bunker 2",
+     "transform": {
+      "translation": [
+       35.0,
+       30.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.30071,
+       0.95372
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/bunker.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "bunker-concrete"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "bunker"
+     ]
+    },
+    {
+     "id": 5,
+     "name": "Bunker 3",
+     "transform": {
+      "translation": [
+       30.0,
+       -32.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       -0.17365,
+       0.98481
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/bunker.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "bunker-concrete"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "bunker"
+     ]
+    },
+    {
+     "id": 6,
+     "name": "Boulder 4",
+     "transform": {
+      "translation": [
+       -30.0,
+       18.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.08716,
+       0.99619
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 7,
+     "name": "Boulder 5",
+     "transform": {
+      "translation": [
+       -28.0,
+       -20.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.57358,
+       0.81915
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 8,
+     "name": "Boulder 6",
+     "transform": {
+      "translation": [
+       10.0,
+       22.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.93969,
+       0.34202
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 9,
+     "name": "Boulder 7",
+     "transform": {
+      "translation": [
+       12.0,
+       -18.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.98481,
+       -0.17365
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 10,
+     "name": "Boulder 8",
+     "transform": {
+      "translation": [
+       50.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.5,
+       -0.86603
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 11,
+     "name": "Boulder 9",
+     "transform": {
+      "translation": [
+       -50.0,
+       45.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.25882,
+       0.96593
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 12,
+     "name": "Boulder 10",
+     "transform": {
+      "translation": [
+       -48.0,
+       -48.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.81915,
+       -0.57358
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 13,
+     "name": "Boulder 11",
+     "transform": {
+      "translation": [
+       60.0,
+       55.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       0.70711
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 14,
+     "name": "Boulder 12",
+     "transform": {
+      "translation": [
+       58.0,
+       -60.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.98481,
+       0.17365
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/boulder.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "granite"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "boulder"
+     ]
+    },
+    {
+     "id": 15,
+     "name": "Tank trap 13",
+     "transform": {
+      "translation": [
+       -15.0,
+       35.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 16,
+     "name": "Tank trap 14",
+     "transform": {
+      "translation": [
+       -12.0,
+       38.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.21644,
+       0.9763
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 17,
+     "name": "Tank trap 15",
+     "transform": {
+      "translation": [
+       -15.0,
+       -35.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.08716,
+       0.99619
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 18,
+     "name": "Tank trap 16",
+     "transform": {
+      "translation": [
+       -12.0,
+       -38.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.34202,
+       0.93969
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 19,
+     "name": "Tank trap 17",
+     "transform": {
+      "translation": [
+       20.0,
+       5.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.13053,
+       0.99144
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 20,
+     "name": "Tank trap 18",
+     "transform": {
+      "translation": [
+       22.0,
+       -3.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.42262,
+       0.90631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 21,
+     "name": "Tank trap 19",
+     "transform": {
+      "translation": [
+       42.0,
+       48.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.04362,
+       0.99905
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 22,
+     "name": "Tank trap 20",
+     "transform": {
+      "translation": [
+       44.0,
+       -50.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.25882,
+       0.96593
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/tank-trap.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "trap-steel"
+      },
+      {
+       "type": "rigid_body",
+       "kind": "static"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "from_cad"
+       }
+      }
+     ],
+     "tags": [
+      "obstacle",
+      "trap"
+     ]
+    },
+    {
+     "id": 23,
+     "name": "Camera",
+     "transform": {
+      "translation": [
+       -70.0,
+       0.0,
+       6.0
+      ]
+     },
+     "components": [
+      {
+       "type": "camera",
+       "projection": {
+        "perspective": {
+         "fov_y": 1.0
+        }
+       },
+       "near": 0.05,
+       "far": 1000.0,
+       "priority": 10,
+       "clear_color": [
+        0.55,
+        0.66,
+        0.78,
+        1.0
+       ]
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "Armour gauge",
+     "transform": {
+      "translation": [
+       -0.86,
+       0.5,
+       -1.0
+      ],
+      "scale": [
+       0.5,
+       0.1,
+       0.1
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/bar.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "hud-armour"
+      }
+     ],
+     "parent": 23,
+     "tags": [
+      "gauge"
+     ]
+    },
+    {
+     "id": 25,
+     "name": "Reload gauge",
+     "transform": {
+      "translation": [
+       -0.86,
+       0.475,
+       -1.0
+      ],
+      "scale": [
+       0.5,
+       0.1,
+       0.1
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/bar.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "hud-reload"
+      }
+     ],
+     "parent": 23,
+     "tags": [
+      "gauge"
+     ]
+    },
+    {
+     "id": 26,
+     "name": "Score gauge",
+     "transform": {
+      "translation": [
+       -0.86,
+       0.45,
+       -1.0
+      ],
+      "scale": [
+       0.001,
+       0.1,
+       0.1
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/bar.sc",
+       "keep_joints": true
+      },
+      {
+       "type": "material",
+       "id": "hud-score"
+      }
+     ],
+     "parent": 23,
+     "tags": [
+      "gauge"
+     ]
+    },
+    {
+     "id": 27,
+     "name": "Player tank",
+     "transform": {
+      "translation": [
+       -55.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "custom",
+       "kind": "prefab_instance",
+       "data": {
+        "prefab": "Player tank",
+        "objects": {
+         "1": 27,
+         "2": 28,
+         "3": 29,
+         "4": 30,
+         "5": 31,
+         "6": 32,
+         "7": 33,
+         "8": 34,
+         "9": 35,
+         "10": 36,
+         "11": 37,
+         "12": 38,
+         "13": 39,
+         "14": 40,
+         "15": 41,
+         "16": 42,
+         "17": 43,
+         "18": 44,
+         "19": 45,
+         "20": 46,
+         "21": 47,
+         "22": 48,
+         "23": 49,
+         "24": 50,
+         "25": 51,
+         "26": 52,
+         "27": 53,
+         "28": 54,
+         "29": 55,
+         "30": 56,
+         "31": 57,
+         "32": 58,
+         "33": 59,
+         "34": 60,
+         "35": 61,
+         "36": 62,
+         "37": 63,
+         "38": 64,
+         "39": 65,
+         "40": 66,
+         "41": 67
+        }
+       }
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/tank.ts",
+       "properties": {
+        "kind": "tank",
+        "control": "player",
+        "team": "player",
+        "rig": {
+         "turret": "3",
+         "gun": "5",
+         "muzzle": "7",
+         "meshes": [
+          "2",
+          "4",
+          "6"
+         ],
+         "wheels": [
+          {
+           "key": "10",
+           "side": "L",
+           "radius": 0.3234
+          },
+          {
+           "key": "12",
+           "side": "L",
+           "radius": 0.3032
+          },
+          {
+           "key": "14",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "16",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "18",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "20",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "22",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "24",
+           "side": "L",
+           "radius": 0.3638
+          },
+          {
+           "key": "26",
+           "side": "R",
+           "radius": 0.3234
+          },
+          {
+           "key": "28",
+           "side": "R",
+           "radius": 0.3032
+          },
+          {
+           "key": "30",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "32",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "34",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "36",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "38",
+           "side": "R",
+           "radius": 0.3638
+          },
+          {
+           "key": "40",
+           "side": "R",
+           "radius": 0.3638
+          }
+         ]
+        },
+        "track_half": 1.49,
+        "radius": 5.535,
+        "hull_box": {
+         "min": [
+          -3.6275,
+          -1.83,
+          0.35
+         ],
+         "max": [
+          1.53,
+          1.83,
+          1.62
+         ]
+        },
+        "turret_box": {
+         "min": [
+          -1.85,
+          -1.2,
+          1.62
+         ],
+         "max": [
+          1.63,
+          1.2,
+          2.52
+         ]
+        },
+        "gun_min": -0.13963,
+        "gun_max": 0.34907,
+        "turret_height": 1.62,
+        "paint": "camo-forest",
+        "max_speed": 9.0,
+        "reverse_speed": 4.0,
+        "accel": 4.0,
+        "turn_rate": 0.55,
+        "turret_rate": 0.7,
+        "pitch_rate": 0.3,
+        "muzzle_speed": 170.0,
+        "reload": 2.2,
+        "armour": 300,
+        "damage": 60,
+        "arena_half": 80.0,
+        "obstacles": {
+         "bunker": {
+          "min": [
+           -2.5,
+           -2.0,
+           0.0
+          ],
+          "max": [
+           2.5,
+           2.0,
+           2.2
+          ],
+          "radius": 3.202
+         },
+         "boulder": {
+          "min": [
+           -1.124,
+           -0.998,
+           0.0
+          ],
+          "max": [
+           1.4,
+           1.149,
+           1.5
+          ],
+          "radius": 1.657
+         },
+         "trap": {
+          "min": [
+           -0.781,
+           -0.781,
+           0.0
+          ],
+          "max": [
+           0.781,
+           0.781,
+           1.247
+          ],
+          "radius": 1.104
+         }
+        }
+       }
+      },
+      {
+       "type": "rigid_body",
+       "kind": "kinematic"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         5.079,
+         1.83,
+         1.26
+        ]
+       }
+      }
+     ],
+     "tags": [
+      "tank",
+      "player"
+     ],
+     "prefab": "Player tank"
+    },
+    {
+     "id": 28,
+     "name": "Hull",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Hull:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-forest"
+      }
+     ],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 29,
+     "name": "Turret pivot",
+     "transform": {
+      "translation": [
+       -0.25,
+       0.0,
+       1.62
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 30,
+     "name": "Turret",
+     "transform": {
+      "translation": [
+       0.25,
+       0.0,
+       -1.62
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Turret:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-forest"
+      }
+     ],
+     "parent": 29,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 31,
+     "name": "Gun pivot",
+     "transform": {
+      "translation": [
+       1.48,
+       0.0,
+       0.33
+      ]
+     },
+     "components": [],
+     "parent": 29,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 32,
+     "name": "Gun",
+     "transform": {
+      "translation": [
+       -1.23,
+       0.0,
+       -1.95
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Gun:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "gun-steel"
+      }
+     ],
+     "parent": 31,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 33,
+     "name": "Muzzle",
+     "transform": {
+      "translation": [
+       5.3,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [],
+     "parent": 31,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 34,
+     "name": "Track L",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Track L:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 35,
+     "name": "Track R",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Track R:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 36,
+     "name": "Sprocket L pivot",
+     "transform": {
+      "translation": [
+       -3.224,
+       1.49,
+       0.6678
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 37,
+     "name": "Sprocket L",
+     "transform": {
+      "translation": [
+       3.224,
+       -1.49,
+       -0.6678
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 36,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 38,
+     "name": "Idler L pivot",
+     "transform": {
+      "translation": [
+       3.235,
+       1.49,
+       0.6238
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 39,
+     "name": "Idler L",
+     "transform": {
+      "translation": [
+       -3.235,
+       -1.49,
+       -0.6238
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Idler L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 38,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 40,
+     "name": "Road wheel L1 pivot",
+     "transform": {
+      "translation": [
+       -2.4,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 41,
+     "name": "Road wheel L1",
+     "transform": {
+      "translation": [
+       2.4,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 40,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 42,
+     "name": "Road wheel L2 pivot",
+     "transform": {
+      "translation": [
+       -1.44,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 43,
+     "name": "Road wheel L2",
+     "transform": {
+      "translation": [
+       1.44,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 42,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 44,
+     "name": "Road wheel L3 pivot",
+     "transform": {
+      "translation": [
+       -0.48,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 45,
+     "name": "Road wheel L3",
+     "transform": {
+      "translation": [
+       0.48,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 44,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 46,
+     "name": "Road wheel L4 pivot",
+     "transform": {
+      "translation": [
+       0.48,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 47,
+     "name": "Road wheel L4",
+     "transform": {
+      "translation": [
+       -0.48,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 46,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 48,
+     "name": "Road wheel L5 pivot",
+     "transform": {
+      "translation": [
+       1.44,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 49,
+     "name": "Road wheel L5",
+     "transform": {
+      "translation": [
+       -1.44,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 48,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 50,
+     "name": "Road wheel L6 pivot",
+     "transform": {
+      "translation": [
+       2.4,
+       1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 51,
+     "name": "Road wheel L6",
+     "transform": {
+      "translation": [
+       -2.4,
+       -1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L6:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 50,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 52,
+     "name": "Sprocket R pivot",
+     "transform": {
+      "translation": [
+       -3.224,
+       -1.49,
+       0.6678
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 53,
+     "name": "Sprocket R",
+     "transform": {
+      "translation": [
+       3.224,
+       1.49,
+       -0.6678
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 52,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 54,
+     "name": "Idler R pivot",
+     "transform": {
+      "translation": [
+       3.235,
+       -1.49,
+       0.6238
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 55,
+     "name": "Idler R",
+     "transform": {
+      "translation": [
+       -3.235,
+       1.49,
+       -0.6238
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Idler R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 54,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 56,
+     "name": "Road wheel R1 pivot",
+     "transform": {
+      "translation": [
+       -2.4,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 57,
+     "name": "Road wheel R1",
+     "transform": {
+      "translation": [
+       2.4,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 56,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 58,
+     "name": "Road wheel R2 pivot",
+     "transform": {
+      "translation": [
+       -1.44,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 59,
+     "name": "Road wheel R2",
+     "transform": {
+      "translation": [
+       1.44,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 58,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 60,
+     "name": "Road wheel R3 pivot",
+     "transform": {
+      "translation": [
+       -0.48,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 61,
+     "name": "Road wheel R3",
+     "transform": {
+      "translation": [
+       0.48,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 60,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 62,
+     "name": "Road wheel R4 pivot",
+     "transform": {
+      "translation": [
+       0.48,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 63,
+     "name": "Road wheel R4",
+     "transform": {
+      "translation": [
+       -0.48,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 62,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 64,
+     "name": "Road wheel R5 pivot",
+     "transform": {
+      "translation": [
+       1.44,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 65,
+     "name": "Road wheel R5",
+     "transform": {
+      "translation": [
+       -1.44,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 64,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 66,
+     "name": "Road wheel R6 pivot",
+     "transform": {
+      "translation": [
+       2.4,
+       -1.49,
+       0.4438
+      ]
+     },
+     "components": [],
+     "parent": 27,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 67,
+     "name": "Road wheel R6",
+     "transform": {
+      "translation": [
+       -2.4,
+       1.49,
+       -0.4438
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/heavy-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R6:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 66,
+     "prefab": "Player tank"
+    },
+    {
+     "id": 68,
+     "name": "Light tank 1",
+     "transform": {
+      "translation": [
+       55.0,
+       40.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.97385,
+       -0.2272
+      ]
+     },
+     "components": [
+      {
+       "type": "custom",
+       "kind": "prefab_instance",
+       "data": {
+        "prefab": "Light tank",
+        "objects": {
+         "1": 68,
+         "2": 69,
+         "3": 70,
+         "4": 71,
+         "5": 72,
+         "6": 73,
+         "7": 74,
+         "8": 75,
+         "9": 76,
+         "10": 77,
+         "11": 78,
+         "12": 79,
+         "13": 80,
+         "14": 81,
+         "15": 82,
+         "16": 83,
+         "17": 84,
+         "18": 85,
+         "19": 86,
+         "20": 87,
+         "21": 88,
+         "22": 89,
+         "23": 90,
+         "24": 91,
+         "25": 92,
+         "26": 93,
+         "27": 94,
+         "28": 95,
+         "29": 96,
+         "30": 97,
+         "31": 98,
+         "32": 99,
+         "33": 100,
+         "34": 101,
+         "35": 102,
+         "36": 103,
+         "37": 104
+        }
+       }
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/tank.ts",
+       "properties": {
+        "kind": "tank",
+        "control": "ai",
+        "team": "enemy",
+        "rig": {
+         "turret": "3",
+         "gun": "5",
+         "muzzle": "7",
+         "meshes": [
+          "2",
+          "4",
+          "6"
+         ],
+         "wheels": [
+          {
+           "key": "10",
+           "side": "L",
+           "radius": 0.2548
+          },
+          {
+           "key": "12",
+           "side": "L",
+           "radius": 0.2359
+          },
+          {
+           "key": "14",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "16",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "18",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "20",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "22",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "24",
+           "side": "R",
+           "radius": 0.2548
+          },
+          {
+           "key": "26",
+           "side": "R",
+           "radius": 0.2359
+          },
+          {
+           "key": "28",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "30",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "32",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "34",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "36",
+           "side": "R",
+           "radius": 0.2831
+          }
+         ]
+        },
+        "track_half": 1.15,
+        "radius": 3.998,
+        "hull_box": {
+         "min": [
+          -2.6843,
+          -1.4,
+          0.35
+         ],
+         "max": [
+          1.2656,
+          1.4,
+          1.4
+         ]
+        },
+        "turret_box": {
+         "min": [
+          -1.7,
+          -1.2,
+          1.4
+         ],
+         "max": [
+          1.3656,
+          1.2,
+          1.92
+         ]
+        },
+        "gun_min": -0.17453,
+        "gun_max": 0.34907,
+        "turret_height": 1.4,
+        "paint": "camo-desert",
+        "max_speed": 11.0,
+        "reverse_speed": 5.0,
+        "accel": 5.0,
+        "turn_rate": 0.75,
+        "turret_rate": 0.55,
+        "pitch_rate": 0.3,
+        "muzzle_speed": 150.0,
+        "reload": 3.5,
+        "armour": 120,
+        "damage": 45,
+        "sight": 90.0,
+        "engage": 70.0,
+        "standoff": 35.0,
+        "aim_tolerance": 0.025,
+        "accuracy": 0.03,
+        "first_shot": 3.0,
+        "arena_half": 80.0,
+        "obstacles": {
+         "bunker": {
+          "min": [
+           -2.5,
+           -2.0,
+           0.0
+          ],
+          "max": [
+           2.5,
+           2.0,
+           2.2
+          ],
+          "radius": 3.202
+         },
+         "boulder": {
+          "min": [
+           -1.124,
+           -0.998,
+           0.0
+          ],
+          "max": [
+           1.4,
+           1.149,
+           1.5
+          ],
+          "radius": 1.657
+         },
+         "trap": {
+          "min": [
+           -0.781,
+           -0.781,
+           0.0
+          ],
+          "max": [
+           0.781,
+           0.781,
+           1.247
+          ],
+          "radius": 1.104
+         }
+        }
+       }
+      },
+      {
+       "type": "rigid_body",
+       "kind": "kinematic"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         3.683,
+         1.4,
+         0.96
+        ]
+       }
+      }
+     ],
+     "tags": [
+      "tank",
+      "enemy"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 69,
+     "name": "Hull",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Hull:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 70,
+     "name": "Turret pivot",
+     "transform": {
+      "translation": [
+       -0.1,
+       0.0,
+       1.4
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 71,
+     "name": "Turret",
+     "transform": {
+      "translation": [
+       0.1,
+       0.0,
+       -1.4
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Turret:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 70,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 72,
+     "name": "Gun pivot",
+     "transform": {
+      "translation": [
+       1.0656,
+       0.0,
+       0.265
+      ]
+     },
+     "components": [],
+     "parent": 70,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 73,
+     "name": "Gun",
+     "transform": {
+      "translation": [
+       -0.9656,
+       0.0,
+       -1.665
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Gun:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "gun-steel"
+      }
+     ],
+     "parent": 72,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 74,
+     "name": "Muzzle",
+     "transform": {
+      "translation": [
+       3.716,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [],
+     "parent": 72,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 75,
+     "name": "Track L",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Track L:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 76,
+     "name": "Track R",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Track R:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 77,
+     "name": "Sprocket L pivot",
+     "transform": {
+      "translation": [
+       -2.3515,
+       1.15,
+       0.5521
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 78,
+     "name": "Sprocket L",
+     "transform": {
+      "translation": [
+       2.3515,
+       -1.15,
+       -0.5521
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 77,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 79,
+     "name": "Idler L pivot",
+     "transform": {
+      "translation": [
+       2.3625,
+       1.15,
+       0.5131
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 80,
+     "name": "Idler L",
+     "transform": {
+      "translation": [
+       -2.3625,
+       -1.15,
+       -0.5131
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Idler L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 79,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 81,
+     "name": "Road wheel L1 pivot",
+     "transform": {
+      "translation": [
+       -1.75,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 82,
+     "name": "Road wheel L1",
+     "transform": {
+      "translation": [
+       1.75,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 81,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 83,
+     "name": "Road wheel L2 pivot",
+     "transform": {
+      "translation": [
+       -0.875,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 84,
+     "name": "Road wheel L2",
+     "transform": {
+      "translation": [
+       0.875,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 83,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 85,
+     "name": "Road wheel L3 pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 86,
+     "name": "Road wheel L3",
+     "transform": {
+      "translation": [
+       0.0,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 85,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 87,
+     "name": "Road wheel L4 pivot",
+     "transform": {
+      "translation": [
+       0.875,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 88,
+     "name": "Road wheel L4",
+     "transform": {
+      "translation": [
+       -0.875,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 87,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 89,
+     "name": "Road wheel L5 pivot",
+     "transform": {
+      "translation": [
+       1.75,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 90,
+     "name": "Road wheel L5",
+     "transform": {
+      "translation": [
+       -1.75,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 89,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 91,
+     "name": "Sprocket R pivot",
+     "transform": {
+      "translation": [
+       -2.3515,
+       -1.15,
+       0.5521
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 92,
+     "name": "Sprocket R",
+     "transform": {
+      "translation": [
+       2.3515,
+       1.15,
+       -0.5521
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 91,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 93,
+     "name": "Idler R pivot",
+     "transform": {
+      "translation": [
+       2.3625,
+       -1.15,
+       0.5131
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 94,
+     "name": "Idler R",
+     "transform": {
+      "translation": [
+       -2.3625,
+       1.15,
+       -0.5131
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Idler R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 93,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 95,
+     "name": "Road wheel R1 pivot",
+     "transform": {
+      "translation": [
+       -1.75,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 96,
+     "name": "Road wheel R1",
+     "transform": {
+      "translation": [
+       1.75,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 95,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 97,
+     "name": "Road wheel R2 pivot",
+     "transform": {
+      "translation": [
+       -0.875,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 98,
+     "name": "Road wheel R2",
+     "transform": {
+      "translation": [
+       0.875,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 97,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 99,
+     "name": "Road wheel R3 pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 100,
+     "name": "Road wheel R3",
+     "transform": {
+      "translation": [
+       0.0,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 99,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 101,
+     "name": "Road wheel R4 pivot",
+     "transform": {
+      "translation": [
+       0.875,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 102,
+     "name": "Road wheel R4",
+     "transform": {
+      "translation": [
+       -0.875,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 101,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 103,
+     "name": "Road wheel R5 pivot",
+     "transform": {
+      "translation": [
+       1.75,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 68,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 104,
+     "name": "Road wheel R5",
+     "transform": {
+      "translation": [
+       -1.75,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 103,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 105,
+     "name": "Light tank 2",
+     "transform": {
+      "translation": [
+       60.0,
+       -35.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.96356,
+       0.2675
+      ]
+     },
+     "components": [
+      {
+       "type": "custom",
+       "kind": "prefab_instance",
+       "data": {
+        "prefab": "Light tank",
+        "objects": {
+         "1": 105,
+         "2": 106,
+         "3": 107,
+         "4": 108,
+         "5": 109,
+         "6": 110,
+         "7": 111,
+         "8": 112,
+         "9": 113,
+         "10": 114,
+         "11": 115,
+         "12": 116,
+         "13": 117,
+         "14": 118,
+         "15": 119,
+         "16": 120,
+         "17": 121,
+         "18": 122,
+         "19": 123,
+         "20": 124,
+         "21": 125,
+         "22": 126,
+         "23": 127,
+         "24": 128,
+         "25": 129,
+         "26": 130,
+         "27": 131,
+         "28": 132,
+         "29": 133,
+         "30": 134,
+         "31": 135,
+         "32": 136,
+         "33": 137,
+         "34": 138,
+         "35": 139,
+         "36": 140,
+         "37": 141
+        }
+       }
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/tank.ts",
+       "properties": {
+        "kind": "tank",
+        "control": "ai",
+        "team": "enemy",
+        "rig": {
+         "turret": "3",
+         "gun": "5",
+         "muzzle": "7",
+         "meshes": [
+          "2",
+          "4",
+          "6"
+         ],
+         "wheels": [
+          {
+           "key": "10",
+           "side": "L",
+           "radius": 0.2548
+          },
+          {
+           "key": "12",
+           "side": "L",
+           "radius": 0.2359
+          },
+          {
+           "key": "14",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "16",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "18",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "20",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "22",
+           "side": "L",
+           "radius": 0.2831
+          },
+          {
+           "key": "24",
+           "side": "R",
+           "radius": 0.2548
+          },
+          {
+           "key": "26",
+           "side": "R",
+           "radius": 0.2359
+          },
+          {
+           "key": "28",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "30",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "32",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "34",
+           "side": "R",
+           "radius": 0.2831
+          },
+          {
+           "key": "36",
+           "side": "R",
+           "radius": 0.2831
+          }
+         ]
+        },
+        "track_half": 1.15,
+        "radius": 3.998,
+        "hull_box": {
+         "min": [
+          -2.6843,
+          -1.4,
+          0.35
+         ],
+         "max": [
+          1.2656,
+          1.4,
+          1.4
+         ]
+        },
+        "turret_box": {
+         "min": [
+          -1.7,
+          -1.2,
+          1.4
+         ],
+         "max": [
+          1.3656,
+          1.2,
+          1.92
+         ]
+        },
+        "gun_min": -0.17453,
+        "gun_max": 0.34907,
+        "turret_height": 1.4,
+        "paint": "camo-desert",
+        "max_speed": 11.0,
+        "reverse_speed": 5.0,
+        "accel": 5.0,
+        "turn_rate": 0.75,
+        "turret_rate": 0.55,
+        "pitch_rate": 0.3,
+        "muzzle_speed": 150.0,
+        "reload": 3.5,
+        "armour": 120,
+        "damage": 45,
+        "sight": 90.0,
+        "engage": 70.0,
+        "standoff": 35.0,
+        "aim_tolerance": 0.025,
+        "accuracy": 0.03,
+        "first_shot": 3.0,
+        "arena_half": 80.0,
+        "obstacles": {
+         "bunker": {
+          "min": [
+           -2.5,
+           -2.0,
+           0.0
+          ],
+          "max": [
+           2.5,
+           2.0,
+           2.2
+          ],
+          "radius": 3.202
+         },
+         "boulder": {
+          "min": [
+           -1.124,
+           -0.998,
+           0.0
+          ],
+          "max": [
+           1.4,
+           1.149,
+           1.5
+          ],
+          "radius": 1.657
+         },
+         "trap": {
+          "min": [
+           -0.781,
+           -0.781,
+           0.0
+          ],
+          "max": [
+           0.781,
+           0.781,
+           1.247
+          ],
+          "radius": 1.104
+         }
+        }
+       }
+      },
+      {
+       "type": "rigid_body",
+       "kind": "kinematic"
+      },
+      {
+       "type": "collider",
+       "shape": {
+        "shape": "box",
+        "half_extents": [
+         3.683,
+         1.4,
+         0.96
+        ]
+       }
+      }
+     ],
+     "tags": [
+      "tank",
+      "enemy"
+     ],
+     "prefab": "Light tank"
+    },
+    {
+     "id": 106,
+     "name": "Hull",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Hull:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 107,
+     "name": "Turret pivot",
+     "transform": {
+      "translation": [
+       -0.1,
+       0.0,
+       1.4
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 108,
+     "name": "Turret",
+     "transform": {
+      "translation": [
+       0.1,
+       0.0,
+       -1.4
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Turret:1"
+      },
+      {
+       "type": "material",
+       "id": "camo-desert"
+      }
+     ],
+     "parent": 107,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 109,
+     "name": "Gun pivot",
+     "transform": {
+      "translation": [
+       1.0656,
+       0.0,
+       0.265
+      ]
+     },
+     "components": [],
+     "parent": 107,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 110,
+     "name": "Gun",
+     "transform": {
+      "translation": [
+       -0.9656,
+       0.0,
+       -1.665
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Gun:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "gun-steel"
+      }
+     ],
+     "parent": 109,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 111,
+     "name": "Muzzle",
+     "transform": {
+      "translation": [
+       3.716,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [],
+     "parent": 109,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 112,
+     "name": "Track L",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Track L:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 113,
+     "name": "Track R",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Track R:1",
+       "tolerance_mm": 1.0
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 114,
+     "name": "Sprocket L pivot",
+     "transform": {
+      "translation": [
+       -2.3515,
+       1.15,
+       0.5521
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 115,
+     "name": "Sprocket L",
+     "transform": {
+      "translation": [
+       2.3515,
+       -1.15,
+       -0.5521
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 114,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 116,
+     "name": "Idler L pivot",
+     "transform": {
+      "translation": [
+       2.3625,
+       1.15,
+       0.5131
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 117,
+     "name": "Idler L",
+     "transform": {
+      "translation": [
+       -2.3625,
+       -1.15,
+       -0.5131
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Idler L:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 116,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 118,
+     "name": "Road wheel L1 pivot",
+     "transform": {
+      "translation": [
+       -1.75,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 119,
+     "name": "Road wheel L1",
+     "transform": {
+      "translation": [
+       1.75,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 118,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 120,
+     "name": "Road wheel L2 pivot",
+     "transform": {
+      "translation": [
+       -0.875,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 121,
+     "name": "Road wheel L2",
+     "transform": {
+      "translation": [
+       0.875,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 120,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 122,
+     "name": "Road wheel L3 pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 123,
+     "name": "Road wheel L3",
+     "transform": {
+      "translation": [
+       0.0,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 122,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 124,
+     "name": "Road wheel L4 pivot",
+     "transform": {
+      "translation": [
+       0.875,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 125,
+     "name": "Road wheel L4",
+     "transform": {
+      "translation": [
+       -0.875,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 124,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 126,
+     "name": "Road wheel L5 pivot",
+     "transform": {
+      "translation": [
+       1.75,
+       1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 127,
+     "name": "Road wheel L5",
+     "transform": {
+      "translation": [
+       -1.75,
+       -1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel L5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 126,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 128,
+     "name": "Sprocket R pivot",
+     "transform": {
+      "translation": [
+       -2.3515,
+       -1.15,
+       0.5521
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 129,
+     "name": "Sprocket R",
+     "transform": {
+      "translation": [
+       2.3515,
+       1.15,
+       -0.5521
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Sprocket R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 128,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 130,
+     "name": "Idler R pivot",
+     "transform": {
+      "translation": [
+       2.3625,
+       -1.15,
+       0.5131
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 131,
+     "name": "Idler R",
+     "transform": {
+      "translation": [
+       -2.3625,
+       1.15,
+       -0.5131
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Idler R:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "track-steel"
+      }
+     ],
+     "parent": 130,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 132,
+     "name": "Road wheel R1 pivot",
+     "transform": {
+      "translation": [
+       -1.75,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 133,
+     "name": "Road wheel R1",
+     "transform": {
+      "translation": [
+       1.75,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R1:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 132,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 134,
+     "name": "Road wheel R2 pivot",
+     "transform": {
+      "translation": [
+       -0.875,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 135,
+     "name": "Road wheel R2",
+     "transform": {
+      "translation": [
+       0.875,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R2:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 134,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 136,
+     "name": "Road wheel R3 pivot",
+     "transform": {
+      "translation": [
+       0.0,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 137,
+     "name": "Road wheel R3",
+     "transform": {
+      "translation": [
+       0.0,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R3:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 136,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 138,
+     "name": "Road wheel R4 pivot",
+     "transform": {
+      "translation": [
+       0.875,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 139,
+     "name": "Road wheel R4",
+     "transform": {
+      "translation": [
+       -0.875,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R4:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 138,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 140,
+     "name": "Road wheel R5 pivot",
+     "transform": {
+      "translation": [
+       1.75,
+       -1.15,
+       0.3631
+      ]
+     },
+     "components": [],
+     "parent": 105,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 141,
+     "name": "Road wheel R5",
+     "transform": {
+      "translation": [
+       -1.75,
+       1.15,
+       -0.3631
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc",
+       "keep_joints": true,
+       "part": "Road wheel R5:1",
+       "tolerance_mm": 1.5
+      },
+      {
+       "type": "material",
+       "id": "tyre-rubber"
+      }
+     ],
+     "parent": 140,
+     "prefab": "Light tank"
+    },
+    {
+     "id": 142,
+     "name": "Rules",
+     "transform": {
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "type_script",
+       "entry": "scripts/rules.ts",
+       "properties": {
+        "kind": "rules",
+        "spawns": [
+         [
+          55.0,
+          40.0,
+          3.6
+         ],
+         [
+          60.0,
+          -35.0,
+          2.6
+         ],
+         [
+          20.0,
+          65.0,
+          -1.9
+         ],
+         [
+          25.0,
+          -65.0,
+          1.9
+         ],
+         [
+          65.0,
+          5.0,
+          3.14
+         ],
+         [
+          -10.0,
+          68.0,
+          -1.3
+         ]
+        ],
+        "player_start": [
+         -55.0,
+         0.0,
+         0.0
+        ],
+        "wave_size": [
+         2,
+         3,
+         3,
+         4,
+         4,
+         5
+        ],
+        "heavy_from_wave": 3,
+        "gauge_length": 0.5,
+        "score_per_kill": 100
+       }
+      }
+     ],
+     "tags": [
+      "rules"
+     ]
+    }
+   ]
+  }
+ ]
+}

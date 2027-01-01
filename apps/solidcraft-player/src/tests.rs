@@ -149,6 +149,45 @@ fn unhandled_behaviours_are_reported_not_fatal() {
 }
 
 #[test]
+fn typescript_behaviours_run_from_the_bundle() {
+    let mut game = demo_game();
+    let mover = Component::Behaviour(Behaviour {
+        source: BehaviourSource::Script { language: ScriptLanguage::TypeScript, entry: "scripts/mover.ts".into() },
+        properties: Default::default(),
+        enabled: true,
+    });
+    game.scenes[0].add(GameObject::new(ObjectId(60), "Mover").with(mover)).unwrap();
+    let script = b"export function onStep(self: Self, dt: number) {\n  const p = self.position;\n  self.position = [p[0] + dt, p[1], p[2] + input.action(\"aim_x\")];\n}\n";
+    let mut files = demo_files("");
+    files[0].1 = game.to_json().unwrap().into_bytes();
+    files.push(("scripts/mover.ts".into(), script.to_vec()));
+    let bundle = Bundle::from_files(files, "test").unwrap();
+    let mut player = Player::new(bundle, None, &default_providers()).unwrap();
+    assert!(player.unhandled.is_empty(), "{:?}", player.unhandled);
+    player.world.input.set_axis("pointer:x", 0.0);
+    for _ in 0..30 {
+        player.step_once().unwrap();
+    }
+    let x = object(&player, "Mover").transform.translation[0];
+    assert!((x - 0.5).abs() < 1e-6, "moved {x} m in 30 steps of 1/60 s");
+    // The built-in Rust behaviours still run, and the script system does not call them missing.
+    assert!(!player.event_counts.keys().any(|k| k.contains("script.error")), "{:?}", player.event_counts);
+}
+
+#[test]
+fn the_pointer_is_an_axis_too() {
+    let mut input = InputState::default();
+    crate::input::set_pointer(&mut input, 0.25, 7.0);
+    assert_eq!(input.pointer, [0.25, 1.0]);
+    let map = game_core::InputMap {
+        actions: vec![game_core::InputAction { name: "aim_x".into(), positive: vec![game_core::InputBinding("pointer:x".into())], negative: vec![] }],
+    };
+    assert!((input.action(&map, "aim_x") - 0.25).abs() < 1e-12);
+    crate::input::set_pointer(&mut input, f64::NAN, 0.0);
+    assert_eq!(input.pointer, [0.5, 0.0]);
+}
+
+#[test]
 fn hostile_behaviour_properties_switch_the_behaviour_off() {
     let mut game = demo_game();
     let bad = |entry: &str, props: serde_json::Value| {
@@ -338,6 +377,43 @@ fn parts_for_picks_a_part_and_its_children() {
     assert_eq!(names("Turret"), vec![(1, "Turret".to_owned()), (2, "Turret/Barrel".to_owned())]);
     assert_eq!(names("/Turret/Barrel/"), vec![(2, "Turret/Barrel".to_owned())]);
     assert!(names("Nope").is_empty());
+}
+
+#[test]
+fn bakes_of_one_design_per_part_merge() {
+    // The build bakes a design once per `part` the game draws on its own (a tank's hull, turret,
+    // wheels): every one of those parts must be found, not only the last bake's.
+    let part = |path: &str| game_core::BakedPart { path: path.into(), mesh: cube_mesh(0.5), ..Default::default() };
+    let bake = |paths: &[&str]| {
+        let mut m = cube_model();
+        m.design = "models/tank.sc".into();
+        m.parts = paths.iter().map(|p| part(p)).collect();
+        m
+    };
+    let b = Bundle::new(Game::default(), vec![bake(&["Hull:1"]), bake(&["Turret:1"]), bake(&["Turret:1", "Gun:1"])], "t").unwrap();
+    let count = |p: &str| b.parts_for(&CadModel { design: "models/tank.sc".into(), part: p.into(), ..Default::default() }).count();
+    assert_eq!((count("Hull:1"), count("Turret:1"), count("Gun:1"), count("")), (1, 1, 1, 3));
+
+    // One rigid group baked per component (a hull, then a track bolted to it): both come back
+    // under the group's path, so the faces the first lacks are added, and shared ones are not doubled.
+    let named = |faces: &[&str]| {
+        let mut mesh = cube_mesh(0.5);
+        let tris = mesh.indices.len() / 3;
+        mesh.face_names = faces.iter().map(|f| (*f).to_owned()).collect();
+        mesh.triangle_faces = (0..tris).map(|t| (t % faces.len()) as u32).collect();
+        let mut m = cube_model();
+        m.design = "models/tank.sc".into();
+        m.parts = vec![game_core::BakedPart { path: "Hull:1".into(), mesh, mass: Some(1.0), center_of_mass: Some([0.0; 3]), ..Default::default() }];
+        m
+    };
+    let b = Bundle::new(Game::default(), vec![named(&["F2", "F3"]), named(&["F8"]), named(&["F2", "F3"])], "t").unwrap();
+    let cad = CadModel { design: "models/tank.sc".into(), part: "Hull:1".into(), ..Default::default() };
+    let (_, hull) = b.parts_for(&cad).next().unwrap();
+    let one = cube_mesh(0.5).indices.len() / 3;
+    assert_eq!(hull.mesh.indices.len() / 3, 2 * one, "hull and track, the repeated hull left out");
+    assert_eq!(hull.mesh.face_names, vec!["F2", "F3", "F8"]);
+    assert_eq!(hull.mass, Some(2.0));
+    hull.mesh.validate().unwrap();
 }
 
 #[test]
@@ -726,4 +802,142 @@ fn renderer_choice_and_headless_options() {
     let o = Options::parse(&["--renderer".into(), "flat".into(), "g.scgame".into()]).unwrap();
     assert_eq!(o.renderer, RendererChoice::Flat);
     assert!(Options::parse(&["--renderer".into(), "nope".into()]).is_err());
+
+// --- Iron Tread (games/iron-tread), played headless through its TypeScript behaviours ----------
+
+fn iron_tread(edit: impl FnOnce(&mut serde_json::Value)) -> Player {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../games/iron-tread/");
+    let mut game: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}game.json")).unwrap()).unwrap();
+    edit(&mut game);
+    let mut files = vec![("game.json".to_owned(), serde_json::to_vec(&game).unwrap())];
+    for name in ["rules", "shell", "tank"] {
+        files.push((format!("scripts/{name}.ts"), std::fs::read(format!("{root}scripts/{name}.ts")).unwrap()));
+    }
+    let bundle = Bundle::from_files(files, "iron-tread").unwrap();
+    let mut player = Player::new(bundle, None, &default_providers()).unwrap();
+    assert!(player.unhandled.is_empty(), "{:?}", player.unhandled);
+    player.start().unwrap();
+    player
+}
+
+fn steps(p: &mut Player, n: usize, hold: &[&str]) {
+    for b in hold {
+        p.world.input.press(b);
+    }
+    for _ in 0..n {
+        p.step_once().unwrap();
+    }
+    for b in hold {
+        p.world.input.release(b);
+    }
+    assert_eq!(p.event_counts.get("message:script.error"), None, "script errors: {:?}", p.recent);
+}
+
+/// Steps in `seconds` of game time at the scene's fixed step.
+fn secs(p: &Player, seconds: f64) -> usize {
+    (seconds / p.world.scene.settings.fixed_dt).round() as usize
+}
+
+fn count(p: &Player, event: &str) -> u64 {
+    p.event_counts.get(event).copied().unwrap_or(0)
+}
+
+fn moves(game: &mut serde_json::Value, name: &str, at: [f64; 3], yaw: f64) {
+    let objects = game["scenes"][0]["objects"].as_array_mut().unwrap();
+    let o = objects.iter_mut().find(|o| o["name"] == name).unwrap();
+    o["transform"]["translation"] = json!(at);
+    o["transform"]["rotation"] = json!([0.0, 0.0, (yaw / 2.0).sin(), (yaw / 2.0).cos()]);
+}
+
+#[test]
+fn iron_tread_drives_turns_the_turret_and_fires() {
+    let mut p = iron_tread(|_| {});
+    let x0 = object(&p, "Player tank").transform.translation[0];
+    let n = secs(&p, 2.0);
+    steps(&mut p, n, &["key:W"]);
+    let x1 = object(&p, "Player tank").transform.translation[0];
+    assert!(x1 - x0 > 8.0, "W drives forward: {x0} -> {x1}");
+    // The road wheels turn on their axles (about +Y), the turret about +Z (Q: to the left).
+    let wheel = object(&p, "Road wheel L1 pivot").transform.rotation;
+    assert!(wheel[1].abs() > 0.01 && wheel[0] == 0.0 && wheel[2] == 0.0, "{wheel:?}");
+    let n = secs(&p, 1.0);
+    steps(&mut p, n, &["key:Q"]);
+    let turret = angle_about_z(object(&p, "Turret pivot").transform.rotation);
+    assert!((turret - 0.7).abs() < 0.05, "turret at {turret} rad after 1 s at 0.7 rad/s");
+    let n = secs(&p, 0.5);
+    steps(&mut p, n, &["key:R"]);
+    let gun = object(&p, "Gun pivot").transform.rotation;
+    assert!(gun[1] < -0.01, "R raises the gun (about -Y): {gun:?}");
+    // A and D steer; C switches to the gunner's sight.
+    let n = secs(&p, 0.5);
+    steps(&mut p, n, &["key:A"]);
+    assert!(angle_about_z(object(&p, "Player tank").transform.rotation) > 0.1);
+    let chase = object(&p, "Camera").transform.translation;
+    steps(&mut p, 1, &["key:C"]);
+    let sight = object(&p, "Camera").transform.translation;
+    assert!((sight[2] - chase[2]).abs() > 2.0, "gunner's sight is low on the turret: {chase:?} -> {sight:?}");
+    steps(&mut p, 2, &["key:Space"]);
+    assert_eq!(count(&p, "message:fired"), 1);
+    assert!(p.world.scene.objects.iter().any(|o| o.name == "Shell"));
+    let n = secs(&p, 2.0);
+    steps(&mut p, n, &[]);
+    assert_eq!(count(&p, "message:shell_hit"), 1, "the shell lands somewhere");
+    assert!(!p.world.scene.objects.iter().any(|o| o.name == "Shell"));
+}
+
+#[test]
+fn iron_tread_player_knocks_out_a_tank_and_scores() {
+    // An enemy with no engine, parked in the player's sights 25 m ahead.
+    let mut p = iron_tread(|g| {
+        moves(g, "Player tank", [-55.0, 0.0, 0.0], 0.0);
+        moves(g, "Light tank 1", [-30.0, 0.0, 0.0], std::f64::consts::PI);
+        let objects = g["scenes"][0]["objects"].as_array_mut().unwrap();
+        let enemy = objects.iter_mut().find(|o| o["name"] == "Light tank 1").unwrap();
+        let props = enemy["components"].as_array_mut().unwrap().iter_mut().find(|c| c["type"] == "behaviour").unwrap();
+        props["properties"]["max_speed"] = json!(0.0);
+        props["properties"]["reverse_speed"] = json!(0.0);
+        props["properties"]["turn_rate"] = json!(0.0);
+    });
+    let n = secs(&p, 1.2);
+    steps(&mut p, n, &[]);
+    for _ in 0..3 {
+        steps(&mut p, 2, &["key:Space"]);
+        let n = secs(&p, 2.5);
+        steps(&mut p, n, &[]);
+    }
+    assert!(count(&p, "message:fired") >= 2);
+    assert!(count(&p, "message:tank_destroyed") >= 1, "{:?}", p.event_counts);
+    let score = p.recent.iter().rev().find_map(|e| match e {
+        game_core::GameEvent::Message { name, data, .. } if name == "score" => Some(data.clone()),
+        _ => None,
+    });
+    let score = score.unwrap();
+    let log: Vec<String> = p
+        .recent
+        .iter()
+        .filter_map(|e| match e {
+            game_core::GameEvent::Message { name, data, .. } if name != "fired" => Some(format!("{name} {data}")),
+            _ => None,
+        })
+        .collect();
+    assert!(score["score"].as_f64().unwrap() >= 100.0, "{score} {log:#?}");
+}
+
+#[test]
+fn iron_tread_enemies_hunt_and_fire_with_lead() {
+    // The player sits still in the open; the enemies find it and shoot.
+    let mut p = iron_tread(|g| moves(g, "Player tank", [40.0, 0.0, 0.0], 0.0));
+    let n = secs(&p, 40.0);
+    steps(&mut p, n, &[]);
+    let fired = count(&p, "message:fired");
+    let hits = count(&p, "message:shell_hit");
+    assert!(fired >= 3, "enemies fire: {:?}", p.event_counts);
+    assert!(hits >= 3);
+    // Some of those shells found the player's armour.
+    let player = object(&p, "Player tank");
+    let armour = player.components.iter().find_map(|c| match c {
+        Component::Behaviour(b) => b.properties.get("armour").and_then(|v| v.as_f64()),
+        _ => None,
+    });
+    assert!(armour.is_some_and(|a| a < 300.0), "armour {armour:?}");
 }

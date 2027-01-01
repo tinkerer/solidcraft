@@ -252,7 +252,7 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(gpu) = &self.gpu {
                     let (w, h) = (f64::from(gpu.config.width.max(1)), f64::from(gpu.config.height.max(1)));
-                    self.player.world.input.pointer = [(position.x / w).clamp(0.0, 1.0), (position.y / h).clamp(0.0, 1.0)];
+                    crate::input::set_pointer(&mut self.player.world.input, position.x / w, position.y / h);
                 }
             }
             WindowEvent::RedrawRequested => {

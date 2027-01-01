@@ -1,0 +1,39 @@
+{
+ "id": "trap-steel",
+ "name": "Rusty steel",
+ "description": "Tank traps: rusted structural steel (CAD material Steel).",
+ "cad_material": "Steel",
+ "surface": {
+  "base_color": "#ffffff",
+  "base_color_map": "rust",
+  "metallic": 0.5,
+  "roughness": 0.8
+ },
+ "textures": {
+  "rust": {
+   "source": {
+    "kind": "procedural",
+    "pattern": {
+     "type": "noise",
+     "scale": 9,
+     "octaves": 3,
+     "seed": 29,
+     "a": "#5b3a24",
+     "b": "#7e5232"
+    },
+    "size": 256
+   }
+  }
+ },
+ "uv": {
+  "projection": {
+   "type": "box",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "size": 0.6
+  }
+ }
+}

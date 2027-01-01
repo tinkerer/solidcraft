@@ -99,6 +99,8 @@ impl SystemProvider for ScriptProvider {
         for (path, text) in texts(bundle, "scripts/", ".ts") {
             system.add_script(path, text);
         }
+        #[cfg(target_arch = "wasm32")]
+        system.set_clock(crate::web::now_ms);
         Ok(vec![Box::new(system)])
     }
 
