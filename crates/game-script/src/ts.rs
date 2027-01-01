@@ -191,6 +191,23 @@ fn profile(host: &Arc<Mutex<HostState>>, limits: TsLimits) -> TsProfile {
             let t = transform_arg(a.get(1), "transform")?;
             with_ctx(h, |c| c.set_transform(id, t).map(|()| Json::Null).map_err(failed))
         }),
+        ("__game.setTransformPart", |h, a| {
+            let id = id_arg(a, 0, "transform")?;
+            let part = str_arg(a, 1, "transform")?;
+            let bad = || HostError::failed(format!("transform.{part}: expected an array of finite numbers"));
+            let numbers: Vec<f64> =
+                a.get(2).and_then(Json::as_array).ok_or_else(bad)?.iter().map(Json::as_f64).collect::<Option<_>>().ok_or_else(bad)?;
+            with_ctx(h, |c| {
+                let mut t = c.transform(id).map_err(failed)?;
+                match (part, numbers.as_slice()) {
+                    ("translation", &[x, y, z]) => t.translation = [x, y, z],
+                    ("scale", &[x, y, z]) => t.scale = [x, y, z],
+                    ("rotation", &[x, y, z, w]) => t.rotation = [x, y, z, w],
+                    _ => return Err(bad()),
+                }
+                c.set_transform(id, t).map(|()| Json::Null).map_err(failed)
+            })
+        }),
         ("__game.worldTransform", |h, a| {
             let id = id_arg(a, 0, "worldTransform")?;
             with_ctx(h, |c| to_json(&c.world_transform(id).map_err(failed)?))

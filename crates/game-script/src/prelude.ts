@@ -34,17 +34,13 @@
       return h.getTransform(this.id).translation;
     }
     set position(p: number[]) {
-      const t = h.getTransform(this.id);
-      t.translation = p;
-      h.setTransform(this.id, t);
+      h.setTransformPart(this.id, "translation", p);
     }
     get rotation(): number[] {
       return h.getTransform(this.id).rotation;
     }
     set rotation(q: number[]) {
-      const t = h.getTransform(this.id);
-      t.rotation = q;
-      h.setTransform(this.id, t);
+      h.setTransformPart(this.id, "rotation", q);
     }
     get worldTransform(): any {
       return h.worldTransform(this.id);

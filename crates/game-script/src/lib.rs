@@ -26,6 +26,5 @@ pub use rust::{Behaviour, BehaviourFactory, BehaviourRegistry};
 pub use system::{BehaviourError, MAX_ERRORS, MAX_EVENTS_PER_OBJECT, ScriptSystem};
 pub use ts::{GAME_D_TS, PRELUDE, maths, step_limits};
 
-// The tests run scripts, so only where craft-script builds QuickJS (its Cargo.toml lists the rest).
-#[cfg(all(test, not(any(all(target_os = "windows", target_arch = "x86"), target_os = "freebsd"))))]
+#[cfg(test)]
 mod tests;

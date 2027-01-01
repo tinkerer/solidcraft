@@ -1,5 +1,7 @@
 //! Behaviours on a real world: TypeScript movers and spawners, Rust behaviours, runaway and failing
 //! scripts.
+// These run scripts, so only where craft-script builds QuickJS (its Cargo.toml lists the rest).
+#![cfg(not(any(all(target_os = "windows", target_arch = "x86"), target_os = "freebsd")))]
 use serde_json::{Map, Value as Json, json};
 use solidcraft_game_core::{
     Behaviour as BehaviourComponent, BehaviourSource, Component, Game, GameError, GameEvent, GameObject, InputAction, InputBinding, ObjectId, Prefab,
@@ -514,4 +516,88 @@ fn timing_probe() {
     let t = std::time::Instant::now();
     step(&mut w, &mut sys, 100);
     println!("100 steps of one module on 1 object: {:?} per step", t.elapsed() / 100);
+}
+
+/// A small brick-breaker, all behaviours: the paddle and ball in TypeScript, the score in Rust.
+#[test]
+fn brick_breaker_round_in_scripts() {
+    const PADDLE: &str = r#"
+export function onStep(self: Self, dt: number) {
+  const p = self.position;
+  const ball = world.find("Ball");
+  const x = self.props.autopilot && ball ? ball.position[0] : p[0] + input.action("move_x") * 8 * dt;
+  self.position = [Math.max(-5, Math.min(5, x)), p[1], p[2]];
+}
+"#;
+    const BALL: &str = r#"
+export function onStart(self: Self) {
+  self.state.v = [1.5, 3, 0];
+}
+export function onStep(self: Self, dt: number) {
+  const v = self.state.v as number[];
+  let [x, y, z] = self.position;
+  x += v[0] * dt;
+  y += v[1] * dt;
+  if (x < -5 || x > 5) { v[0] = -v[0]; x = Math.max(-5, Math.min(5, x)); }
+  if (y > 10) v[1] = -Math.abs(v[1]);
+  const p = world.find("Paddle")!.position;
+  if (v[1] < 0 && Math.abs(y - p[1]) <= 0.25 && Math.abs(x - p[0]) <= 1.5) v[1] = Math.abs(v[1]);
+  for (const b of world.findAll("brick")) {
+    const q = b.position;
+    if (Math.abs(x - q[0]) <= 0.6 && Math.abs(y - q[1]) <= 0.35) {
+      b.despawn();
+      v[1] = -v[1];
+      world.send("score", { points: 10 });
+      break;
+    }
+  }
+  if (y < -1) { world.send("lost"); y = 1; v[1] = Math.abs(v[1]); }
+  self.position = [x, y, z];
+  self.state.v = v;
+}
+"#;
+    #[derive(Default)]
+    struct ScoreKeeper {
+        score: i64,
+        lost: u32,
+    }
+    impl Behaviour for ScoreKeeper {
+        fn on_message(&mut self, ctx: &mut BehaviourCtx<'_>, name: &str, data: &Json, _: Option<ObjectId>) -> Result<(), GameError> {
+            match name {
+                "score" => self.score += data["points"].as_i64().unwrap_or(0),
+                "lost" => self.lost += 1,
+                _ => return Ok(()),
+            }
+            ctx.set_property("score", json!(self.score))?;
+            ctx.set_property("lost", json!(self.lost))
+        }
+    }
+    let mut objects = vec![
+        GameObject::new(ObjectId(1), "Rules").with(rs("score_keeper")),
+        GameObject::new(ObjectId(2), "Paddle").with(ts("scripts/paddle.ts", json!({"autopilot": true}))),
+        GameObject::new(ObjectId(3), "Ball").at(Transform::from_translation([0.0, 1.0, 0.0])).with(ts("scripts/ball.ts", json!({}))),
+    ];
+    for (i, x) in [-3.0, -1.0, 1.0, 3.0].into_iter().enumerate() {
+        let mut b = GameObject::new(ObjectId(10 + i as u64), "Brick").at(Transform::from_translation([x, 8.0, 0.0]));
+        b.tags.push("brick".into());
+        objects.push(b);
+    }
+    let mut w = world(objects);
+    let mut reg = BehaviourRegistry::new();
+    reg.register_default::<ScoreKeeper>("score_keeper");
+    let mut sys = ScriptSystem::new(reg);
+    sys.add_script("scripts/paddle.ts", PADDLE).add_script("scripts/ball.ts", BALL);
+    step(&mut w, &mut sys, 300);
+    assert!(sys.errors().is_empty(), "{:?}", sys.errors());
+    let left = w.scene.objects.iter().filter(|o| o.has_tag("brick")).count();
+    assert!(left < 4, "the ball broke no brick");
+    let props = match w.scene.get(ObjectId(1)).and_then(|o| o.component("behaviour")) {
+        Some(Component::Behaviour(b)) => b.properties.clone(),
+        other => panic!("{other:?}"),
+    };
+    let score = props.get("score").and_then(Json::as_i64).unwrap_or(0);
+    let broken = (4 - left) as i64;
+    // The last brick's message may still be on its way (messages arrive the next step).
+    assert!(score == 10 * broken || score == 10 * (broken - 1), "score {score}, broken {broken}");
+    assert_eq!(props.get("lost").and_then(Json::as_u64).unwrap_or(0), 0, "the autopilot paddle never misses");
 }
