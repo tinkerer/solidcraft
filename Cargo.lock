@@ -8202,6 +8202,7 @@ dependencies = [
  "serde",
  "serde_json",
  "solidcraft-game-core",
+ "solidcraft-game-script",
  "tempfile",
  "thiserror 2.0.21",
  "wasm-bindgen",

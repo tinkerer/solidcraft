@@ -17,7 +17,7 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::PlayerError;
 use crate::bundle::{Bundle, MAX_TOTAL, WebManifest, stem};
-use crate::input::{HeldKeys, PadSnapshot, PadTracker, key_binding, mouse_binding};
+use crate::input::{HeldKeys, PadSnapshot, PadTracker, key_binding, mouse_binding, set_pointer};
 use crate::player::{Player, default_providers};
 use crate::renderer::{FlatRenderer, RenderTarget, Renderer, pick_format};
 
@@ -29,6 +29,12 @@ pub fn start() {
             set_status(&format!("The game could not start: {e}"), true);
         }
     });
+}
+
+/// Milliseconds from the page's clock (`performance.now()`), for the script runs' wall-time limit.
+pub fn now_ms() -> u64 {
+    let ms = web_sys::window().and_then(|w| w.performance()).map(|p| p.now()).unwrap_or(0.0);
+    if ms.is_finite() && ms > 0.0 { ms as u64 } else { 0 }
 }
 
 fn log_error(message: &str) {
@@ -284,7 +290,7 @@ fn listen(window: &web_sys::Window, canvas: &web_sys::HtmlCanvasElement, state: 
     let moved = Closure::<dyn FnMut(web_sys::PointerEvent)>::new(move |e: web_sys::PointerEvent| {
         let Ok(mut st) = s.try_borrow_mut() else { return };
         let (w, h) = (f64::from(st.canvas.client_width().max(1)), f64::from(st.canvas.client_height().max(1)));
-        st.player.world.input.pointer = [(f64::from(e.offset_x()) / w).clamp(0.0, 1.0), (f64::from(e.offset_y()) / h).clamp(0.0, 1.0)];
+        set_pointer(&mut st.player.world.input, f64::from(e.offset_x()) / w, f64::from(e.offset_y()) / h);
     });
     on(canvas, "pointermove", moved.as_ref())?;
     moved.forget();

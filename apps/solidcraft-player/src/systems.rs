@@ -100,6 +100,58 @@ impl RustBehaviourRegistry {
     }
 }
 
+/// Runs the game's TypeScript behaviours (`scripts/*.ts` in the bundle) with
+/// `solidcraft-game-script`, under its step limits. The player's own Rust behaviours keep running
+/// in [`RustBehaviours`]; the script system is given stand-ins that do nothing under the same
+/// names, so it does not report them as missing.
+pub struct TypeScriptProvider {
+    rust_names: Vec<String>,
+}
+
+impl TypeScriptProvider {
+    /// A provider that leaves the entries of `rust` to the player's [`RustBehaviours`].
+    pub fn new(rust: &RustBehaviourRegistry) -> Self {
+        TypeScriptProvider { rust_names: rust.names().map(str::to_owned).collect() }
+    }
+}
+
+/// Does nothing: the player's [`RustBehaviours`] runs the behaviour of this name.
+struct RunElsewhere;
+impl solidcraft_game_script::Behaviour for RunElsewhere {}
+
+impl SystemProvider for TypeScriptProvider {
+    fn name(&self) -> &str {
+        "typescript"
+    }
+
+    fn systems(&self, bundle: &Bundle) -> Result<Vec<Box<dyn System>>, PlayerError> {
+        let mut registry = solidcraft_game_script::BehaviourRegistry::new();
+        for name in &self.rust_names {
+            registry.register(name, |_| Box::new(RunElsewhere));
+        }
+        let mut scripts = solidcraft_game_script::ScriptSystem::new(registry);
+        let mut any = false;
+        for (path, bytes) in &bundle.files {
+            if !(path.starts_with("scripts/") && path.ends_with(".ts")) {
+                continue;
+            }
+            let source = std::str::from_utf8(bytes).map_err(|_| PlayerError::Bundle(format!("{path} is not UTF-8 text")))?;
+            scripts.add_script(path, source);
+            any = true;
+        }
+        if !any {
+            return Ok(Vec::new());
+        }
+        #[cfg(target_arch = "wasm32")]
+        scripts.set_clock(crate::web::now_ms);
+        Ok(vec![Box::new(scripts)])
+    }
+
+    fn handles(&self, source: &BehaviourSource) -> bool {
+        matches!(source, BehaviourSource::Script { language: ScriptLanguage::TypeScript, .. })
+    }
+}
+
 impl SystemProvider for RustBehaviourRegistry {
     fn name(&self) -> &str {
         "rust-behaviours"

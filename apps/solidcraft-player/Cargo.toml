@@ -19,6 +19,8 @@ path = "src/lib.rs"
 
 [dependencies]
 solidcraft-game-core = { workspace = true }
+# TypeScript behaviours (scripts/*.ts) on the embedded script runtime
+solidcraft-game-script = { workspace = true }
 # det: the same transcendental bits on every platform (clippy.toml)
 cad-geom = { workspace = true }
 log = { workspace = true }
