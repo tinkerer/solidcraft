@@ -10,7 +10,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ErpError;
-use crate::qty::{Millis, Money, Qty};
+use crate::purchasing::{ProcurementClass, Sourcing, Subcontract, Supplier};
+use crate::qty::{Millis, Money, Qty, gross_for_yield, is_false, u32_is_zero};
 
 /// Bounds on hostile input.
 pub mod limits {
@@ -38,6 +39,34 @@ pub mod limits {
     pub const MAX_DURATION_MS: u64 = 365 * 24 * 3_600_000;
     /// Scrap allowance in thousandths (100%).
     pub const MAX_SCRAP_PERMILLE: u32 = 1_000;
+    /// The lowest yield of a bill-of-materials line in thousandths (1%: at most 100 times the
+    /// quantity per is issued).
+    pub const MIN_BOM_YIELD_PERMILLE: u32 = 10;
+    /// The lowest yield of an operation in thousandths (10%: at most ten times the good quantity
+    /// is started).
+    pub const MIN_OP_YIELD_PERMILLE: u32 = 100;
+    /// Suppliers in one catalog.
+    pub const MAX_SUPPLIERS: usize = 10_000;
+    /// Approved sources of one item.
+    pub const MAX_SOURCES: usize = 32;
+    /// Price breaks of one source.
+    pub const MAX_PRICE_BREAKS: usize = 32;
+    /// Currencies in the exchange table.
+    pub const MAX_CURRENCIES: usize = 256;
+    /// The largest exchange rate, in millionths of a credit per unit (a million credits).
+    pub const MAX_FX_MICRO: i64 = 1_000_000_000_000;
+    /// Duty in thousandths of the goods value (1000%).
+    pub const MAX_DUTY_PERMILLE: u32 = 10_000;
+    /// Deliveries one purchase order is split into.
+    pub const MAX_DELIVERIES: u32 = 100;
+    /// Free key-value attributes on one item.
+    pub const MAX_ATTRIBUTES: usize = 64;
+    /// Bytes in an attribute key.
+    pub const MAX_ATTRIBUTE_KEY_LEN: usize = 64;
+    /// Bytes in a purchase unit symbol ("sheet", "reel").
+    pub const MAX_UNIT_SYMBOL_LEN: usize = 16;
+    /// The longest shelf life: ten years.
+    pub const MAX_SHELF_LIFE_MS: u64 = 10 * 365 * 24 * 3_600_000;
 }
 
 macro_rules! id_type {
@@ -89,6 +118,16 @@ id_type!(
     NodeId,
     "resource node id"
 );
+id_type!(
+    /// A supplier: a company that sells items or performs operations for a lead time.
+    SupplierId,
+    "supplier id"
+);
+id_type!(
+    /// A currency code ("EUR", "gold"). No currency means the economy's own credits.
+    Currency,
+    "currency code"
+);
 
 pub(crate) fn check_id(s: &str, what: &str) -> Result<(), ErpError> {
     if s.is_empty() || s.len() > limits::MAX_ID_LEN {
@@ -100,14 +139,14 @@ pub(crate) fn check_id(s: &str, what: &str) -> Result<(), ErpError> {
     Ok(())
 }
 
-fn check_name(s: &str) -> Result<(), ErpError> {
+pub(crate) fn check_name(s: &str) -> Result<(), ErpError> {
     if s.len() > limits::MAX_NAME_LEN {
         return Err(ErpError::TooLarge { what: "name".into(), limit: limits::MAX_NAME_LEN as u64 });
     }
     Ok(())
 }
 
-fn check_duration(ms: Millis, what: &str) -> Result<(), ErpError> {
+pub(crate) fn check_duration(ms: Millis, what: &str) -> Result<(), ErpError> {
     if ms > limits::MAX_DURATION_MS {
         return Err(ErpError::TooLarge { what: what.into(), limit: limits::MAX_DURATION_MS });
     }
@@ -228,6 +267,24 @@ pub struct Item {
     /// Mass of one unit in kilograms, when known (from the design's mass properties).
     #[serde(default)]
     pub unit_mass_kg: Option<Qty>,
+    /// How it is procured (make, raw, bought-in, consumable); unset follows `kind`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub procurement: Option<ProcurementClass>,
+    /// A spend category for reports ("fasteners", "electronics").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// Material standard and grade ("EN 10025 S355", "6061-T6").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material_grade: Option<String>,
+    /// Receipts must come with a material or conformity certificate.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub certificate_required: bool,
+    /// Stock expires this long after it is received (lots are tracked only for such items).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shelf_life_ms: Option<Millis>,
+    /// Free key-value attributes for games and mods.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attributes: BTreeMap<String, String>,
 }
 
 impl Item {
@@ -244,6 +301,12 @@ impl Item {
             safety_stock: Qty::ZERO,
             standard_cost: Money::ZERO,
             unit_mass_kg: None,
+            procurement: None,
+            category: None,
+            material_grade: None,
+            certificate_required: false,
+            shelf_life_ms: None,
+            attributes: BTreeMap::new(),
         })
     }
 
@@ -271,12 +334,50 @@ impl Item {
         self
     }
 
+    /// With a shelf life.
+    pub fn shelf_life(mut self, ms: Millis) -> Item {
+        self.shelf_life_ms = Some(ms);
+        self
+    }
+
+    /// With a procurement class.
+    pub fn procured(mut self, class: ProcurementClass) -> Item {
+        self.procurement = Some(class);
+        self
+    }
+
+    /// The procurement class, set or following `kind`.
+    pub fn procurement_class(&self) -> ProcurementClass {
+        self.procurement.unwrap_or(match self.kind {
+            ItemKind::Raw => ProcurementClass::Raw,
+            ItemKind::Purchased => ProcurementClass::BoughtIn,
+            ItemKind::Manufactured | ItemKind::EndUnit => ProcurementClass::Make,
+        })
+    }
+
     fn validate(&self) -> Result<(), ErpError> {
         check_id(self.id.as_str(), "item id")?;
         check_name(&self.name)?;
         check_duration(self.lead_time_ms, "lead time")?;
         if self.standard_cost < Money::ZERO {
             return Err(ErpError::Invalid(format!("item `{}` has a negative cost", self.id)));
+        }
+        for s in [&self.category, &self.material_grade].into_iter().flatten() {
+            check_name(s)?;
+        }
+        if let Some(l) = self.shelf_life_ms
+            && (l == 0 || l > limits::MAX_SHELF_LIFE_MS)
+        {
+            return Err(ErpError::Invalid(format!("item `{}` needs a shelf life of 1 ms to 10 years", self.id)));
+        }
+        if self.attributes.len() > limits::MAX_ATTRIBUTES {
+            return Err(ErpError::TooLarge { what: format!("attributes of `{}`", self.id), limit: limits::MAX_ATTRIBUTES as u64 });
+        }
+        for (k, v) in &self.attributes {
+            if k.is_empty() || k.len() > limits::MAX_ATTRIBUTE_KEY_LEN {
+                return Err(ErpError::Invalid(format!("attribute keys of `{}` must be 1 to {} bytes", self.id, limits::MAX_ATTRIBUTE_KEY_LEN)));
+            }
+            check_name(v)?;
         }
         Ok(())
     }
@@ -290,20 +391,32 @@ pub struct BomLine {
     pub component: ItemId,
     /// Quantity per one unit of the parent.
     pub qty_per: Qty,
-    /// Extra consumed for scrap, in thousandths of `qty_per`.
+    /// Extra consumed for scrap, in thousandths of `qty_per` (0 to 1000, at most 100% extra).
     #[serde(default)]
     pub scrap_permille: u32,
+    /// Yield in thousandths: the share of what is issued that ends up in the parent (0 is
+    /// unset, the same as 1000; 10 to 1000 otherwise). A line with yield 250 issues four times its
+    /// quantity per, for example bar stock mostly machined away. Applied after `scrap_permille`.
+    #[serde(default, skip_serializing_if = "u32_is_zero")]
+    pub yield_permille: u32,
 }
 
 impl BomLine {
     /// A line.
     pub fn new(component: &ItemId, qty_per: Qty, scrap_permille: u32) -> BomLine {
-        BomLine { component: component.clone(), qty_per, scrap_permille }
+        BomLine { component: component.clone(), qty_per, scrap_permille, yield_permille: 0 }
     }
 
-    /// What this line consumes to make `parent_qty` of the parent.
+    /// With a yield in thousandths (see [`BomLine::yield_permille`]).
+    pub fn yielding(mut self, permille: u32) -> BomLine {
+        self.yield_permille = permille;
+        self
+    }
+
+    /// What this line consumes to make `parent_qty` of the parent: quantity per, plus scrap,
+    /// divided by the yield, rounded up.
     pub fn requirement(&self, parent_qty: Qty) -> Result<Qty, ErpError> {
-        self.qty_per.times_qty(parent_qty)?.with_scrap(self.scrap_permille)
+        gross_for_yield(self.qty_per.times_qty(parent_qty)?.with_scrap(self.scrap_permille)?, self.yield_permille)
     }
 }
 
@@ -327,16 +440,40 @@ pub struct Operation {
     /// Per unit made.
     #[serde(default)]
     pub run_ms_per_unit: Millis,
+    /// Yield in thousandths: the share of units entering the operation that come out good (0 is
+    /// unset, the same as 1000; 100 to 1000 otherwise). MRP and work orders start enough units
+    /// that the good quantity survives every operation.
+    #[serde(default, skip_serializing_if = "u32_is_zero")]
+    pub yield_permille: u32,
+    /// Performed outside by a supplier: the work in progress is sent to them for a lead time and
+    /// no work centre capacity is used (the work centre is then only a label).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subcontract: Option<Subcontract>,
 }
 
 impl Operation {
     /// A new operation.
     pub fn new(name: &str, wc: &WorkCentreId, setup_ms: Millis, run_ms_per_unit: Millis) -> Operation {
-        Operation { name: name.to_string(), work_centre: wc.clone(), setup_ms, run_ms_per_unit }
+        Operation { name: name.to_string(), work_centre: wc.clone(), setup_ms, run_ms_per_unit, yield_permille: 0, subcontract: None }
     }
 
-    /// Machine time for a work order of `qty`: setup plus run time, rounded up to the millisecond.
+    /// An operation done by a supplier (see [`Subcontract`]); `label` names it in reports.
+    pub fn outside(name: &str, label: &WorkCentreId, sub: Subcontract) -> Operation {
+        Operation { subcontract: Some(sub), ..Operation::new(name, label, 0, 0) }
+    }
+
+    /// With a yield in thousandths (see [`Operation::yield_permille`]).
+    pub fn yielding(mut self, permille: u32) -> Operation {
+        self.yield_permille = permille;
+        self
+    }
+
+    /// Time for a work order of `qty` entering the operation: setup plus run time rounded up to
+    /// the millisecond, or the subcontractor's lead time for an outside operation.
     pub fn duration(&self, qty: Qty) -> Result<Millis, ErpError> {
+        if let Some(sub) = &self.subcontract {
+            return Ok(sub.lead_time_ms);
+        }
         let run = i128::from(self.run_ms_per_unit) * i128::from(qty.as_milli());
         let run = crate::qty::div_ceil_i128(run, 1000);
         let total = run + i128::from(self.setup_ms);
@@ -352,13 +489,43 @@ pub struct Routing {
 }
 
 impl Routing {
-    /// Total machine time for a work order of `qty`.
+    /// Total time for a work order of `qty` good units (each operation timed on what enters it).
     pub fn duration(&self, qty: Qty) -> Result<Millis, ErpError> {
+        let inputs = self.input_qtys(qty, false)?;
         let mut t: Millis = 0;
-        for op in &self.operations {
-            t = t.checked_add(op.duration(qty)?).ok_or_else(|| ErpError::Overflow("routing time".into()))?;
+        for (op, q) in self.operations.iter().zip(inputs) {
+            t = t.checked_add(op.duration(q)?).ok_or_else(|| ErpError::Overflow("routing time".into()))?;
         }
         Ok(t)
+    }
+
+    /// Whether any operation loses units.
+    pub fn has_yield_loss(&self) -> bool {
+        self.operations.iter().any(|o| o.yield_permille > 0 && o.yield_permille < 1000)
+    }
+
+    /// The quantity entering each operation so that `good` comes out of the last one, worked
+    /// backwards through the yields; `whole` rounds each up to whole units (for items counted
+    /// in pieces). Without yield loss every entry is `good`.
+    pub fn input_qtys(&self, good: Qty, whole: bool) -> Result<Vec<Qty>, ErpError> {
+        let lossy = self.has_yield_loss();
+        let mut out = vec![good; self.operations.len()];
+        let mut q = good;
+        for (i, op) in self.operations.iter().enumerate().rev() {
+            q = gross_for_yield(q, op.yield_permille)?;
+            if whole && lossy {
+                q = q.ceil_units()?;
+            }
+            if let Some(slot) = out.get_mut(i) {
+                *slot = q;
+            }
+        }
+        Ok(out)
+    }
+
+    /// The quantity to start (issue components for) to get `good` out.
+    pub fn start_qty(&self, good: Qty, whole: bool) -> Result<Qty, ErpError> {
+        Ok(self.input_qtys(good, whole)?.first().copied().unwrap_or(good))
     }
 }
 
@@ -489,6 +656,15 @@ pub struct Catalog {
     /// Work centres by id.
     #[serde(default)]
     pub work_centres: BTreeMap<WorkCentreId, WorkCentre>,
+    /// Suppliers by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub suppliers: BTreeMap<SupplierId, Supplier>,
+    /// Approved suppliers and the sourcing rule per bought item.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sourcing: BTreeMap<ItemId, Sourcing>,
+    /// Fixed exchange rates: millionths of a credit per unit of each currency.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fx: BTreeMap<Currency, i64>,
 }
 
 /// One line of an exploded (indented) bill of materials.
@@ -588,6 +764,9 @@ impl Catalog {
             if l.scrap_permille > limits::MAX_SCRAP_PERMILLE {
                 return Err(ErpError::Invalid(format!("scrap {} permille is over 100%", l.scrap_permille)));
             }
+            if l.yield_permille != 0 && !(limits::MIN_BOM_YIELD_PERMILLE..=1000).contains(&l.yield_permille) {
+                return Err(ErpError::Invalid(format!("yield {} permille of `{}` is outside 10..=1000", l.yield_permille, l.component)));
+            }
         }
         Ok(())
     }
@@ -608,9 +787,18 @@ impl Catalog {
         }
         for op in &routing.operations {
             check_name(&op.name)?;
-            self.work_centre(&op.work_centre)?;
             check_duration(op.setup_ms, "setup time")?;
             check_duration(op.run_ms_per_unit, "run time")?;
+            if op.yield_permille != 0 && !(limits::MIN_OP_YIELD_PERMILLE..=1000).contains(&op.yield_permille) {
+                return Err(ErpError::Invalid(format!("yield {} permille of `{}` is outside 100..=1000", op.yield_permille, op.name)));
+            }
+            match &op.subcontract {
+                // Outside operations use no capacity: the work centre is only a label.
+                Some(sub) => sub.validate(self)?,
+                None => {
+                    self.work_centre(&op.work_centre)?;
+                }
+            }
         }
         Ok(())
     }
@@ -638,6 +826,7 @@ impl Catalog {
         for (parent, bom) in &self.boms {
             self.check_bom(parent, bom)?;
         }
+        self.validate_purchasing()?;
         for (item, r) in &self.routings {
             self.check_routing(item, r)?;
         }
@@ -748,9 +937,35 @@ impl Catalog {
     pub fn lead_time(&self, item: &ItemId, qty: Qty) -> Result<Millis, ErpError> {
         let it = self.item(item)?;
         let run = match self.routings.get(item) {
-            Some(r) if it.kind.is_made() => r.duration(qty)?,
+            Some(r) if it.kind.is_made() => {
+                let inputs = r.input_qtys(qty, it.uom == Uom::Each)?;
+                let mut t: Millis = 0;
+                for (op, q) in r.operations.iter().zip(inputs) {
+                    t = t.checked_add(op.duration(q)?).ok_or_else(|| ErpError::Overflow("routing time".into()))?;
+                }
+                t
+            }
             _ => 0,
         };
         it.lead_time_ms.checked_add(run).ok_or_else(|| ErpError::Overflow("lead time".into()))
+    }
+
+    /// The quantity a work order for `good` units of a made item starts (and issues components
+    /// for), after the routing's yields; `good` when nothing is lost.
+    pub fn start_qty(&self, item: &ItemId, good: Qty) -> Result<Qty, ErpError> {
+        let it = self.item(item)?;
+        match self.routings.get(item) {
+            Some(r) if it.kind.is_made() => r.start_qty(good, it.uom == Uom::Each),
+            _ => Ok(good),
+        }
+    }
+
+    /// The quantity entering each operation of a work order for `good` units.
+    pub fn op_input_qtys(&self, item: &ItemId, good: Qty) -> Result<Vec<Qty>, ErpError> {
+        let it = self.item(item)?;
+        match self.routings.get(item) {
+            Some(r) => r.input_qtys(good, it.uom == Uom::Each),
+            None => Ok(Vec::new()),
+        }
     }
 }

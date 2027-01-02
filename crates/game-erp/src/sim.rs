@@ -12,6 +12,11 @@
 //! 3. gives each staffed work centre's machines to the waiting work orders in priority order
 //!    (earliest due date, then lowest id), one machine per work order.
 //!
+//! Before those, deliveries from suppliers that are due arrive (and purchase orders go into
+//! transit or are reported late), and expired lots of shelf-life items are scrapped. Work orders
+//! whose current operation is subcontracted are sent to the supplier (paid for on sending) and
+//! come back after its lead time, without using a work centre.
+//!
 //! Because state changes only at chunk boundaries and each decision depends on the state alone,
 //! `step(a)` then `step(b)` ends in the same state as `step(a + b)`: clients in a lockstep game may
 //! step with different frame times and still agree (see [`Economy::checksum`]).
@@ -20,11 +25,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{Catalog, ItemId, LocationId, NodeId, WorkCentreId};
+use crate::catalog::{Catalog, Currency, ItemId, LocationId, NodeId, SupplierId, WorkCentreId, limits};
 use crate::error::ErpError;
 use crate::inventory::Inventory;
 use crate::mrp::{MrpResult, OrderKind, ScheduledReceipt};
-use crate::qty::{Millis, Money, Qty, div_ceil_i128};
+use crate::purchasing::{PriceKind, Supplier};
+use crate::qty::{Millis, Money, Qty, div_ceil_i128, fnv, is_false, money_is_zero, qty_is_zero, u64_is_zero};
 
 /// The longest single step: 30 days.
 pub const MAX_STEP_MS: Millis = 30 * 24 * 3_600_000;
@@ -112,6 +118,206 @@ pub struct WorkOrder {
     /// When it completed.
     #[serde(default)]
     pub completed_ms: Option<Millis>,
+    /// Work in progress at a subcontractor for the current operation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside: Option<OutsideWork>,
+    /// Credits paid to subcontractors so far.
+    #[serde(default, skip_serializing_if = "money_is_zero")]
+    pub subcontract_cost: Money,
+    /// Units started beyond the good quantity and lost to operation yields (set on completion).
+    #[serde(default, skip_serializing_if = "qty_is_zero")]
+    pub scrapped: Qty,
+    /// A subcontract operation is waiting for credits and that has been reported.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub held_reported: bool,
+}
+
+/// Work in progress sent to a subcontractor.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutsideWork {
+    /// Who has it.
+    pub supplier: SupplierId,
+    /// The operation (index in the routing) they perform.
+    pub op: usize,
+    /// Units sent.
+    pub qty: Qty,
+    /// When it left.
+    pub sent_ms: Millis,
+    /// When it comes back.
+    pub back_ms: Millis,
+    /// What was paid, in credits.
+    pub cost: Money,
+}
+
+/// Where a supplier purchase order is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpoStatus {
+    /// Placed; the supplier is making or picking it.
+    Open,
+    /// The next delivery is on its way.
+    InTransit,
+    /// Some deliveries have arrived.
+    PartiallyReceived,
+    /// Everything arrived.
+    Received,
+    /// Withdrawn; the undelivered part was refunded.
+    Cancelled,
+}
+
+impl SpoStatus {
+    /// Still expecting deliveries.
+    pub fn is_open(self) -> bool {
+        matches!(self, SpoStatus::Open | SpoStatus::InTransit | SpoStatus::PartiallyReceived)
+    }
+
+    /// A short label for reports.
+    pub fn label(self) -> &'static str {
+        match self {
+            SpoStatus::Open => "open",
+            SpoStatus::InTransit => "in transit",
+            SpoStatus::PartiallyReceived => "part received",
+            SpoStatus::Received => "received",
+            SpoStatus::Cancelled => "cancelled",
+        }
+    }
+}
+
+/// One scheduled delivery of a supplier purchase order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Delivery {
+    /// Stock units.
+    pub qty: Qty,
+    /// When the supplier promised it.
+    pub promised_ms: Millis,
+    /// When it actually arrives (the promise plus the supplier's seeded lateness; games should
+    /// show `promised_ms`).
+    pub arrive_ms: Millis,
+    /// It has left the supplier.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub shipped: bool,
+    /// It has arrived.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub received: bool,
+}
+
+/// An order to a supplier, delivered after the supplier's lead time.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SupplierPo {
+    /// Its id (shared with work and resource-node orders).
+    pub id: u64,
+    /// What.
+    pub item: ItemId,
+    /// From whom.
+    pub supplier: SupplierId,
+    /// Delivered to which factory.
+    pub location: LocationId,
+    /// Ordered, in stock units.
+    pub qty: Qty,
+    /// Ordered, in purchase units.
+    pub purchase_qty: Qty,
+    /// The purchase unit's symbol, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// Arrived so far, in stock units.
+    #[serde(default)]
+    pub received: Qty,
+    /// Invoice currency (none: credits).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<Currency>,
+    /// Goods, in the invoice currency.
+    pub goods: Money,
+    /// Duty, in the invoice currency.
+    #[serde(default)]
+    pub duty: Money,
+    /// Freight, in the supplier's currency.
+    #[serde(default)]
+    pub freight: Money,
+    /// Everything in credits, paid when placed.
+    pub total_credits: Money,
+    /// How firm the price was.
+    #[serde(default)]
+    pub price_kind: PriceKind,
+    /// Status.
+    pub status: SpoStatus,
+    /// When it was placed.
+    pub created_ms: Millis,
+    /// When the material is needed (from MRP), for expedite reports.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub need_ms: Option<Millis>,
+    /// Deliveries, in promised order.
+    pub deliveries: Vec<Delivery>,
+    /// Lateness has been reported.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub late_reported: bool,
+    /// When it was received in full or cancelled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_ms: Option<Millis>,
+}
+
+impl SupplierPo {
+    /// The next delivery still to come.
+    pub fn next_delivery(&self) -> Option<&Delivery> {
+        self.deliveries.iter().find(|d| !d.received)
+    }
+
+    /// The promised date of the next delivery (the ETA a game shows).
+    pub fn eta_ms(&self) -> Option<Millis> {
+        self.next_delivery().map(|d| d.promised_ms)
+    }
+
+    /// Still to come, in stock units.
+    pub fn outstanding(&self) -> Qty {
+        if self.status.is_open() { self.qty.sub_floor(self.received) } else { Qty::ZERO }
+    }
+}
+
+/// A purchase order to place with [`Economy::place_po`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PoRequest {
+    /// What.
+    pub item: ItemId,
+    /// From whom (an approved source of the item).
+    pub supplier: SupplierId,
+    /// Delivered where.
+    pub location: LocationId,
+    /// At least this many stock units (sized up by the source's purchase unit, MOQ, multiple).
+    pub qty: Qty,
+    /// When it is needed.
+    #[serde(default)]
+    pub need_ms: Option<Millis>,
+    /// Freight for this order, in the supplier's currency (none: the supplier's per-order rate).
+    #[serde(default)]
+    pub freight: Option<Money>,
+}
+
+impl PoRequest {
+    /// An order for `qty` stock units.
+    pub fn new(item: &ItemId, supplier: &SupplierId, location: &LocationId, qty: Qty) -> PoRequest {
+        PoRequest { item: item.clone(), supplier: supplier.clone(), location: location.clone(), qty, need_ms: None, freight: None }
+    }
+}
+
+/// The current stage of a work order.
+enum Stage {
+    /// At a work centre, with the machine time of the operation.
+    Machine(WorkCentreId, Millis),
+    /// At an outside operation: not yet sent (`None`) or out for this long.
+    Outside(Option<Millis>),
+    /// Past the last operation.
+    Done,
+}
+
+/// How late a supplier's delivery is, from the seed and the order: deterministic on every peer.
+fn late_by(seed: u64, order: u64, part: u64, s: &Supplier) -> Millis {
+    if s.reliability_permille >= 1000 || s.late_spread_ms == 0 {
+        return 0;
+    }
+    let h = fnv(&[seed, order, part], s.id.as_str());
+    if h % 1000 < u64::from(s.reliability_permille) {
+        return 0;
+    }
+    1 + (h / 1000) % s.late_spread_ms
 }
 
 /// Where a purchase order is.
@@ -253,6 +459,97 @@ pub enum Event {
         /// Time.
         at: Millis,
     },
+    /// A delivery of a supplier purchase order left the supplier.
+    PoShipped {
+        /// Order.
+        id: u64,
+        /// Item.
+        item: ItemId,
+        /// Quantity in this delivery.
+        qty: Qty,
+        /// When it is promised.
+        eta: Millis,
+        /// Time.
+        at: Millis,
+    },
+    /// A delivery of a supplier purchase order arrived and was put in stock.
+    PoDelivered {
+        /// Order.
+        id: u64,
+        /// Item.
+        item: ItemId,
+        /// Quantity in this delivery.
+        qty: Qty,
+        /// Factory.
+        location: LocationId,
+        /// The order is now complete.
+        complete: bool,
+        /// How late against the promise.
+        late_by_ms: Millis,
+        /// Time.
+        at: Millis,
+    },
+    /// A promised delivery has not arrived.
+    PoLate {
+        /// Order.
+        id: u64,
+        /// Item.
+        item: ItemId,
+        /// The promise that was missed.
+        promised_ms: Millis,
+        /// Time.
+        at: Millis,
+    },
+    /// Dated stock of a shelf-life item expired and was scrapped.
+    LotExpired {
+        /// Item.
+        item: ItemId,
+        /// Factory.
+        location: LocationId,
+        /// Scrapped.
+        qty: Qty,
+        /// Time.
+        at: Millis,
+    },
+    /// A work order's material went to a subcontractor for an outside operation.
+    SentToSubcontractor {
+        /// Order.
+        id: u64,
+        /// Index in the routing.
+        op: usize,
+        /// Who.
+        supplier: SupplierId,
+        /// Units sent.
+        qty: Qty,
+        /// When it is due back.
+        back_ms: Millis,
+        /// What was paid.
+        cost: Money,
+        /// Time.
+        at: Millis,
+    },
+    /// Work came back from a subcontractor.
+    ReturnedFromSubcontractor {
+        /// Order.
+        id: u64,
+        /// Index in the routing.
+        op: usize,
+        /// Who.
+        supplier: SupplierId,
+        /// Time.
+        at: Millis,
+    },
+    /// An outside operation waits: the credits cannot pay the subcontractor.
+    SubcontractHeld {
+        /// Order.
+        id: u64,
+        /// Who.
+        supplier: SupplierId,
+        /// The charge.
+        needed: Money,
+        /// Time.
+        at: Millis,
+    },
 }
 
 /// What [`Economy::firm`] created.
@@ -291,6 +588,12 @@ pub struct Economy {
     pub work_centres: BTreeMap<WorkCentreId, WcState>,
     /// The next order id.
     pub next_order_id: u64,
+    /// Seed of the suppliers' deterministic lateness (peers must share it).
+    #[serde(default, skip_serializing_if = "u64_is_zero")]
+    pub seed: u64,
+    /// Supplier purchase orders by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub supplier_pos: BTreeMap<u64, SupplierPo>,
 }
 
 impl Economy {
@@ -308,7 +611,15 @@ impl Economy {
             purchase_orders: BTreeMap::new(),
             work_centres,
             next_order_id: 1,
+            seed: 0,
+            supplier_pos: BTreeMap::new(),
         })
+    }
+
+    /// With a seed for the suppliers' lateness.
+    pub fn with_seed(mut self, seed: u64) -> Economy {
+        self.seed = seed;
+        self
     }
 
     /// Adds a resource node.
@@ -332,12 +643,21 @@ impl Economy {
     /// Adds stock (a starting balance, loot, a delivery from elsewhere).
     pub fn receive(&mut self, loc: &LocationId, item: &ItemId, qty: Qty) -> Result<(), ErpError> {
         self.catalog.item(item)?;
-        self.inventory.receive(self.clock_ms, loc, item, qty, "receipt")
+        self.stock_in(self.clock_ms, loc, item, qty, "receipt")
+    }
+
+    /// Puts stock in, as a dated lot when the item has a shelf life.
+    fn stock_in(&mut self, at: Millis, loc: &LocationId, item: &ItemId, qty: Qty, reference: &str) -> Result<(), ErpError> {
+        match self.catalog.items.get(item).and_then(|i| i.shelf_life_ms) {
+            Some(life) => self.inventory.receive_lot(at, loc, item, qty, at.saturating_add(life), reference),
+            None => self.inventory.receive(at, loc, item, qty, reference),
+        }
     }
 
     fn open_orders(&self) -> usize {
         self.work_orders.values().filter(|w| matches!(w.status, WoStatus::Released | WoStatus::InProgress)).count()
             + self.purchase_orders.values().filter(|p| p.status == PoStatus::Open).count()
+            + self.supplier_pos.values().filter(|p| p.status.is_open()).count()
     }
 
     fn take_id(&mut self) -> Result<u64, ErpError> {
@@ -378,6 +698,10 @@ impl Economy {
                 released_ms: self.clock_ms,
                 started_ms: None,
                 completed_ms: None,
+                outside: None,
+                subcontract_cost: Money::ZERO,
+                scrapped: Qty::ZERO,
+                held_reported: false,
             },
         );
         Ok(id)
@@ -432,13 +756,101 @@ impl Economy {
         Ok(id)
     }
 
-    /// Turns MRP's planned orders into work orders and purchase orders. A bought item goes to the
-    /// cheapest node that sells it and still has stock (ties by node id).
+    /// Places a purchase order with a supplier, sized by the item's source terms and paid in
+    /// credits (goods, duty and freight at the fixed exchange rates) up front. Its deliveries are
+    /// promised after the source's lead time and arrive then, or later when the supplier's
+    /// seeded reliability says so.
+    pub fn place_po(&mut self, req: &PoRequest) -> Result<u64, ErpError> {
+        if req.qty.is_zero() {
+            return Err(ErpError::InvalidQuantity("a purchase of zero".into()));
+        }
+        if self.catalog.item(&req.item)?.kind.is_made() {
+            return Err(ErpError::Invalid(format!("`{}` is made, not bought", req.item)));
+        }
+        let sup = self.catalog.supplier(&req.supplier)?.clone();
+        let src = self.catalog.source_of(&req.item, &req.supplier)?;
+        if sup.on_hold || src.blocked {
+            return Err(ErpError::InvalidState(format!("`{}` takes no orders for `{}`", req.supplier, req.item)));
+        }
+        let q = self.catalog.quote(&req.item, src, req.qty, req.freight)?;
+        let cost = q.landed.total_credits;
+        if cost > self.credits {
+            return Err(ErpError::InsufficientFunds { needed: cost.to_string(), available: self.credits.to_string() });
+        }
+        let id = self.take_id()?;
+        let n = sup.deliveries();
+        let mut deliveries = Vec::new();
+        let mut given = 0i64;
+        for k in 0..n {
+            let part = if k + 1 == n { q.qty.as_milli() - given } else { q.qty.as_milli() / i64::from(n) };
+            given += part;
+            let promised = self.clock_ms.saturating_add(q.lead_ms).saturating_add(sup.delivery_interval_ms.saturating_mul(u64::from(k)));
+            let arrive = promised.saturating_add(late_by(self.seed, id, u64::from(k), &sup));
+            deliveries.push(Delivery { qty: Qty::milli(part)?, promised_ms: promised, arrive_ms: arrive, shipped: false, received: false });
+        }
+        deliveries.retain(|d| !d.qty.is_zero());
+        self.credits = self.credits.minus(cost)?;
+        self.supplier_pos.insert(
+            id,
+            SupplierPo {
+                id,
+                item: req.item.clone(),
+                supplier: req.supplier.clone(),
+                location: req.location.clone(),
+                qty: q.qty,
+                purchase_qty: q.purchase_qty,
+                unit: q.unit,
+                received: Qty::ZERO,
+                currency: q.landed.currency,
+                goods: q.landed.goods,
+                duty: q.landed.duty,
+                freight: q.landed.freight,
+                total_credits: cost,
+                price_kind: q.landed.price_kind,
+                status: SpoStatus::Open,
+                created_ms: self.clock_ms,
+                need_ms: req.need_ms,
+                deliveries,
+                late_reported: false,
+                closed_ms: None,
+            },
+        );
+        Ok(id)
+    }
+
+    /// Cancels what is still to come of a supplier purchase order, refunding its share of the
+    /// order's credits. Returns the refund.
+    pub fn cancel_po(&mut self, id: u64) -> Result<Money, ErpError> {
+        let po = self.supplier_pos.get_mut(&id).ok_or(ErpError::UnknownOrder(id))?;
+        if !po.status.is_open() {
+            return Err(ErpError::InvalidState(format!("purchase order {id} is closed")));
+        }
+        let left = po.qty.sub_floor(po.received);
+        let refund = po.total_credits.ratio(i128::from(left.as_milli()), i128::from(po.qty.as_milli()))?;
+        po.status = SpoStatus::Cancelled;
+        po.closed_ms = Some(self.clock_ms);
+        self.credits = self.credits.plus(refund)?;
+        Ok(refund)
+    }
+
+    /// Turns MRP's planned orders into work orders and purchase orders. A bought item MRP sourced
+    /// from a supplier is ordered from that supplier; otherwise it goes to the cheapest node that
+    /// sells it and still has stock (ties by node id). Supplier order ids are listed with the
+    /// purchase orders.
     pub fn firm(&mut self, plan: &MrpResult) -> Result<Firmed, ErpError> {
         let mut out = Firmed::default();
         for p in &plan.planned {
             match p.kind {
                 OrderKind::Make => out.work_orders.push(self.release_work_order(&p.item, &p.location, p.qty, p.due_ms)?),
+                OrderKind::Buy if p.supplier.is_some() => {
+                    let Some(supplier) = p.supplier.clone() else { continue };
+                    let req = PoRequest { need_ms: Some(p.due_ms), ..PoRequest::new(&p.item, &supplier, &p.location, p.qty) };
+                    match self.place_po(&req) {
+                        Ok(id) => out.purchase_orders.push(id),
+                        Err(ErpError::InsufficientFunds { .. } | ErpError::InvalidState(_)) => out.unsourced.push((p.item.clone(), p.qty)),
+                        Err(e) => return Err(e),
+                    }
+                }
                 OrderKind::Buy => {
                     let node = self
                         .nodes
@@ -462,7 +874,7 @@ impl Economy {
         let mut out = Vec::new();
         for w in self.work_orders.values() {
             if matches!(w.status, WoStatus::Released | WoStatus::InProgress) {
-                out.push(ScheduledReceipt { item: w.item.clone(), location: w.location.clone(), qty: w.qty, due_ms: w.due_ms });
+                out.push(ScheduledReceipt { item: w.item.clone(), location: w.location.clone(), qty: w.qty, due_ms: w.due_ms, order: Some(w.id) });
             }
         }
         for p in self.purchase_orders.values() {
@@ -473,18 +885,31 @@ impl Economy {
                     let t = div_ceil_i128(i128::from(left.as_milli()) * 1000, rate);
                     self.clock_ms.saturating_add(u64::try_from(t).unwrap_or(u64::MAX))
                 });
-                out.push(ScheduledReceipt { item: p.item.clone(), location: p.location.clone(), qty: left, due_ms: due });
+                out.push(ScheduledReceipt { item: p.item.clone(), location: p.location.clone(), qty: left, due_ms: due, order: Some(p.id) });
+            }
+        }
+        for p in self.supplier_pos.values().filter(|p| p.status.is_open()) {
+            for d in p.deliveries.iter().filter(|d| !d.received) {
+                out.push(ScheduledReceipt {
+                    item: p.item.clone(),
+                    location: p.location.clone(),
+                    qty: d.qty,
+                    due_ms: d.promised_ms,
+                    order: Some(p.id),
+                });
             }
         }
         out
     }
 
-    /// The components (scrap included) a work order of `qty` consumes, merged per item.
+    /// The components (scrap and yields included) a work order of `qty` good units consumes,
+    /// merged per item.
     pub fn kit(&self, item: &ItemId, qty: Qty) -> Result<Vec<(ItemId, Qty)>, ErpError> {
         let mut m: BTreeMap<ItemId, Qty> = BTreeMap::new();
+        let start = self.catalog.start_qty(item, qty)?;
         if let Some(bom) = self.catalog.boms.get(item) {
             for l in &bom.lines {
-                let q = l.requirement(qty)?;
+                let q = l.requirement(start)?;
                 let e = m.entry(l.component.clone()).or_insert(Qty::ZERO);
                 *e = e.plus(q)?;
             }
@@ -492,12 +917,32 @@ impl Economy {
         Ok(m.into_iter().collect())
     }
 
-    /// Machine time of a work order's current operation (`None` past the last operation).
-    fn op_time(&self, wo: &WorkOrder) -> Result<Option<(WorkCentreId, Millis)>, ErpError> {
+    /// Units entering a work order's current operation.
+    fn op_qty(&self, wo: &WorkOrder) -> Result<Qty, ErpError> {
+        match self.catalog.routings.get(&wo.item) {
+            Some(r) if r.has_yield_loss() => Ok(self.catalog.op_input_qtys(&wo.item, wo.qty)?.get(wo.op_index).copied().unwrap_or(wo.qty)),
+            _ => Ok(wo.qty),
+        }
+    }
+
+    /// Where a work order is in its routing.
+    fn stage(&self, wo: &WorkOrder) -> Result<Stage, ErpError> {
         let Some(op) = self.catalog.routings.get(&wo.item).and_then(|r| r.operations.get(wo.op_index)) else {
-            return Ok(None);
+            return Ok(Stage::Done);
         };
-        Ok(Some((op.work_centre.clone(), op.duration(wo.qty)?)))
+        if op.subcontract.is_some() {
+            let out = wo.outside.as_ref().filter(|o| o.op == wo.op_index).map(|o| o.back_ms.saturating_sub(o.sent_ms));
+            return Ok(Stage::Outside(out));
+        }
+        Ok(Stage::Machine(op.work_centre.clone(), op.duration(self.op_qty(wo)?)?))
+    }
+
+    /// Machine time of a work order's current operation at a work centre.
+    fn op_time(&self, wo: &WorkOrder) -> Result<Option<(WorkCentreId, Millis)>, ErpError> {
+        match self.stage(wo)? {
+            Stage::Machine(wc, t) => Ok(Some((wc, t))),
+            _ => Ok(None),
+        }
     }
 
     /// Advances the economy by `dt` milliseconds and returns what happened, in order.
@@ -521,17 +966,122 @@ impl Economy {
         Err(ErpError::TooLarge { what: "events in one step".into(), limit: MAX_CHUNKS_PER_STEP as u64 })
     }
 
-    /// Finishes due operations and starts orders until nothing changes.
+    /// Receives due deliveries, expires lots, then finishes due operations, sends work out and
+    /// starts orders until nothing changes.
     fn settle(&mut self, ev: &mut Vec<Event>) -> Result<(), ErpError> {
+        if !self.supplier_pos.is_empty() {
+            self.deliver(ev)?;
+        }
+        if !self.inventory.lots.is_empty() {
+            for (location, item, qty) in self.inventory.expire(self.clock_ms)? {
+                ev.push(Event::LotExpired { item, location, qty, at: self.clock_ms });
+            }
+        }
         let bound = self.work_orders.len().saturating_mul(limits_ops()).saturating_add(2);
         for _ in 0..bound {
             let a = self.finish_ops(ev)?;
             let b = self.start_orders(ev)?;
-            if !a && !b {
+            let c = self.send_out(ev)?;
+            if !a && !b && !c {
                 return Ok(());
             }
         }
         Ok(())
+    }
+
+    /// Ships, receives and reports late supplier deliveries due by now.
+    fn deliver(&mut self, ev: &mut Vec<Event>) -> Result<(), ErpError> {
+        let now = self.clock_ms;
+        let ids: Vec<u64> = self.supplier_pos.values().filter(|p| p.status.is_open()).map(|p| p.id).collect();
+        for id in ids {
+            let Some(po) = self.supplier_pos.get(&id) else { continue };
+            let transit = self.catalog.suppliers.get(&po.supplier).map_or(0, |s| s.transit_ms);
+            let (item, loc) = (po.item.clone(), po.location.clone());
+            let mut arrived: Vec<(usize, Qty, Millis)> = Vec::new();
+            let mut shipped: Vec<(usize, Qty, Millis)> = Vec::new();
+            let mut late: Option<Millis> = None;
+            for (k, d) in po.deliveries.iter().enumerate().filter(|(_, d)| !d.received) {
+                if !d.shipped && d.arrive_ms.saturating_sub(transit) <= now {
+                    shipped.push((k, d.qty, d.promised_ms));
+                }
+                if d.arrive_ms <= now {
+                    arrived.push((k, d.qty, d.arrive_ms.saturating_sub(d.promised_ms)));
+                } else if d.promised_ms <= now && !po.late_reported && late.is_none() {
+                    late = Some(d.promised_ms);
+                }
+            }
+            for &(k, qty, _) in &shipped {
+                if let Some(d) = self.supplier_pos.get_mut(&id).and_then(|p| p.deliveries.get_mut(k)) {
+                    d.shipped = true;
+                    ev.push(Event::PoShipped { id, item: item.clone(), qty, eta: d.promised_ms, at: now });
+                }
+            }
+            for (k, qty, late_by_ms) in arrived {
+                self.stock_in(now, &loc, &item, qty, &format!("PO {id}"))?;
+                let Some(po) = self.supplier_pos.get_mut(&id) else { continue };
+                if let Some(d) = po.deliveries.get_mut(k) {
+                    d.received = true;
+                }
+                po.received = po.received.plus(qty)?;
+                let complete = po.deliveries.iter().all(|d| d.received);
+                po.status = if complete { SpoStatus::Received } else { SpoStatus::PartiallyReceived };
+                if complete {
+                    po.closed_ms = Some(now);
+                }
+                po.late_reported = false;
+                ev.push(Event::PoDelivered { id, item: item.clone(), qty, location: loc.clone(), complete, late_by_ms, at: now });
+            }
+            if let Some(po) = self.supplier_pos.get_mut(&id) {
+                if let Some(promised_ms) = late
+                    && po.status.is_open()
+                {
+                    po.late_reported = true;
+                    ev.push(Event::PoLate { id, item: item.clone(), promised_ms, at: now });
+                }
+                if po.status == SpoStatus::Open && po.deliveries.iter().any(|d| d.shipped && !d.received) {
+                    po.status = SpoStatus::InTransit;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Sends work orders at an outside operation to their subcontractor, paying on sending.
+    fn send_out(&mut self, ev: &mut Vec<Event>) -> Result<bool, ErpError> {
+        let mut changed = false;
+        for id in self.priority_order(WoStatus::InProgress) {
+            let Some(wo) = self.work_orders.get(&id) else { continue };
+            if !matches!(self.stage(wo)?, Stage::Outside(None)) {
+                continue;
+            }
+            let Some(sub) = self.catalog.routings.get(&wo.item).and_then(|r| r.operations.get(wo.op_index)).and_then(|o| o.subcontract.clone())
+            else {
+                continue;
+            };
+            let (op, qty, reported) = (wo.op_index, self.op_qty(wo)?, wo.held_reported);
+            let cost = sub.cost(&self.catalog, qty)?;
+            if cost > self.credits {
+                if !reported {
+                    ev.push(Event::SubcontractHeld { id, supplier: sub.supplier.clone(), needed: cost, at: self.clock_ms });
+                    if let Some(w) = self.work_orders.get_mut(&id) {
+                        w.held_reported = true;
+                    }
+                }
+                continue;
+            }
+            let sup = self.catalog.supplier(&sub.supplier)?;
+            let back_ms = self.clock_ms.saturating_add(sub.lead_time_ms).saturating_add(late_by(self.seed, id, 1_000_000 + op as u64, sup));
+            self.credits = self.credits.minus(cost)?;
+            if let Some(w) = self.work_orders.get_mut(&id) {
+                w.outside = Some(OutsideWork { supplier: sub.supplier.clone(), op, qty, sent_ms: self.clock_ms, back_ms, cost });
+                w.op_progress_ms = 0;
+                w.held_reported = false;
+                w.subcontract_cost = w.subcontract_cost.plus(cost)?;
+            }
+            ev.push(Event::SentToSubcontractor { id, op, supplier: sub.supplier, qty, back_ms, cost, at: self.clock_ms });
+            changed = true;
+        }
+        Ok(changed)
     }
 
     fn finish_ops(&mut self, ev: &mut Vec<Event>) -> Result<bool, ErpError> {
@@ -539,12 +1089,12 @@ impl Economy {
         let ids: Vec<u64> = self.work_orders.values().filter(|w| w.status == WoStatus::InProgress).map(|w| w.id).collect();
         for id in ids {
             while let Some(wo) = self.work_orders.get(&id) {
-                match self.op_time(wo)? {
-                    Some((wc, total)) => {
+                let op = wo.op_index;
+                match self.stage(wo)? {
+                    Stage::Machine(wc, total) => {
                         if wo.op_progress_ms < total {
                             break;
                         }
-                        let op = wo.op_index;
                         if let Some(w) = self.work_orders.get_mut(&id) {
                             w.op_index += 1;
                             w.op_progress_ms = 0;
@@ -552,7 +1102,25 @@ impl Economy {
                         ev.push(Event::OperationCompleted { id, op, work_centre: wc, at: self.clock_ms });
                         changed = true;
                     }
-                    None => {
+                    Stage::Outside(Some(total)) => {
+                        if wo.op_progress_ms < total {
+                            break;
+                        }
+                        let wc = self.catalog.routings.get(&wo.item).and_then(|r| r.operations.get(op)).map(|o| o.work_centre.clone());
+                        let Some(w) = self.work_orders.get_mut(&id) else { break };
+                        let out = w.outside.take();
+                        w.op_index += 1;
+                        w.op_progress_ms = 0;
+                        if let Some(o) = out {
+                            ev.push(Event::ReturnedFromSubcontractor { id, op, supplier: o.supplier, at: self.clock_ms });
+                        }
+                        if let Some(work_centre) = wc {
+                            ev.push(Event::OperationCompleted { id, op, work_centre, at: self.clock_ms });
+                        }
+                        changed = true;
+                    }
+                    Stage::Outside(None) => break,
+                    Stage::Done => {
                         self.complete(id, ev)?;
                         changed = true;
                         break;
@@ -569,11 +1137,13 @@ impl Economy {
         for (item, q) in &wo.reserved {
             self.inventory.issue_reserved(self.clock_ms, &wo.location, item, *q, &reference)?;
         }
-        self.inventory.receive(self.clock_ms, &wo.location, &wo.item, wo.qty, &reference)?;
+        self.stock_in(self.clock_ms, &wo.location, &wo.item, wo.qty, &reference)?;
+        let scrapped = self.catalog.start_qty(&wo.item, wo.qty)?.sub_floor(wo.qty);
         if let Some(w) = self.work_orders.get_mut(&id) {
             w.status = WoStatus::Completed;
             w.reserved.clear();
             w.completed_ms = Some(self.clock_ms);
+            w.scrapped = scrapped;
         }
         ev.push(Event::WorkOrderCompleted { id, item: wo.item, qty: wo.qty, location: wo.location, at: self.clock_ms });
         Ok(())
@@ -658,6 +1228,25 @@ impl Economy {
                 }
             }
         }
+        for wo in self.work_orders.values().filter(|w| w.status == WoStatus::InProgress) {
+            if let Some(o) = &wo.outside {
+                next = next.min(now.saturating_add(o.back_ms.saturating_sub(o.sent_ms).saturating_sub(wo.op_progress_ms)));
+            }
+        }
+        for po in self.supplier_pos.values().filter(|p| p.status.is_open()) {
+            let transit = self.catalog.suppliers.get(&po.supplier).map_or(0, |s| s.transit_ms);
+            for d in po.deliveries.iter().filter(|d| !d.received) {
+                let ship = d.arrive_ms.saturating_sub(transit);
+                for t in [d.arrive_ms, ship, d.promised_ms] {
+                    if t > now {
+                        next = next.min(t);
+                    }
+                }
+            }
+        }
+        if let Some(t) = self.inventory.next_expiry(now) {
+            next = next.min(t);
+        }
         for n in self.nodes.values() {
             let Some(po) = self.purchase_orders.values().find(|p| p.node == n.id && p.status == PoStatus::Open) else {
                 continue;
@@ -681,6 +1270,11 @@ impl Economy {
             return Ok(());
         }
         let end = self.clock_ms.saturating_add(chunk);
+        for w in self.work_orders.values_mut() {
+            if w.status == WoStatus::InProgress && w.outside.is_some() {
+                w.op_progress_ms = w.op_progress_ms.saturating_add(chunk);
+            }
+        }
         for st in self.work_centres.values_mut() {
             for id in &st.running {
                 if let Some(w) = self.work_orders.get_mut(id) {
@@ -728,7 +1322,7 @@ impl Economy {
                 po.closed_ms = Some(at);
             }
             let qty = po.qty;
-            self.inventory.receive(at, &loc, &item, give, &format!("PO {id}"))?;
+            self.stock_in(at, &loc, &item, give, &format!("PO {id}"))?;
             if done {
                 ev.push(Event::PurchaseReceived { id: *id, item, qty, location: loc, at });
             }
@@ -778,7 +1372,11 @@ impl Economy {
             &self.work_centres,
             self.next_order_id,
         );
-        let bytes = serde_json::to_vec(&view).unwrap_or_default();
+        let mut bytes = serde_json::to_vec(&view).unwrap_or_default();
+        // Purchasing state joins the hash only when used, so economies without it hash as before.
+        if self.seed != 0 || !self.supplier_pos.is_empty() || !self.inventory.lots.is_empty() {
+            bytes.extend(serde_json::to_vec(&(self.seed, &self.supplier_pos, &self.inventory.lots)).unwrap_or_default());
+        }
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         for b in bytes {
             h ^= u64::from(b);
@@ -829,6 +1427,32 @@ impl Economy {
             }
             for (c, _) in &w.reserved {
                 self.catalog.item(c)?;
+            }
+            if let Some(o) = &w.outside {
+                self.catalog.supplier(&o.supplier)?;
+                if o.op != w.op_index || o.back_ms < o.sent_ms {
+                    return Err(ErpError::Invalid(format!("work order {id} outside work is inconsistent")));
+                }
+            }
+        }
+        for (id, p) in &self.supplier_pos {
+            if *id != p.id || *id >= self.next_order_id || self.purchase_orders.contains_key(id) || self.work_orders.contains_key(id) {
+                return Err(ErpError::Invalid(format!("supplier purchase order {id} is inconsistent")));
+            }
+            self.catalog.item(&p.item)?;
+            self.catalog.supplier(&p.supplier)?;
+            if p.deliveries.len() > limits::MAX_DELIVERIES as usize || p.received > p.qty {
+                return Err(ErpError::Invalid(format!("supplier purchase order {id} deliveries are inconsistent")));
+            }
+            let mut sum = Qty::ZERO;
+            for d in &p.deliveries {
+                sum = sum.plus(d.qty)?;
+            }
+            if sum != p.qty {
+                return Err(ErpError::Invalid(format!("supplier purchase order {id} deliveries do not add up")));
+            }
+            if let Some(c) = &p.currency {
+                self.catalog.fx_rate(c)?;
             }
         }
         for (id, p) in &self.purchase_orders {

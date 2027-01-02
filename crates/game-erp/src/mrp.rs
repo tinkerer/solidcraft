@@ -13,16 +13,23 @@
 //! 5. and whose components become gross requirements due at its start.
 //!
 //! A planned order that should have started before `now` is flagged late and reported as an
-//! exception: the demand cannot be met on time from the current position.
+//! exception: the demand cannot be met on time from the current position. An open order that
+//! would cover a requirement but is due after it is reported as an expedite exception.
+//!
+//! A bought item with approved suppliers is sourced by its sourcing rule
+//! ([`Catalog::source`]): each planned purchase names its supplier, is sized in whole purchase
+//! units with the supplier's minimum and multiple, costed at its price break, and released the
+//! supplier's lead time before it is due. Made items start enough units to cover their routing's
+//! yields, and their components are exploded from that start quantity.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{Catalog, ItemId, LocationId};
+use crate::catalog::{Catalog, ItemId, LocationId, SupplierId};
 use crate::error::ErpError;
 use crate::inventory::Inventory;
-use crate::qty::{Millis, Qty};
+use crate::qty::{Millis, Money, Qty};
 
 /// Demands, receipts or planned orders in one run.
 pub const MAX_MRP_ORDERS: usize = 100_000;
@@ -51,6 +58,9 @@ pub struct ScheduledReceipt {
     pub qty: Qty,
     /// When it is expected.
     pub due_ms: Millis,
+    /// The order it comes from, for expedite exceptions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<u64>,
 }
 
 /// Make it or buy it.
@@ -80,6 +90,18 @@ pub struct PlannedOrder {
     pub kind: OrderKind,
     /// The start is before `now`: it cannot be on time.
     pub late: bool,
+    /// The supplier, for purchases sourced from approved suppliers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supplier: Option<SupplierId>,
+    /// The quantity in the supplier's purchase units.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purchase_qty: Option<Qty>,
+    /// The purchase unit's symbol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// Estimated landed cost in credits (goods at the price break, duty, freight).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub est_cost: Option<Money>,
 }
 
 /// The netting of one item at one location.
@@ -118,6 +140,19 @@ pub enum MrpException {
         /// How late the start is.
         late_by_ms: Millis,
     },
+    /// An open order would cover a requirement but is due after it: bring it forward.
+    Expedite {
+        /// The open order.
+        order: u64,
+        /// What.
+        item: ItemId,
+        /// Where.
+        location: LocationId,
+        /// When the material is needed.
+        need_ms: Millis,
+        /// When the order is due.
+        due_ms: Millis,
+    },
 }
 
 /// The output of a run.
@@ -152,11 +187,12 @@ pub fn run(cat: &Catalog, inv: &Inventory, demands: &[Demand], receipts: &[Sched
         cat.item(&d.item)?;
         gross.entry((d.item.clone(), d.location.clone())).or_default().push((d.due_ms, d.qty));
     }
-    let mut sched: BTreeMap<Key, Vec<(Millis, Qty)>> = BTreeMap::new();
+    let mut sched: BTreeMap<Key, Vec<(Millis, Qty, Option<u64>)>> = BTreeMap::new();
     for r in receipts {
         cat.item(&r.item)?;
-        sched.entry((r.item.clone(), r.location.clone())).or_default().push((r.due_ms, r.qty));
+        sched.entry((r.item.clone(), r.location.clone())).or_default().push((r.due_ms, r.qty, r.order));
     }
+    let mut expedited: BTreeSet<u64> = BTreeSet::new();
 
     let mut out = MrpResult::default();
     for level in 0..=max_level {
@@ -184,7 +220,7 @@ pub fn run(cat: &Catalog, inv: &Inventory, demands: &[Demand], receipts: &[Sched
             let mut next_rec = 0usize;
             for (due, q) in reqs {
                 record.gross = record.gross.plus(q)?;
-                while let Some(&(rd, rq)) = recs.get(next_rec) {
+                while let Some(&(rd, rq, _)) = recs.get(next_rec) {
                     if rd > due {
                         break;
                     }
@@ -194,6 +230,19 @@ pub fn run(cat: &Catalog, inv: &Inventory, demands: &[Demand], receipts: &[Sched
                 }
                 projected -= i128::from(q.as_milli());
                 if projected < 0 {
+                    for &(rd, _, order) in recs.get(next_rec..).unwrap_or(&[]) {
+                        if let Some(order) = order
+                            && expedited.insert(order)
+                        {
+                            out.exceptions.push(MrpException::Expedite {
+                                order,
+                                item: item_id.clone(),
+                                location: loc.clone(),
+                                need_ms: due,
+                                due_ms: rd,
+                            });
+                        }
+                    }
                     let net = Qty::milli(i64::try_from(-projected).unwrap_or(i64::MAX))?;
                     let qty = plan(cat, &mut out, &mut gross, item_id, loc, net, due, now)?;
                     record.net = record.net.plus(net)?;
@@ -202,13 +251,16 @@ pub fn run(cat: &Catalog, inv: &Inventory, demands: &[Demand], receipts: &[Sched
                 }
             }
             // Later receipts, then top up safety stock if it is still short.
-            for &(_, rq) in recs.get(next_rec..).unwrap_or(&[]) {
+            for &(_, rq, _) in recs.get(next_rec..).unwrap_or(&[]) {
                 projected += i128::from(rq.as_milli());
                 record.scheduled = record.scheduled.plus(rq)?;
             }
             if projected < 0 {
                 let net = Qty::milli(i64::try_from(-projected).unwrap_or(i64::MAX))?;
-                let lead = cat.lead_time(item_id, net)?;
+                let lead = match cat.usable_sources(item_id).first() {
+                    Some(src) => cat.source_lead(src),
+                    None => cat.lead_time(item_id, net)?,
+                };
                 let qty = plan(cat, &mut out, &mut gross, item_id, loc, net, now.saturating_add(lead), now)?;
                 record.net = record.net.plus(net)?;
                 record.planned = record.planned.plus(qty)?;
@@ -236,22 +288,68 @@ fn plan(
     }
     let item = cat.item(item_id)?;
     let qty = item.lot.order_qty(net)?;
+    let kind = if item.kind.is_made() { OrderKind::Make } else { OrderKind::Buy };
+    if kind == OrderKind::Buy {
+        let sourced = cat.source(item_id, qty)?;
+        if !sourced.is_empty() {
+            let mut total = Qty::ZERO;
+            for s in sourced {
+                if out.planned.len() >= MAX_MRP_ORDERS {
+                    return Err(ErpError::TooLarge { what: "planned orders".into(), limit: MAX_MRP_ORDERS as u64 });
+                }
+                let late = push_late(out, item_id, loc, due, now, s.lead_ms);
+                total = total.plus(s.qty)?;
+                out.planned.push(PlannedOrder {
+                    item: item_id.clone(),
+                    location: loc.clone(),
+                    qty: s.qty,
+                    start_ms: due.saturating_sub(s.lead_ms),
+                    due_ms: due,
+                    kind,
+                    late,
+                    supplier: Some(s.supplier),
+                    purchase_qty: Some(s.purchase_qty),
+                    unit: s.unit,
+                    est_cost: Some(s.landed.total_credits),
+                });
+            }
+            return Ok(total);
+        }
+    }
     let lead = cat.lead_time(item_id, qty)?;
     let start = due.saturating_sub(lead);
-    let latest_on_time = now.saturating_add(lead);
-    let late = due < latest_on_time;
-    if late {
-        out.exceptions.push(MrpException::LateStart { item: item_id.clone(), location: loc.clone(), late_by_ms: latest_on_time - due });
-    }
-    let kind = if item.kind.is_made() { OrderKind::Make } else { OrderKind::Buy };
-    out.planned.push(PlannedOrder { item: item_id.clone(), location: loc.clone(), qty, start_ms: start, due_ms: due, kind, late });
+    let late = push_late(out, item_id, loc, due, now, lead);
+    out.planned.push(PlannedOrder {
+        item: item_id.clone(),
+        location: loc.clone(),
+        qty,
+        start_ms: start,
+        due_ms: due,
+        kind,
+        late,
+        supplier: None,
+        purchase_qty: None,
+        unit: None,
+        est_cost: None,
+    });
     if kind == OrderKind::Make
         && let Some(bom) = cat.boms.get(item_id)
     {
+        let started = cat.start_qty(item_id, qty)?;
         for l in &bom.lines {
-            let need = l.requirement(qty)?;
+            let need = l.requirement(started)?;
             gross.entry((l.component.clone(), loc.clone())).or_default().push((start, need));
         }
     }
     Ok(qty)
+}
+
+/// Flags an order that cannot start in time and records the exception.
+fn push_late(out: &mut MrpResult, item: &ItemId, loc: &LocationId, due: Millis, now: Millis, lead: Millis) -> bool {
+    let latest_on_time = now.saturating_add(lead);
+    let late = due < latest_on_time;
+    if late {
+        out.exceptions.push(MrpException::LateStart { item: item.clone(), location: loc.clone(), late_by_ms: latest_on_time - due });
+    }
+    late
 }

@@ -98,6 +98,26 @@ impl Qty {
     pub fn min(self, other: Qty) -> Qty {
         Qty(self.0.min(other.0))
     }
+
+    /// The larger of two quantities.
+    pub fn max(self, other: Qty) -> Qty {
+        Qty(self.0.max(other.0))
+    }
+
+    /// Rounded up to a whole number of units.
+    pub fn ceil_units(self) -> Result<Qty, ErpError> {
+        self.round_up_to(Qty::ONE)
+    }
+
+    /// `ceil(self / per)` in whole units: how many packs of `per` hold `self` (zero when `per`
+    /// is zero).
+    pub fn packs_of(self, per: Qty) -> Result<Qty, ErpError> {
+        if per.0 <= 0 {
+            return Ok(Qty::ZERO);
+        }
+        let n = div_ceil_i128(i128::from(self.0), i128::from(per.0));
+        from_i128(n * i128::from(SCALE))
+    }
 }
 
 fn from_i128(v: i128) -> Result<Qty, ErpError> {
@@ -244,6 +264,60 @@ pub type Millis = u64;
 pub const HOUR_MS: Millis = 3_600_000;
 /// Milliseconds in a minute.
 pub const MINUTE_MS: Millis = 60_000;
+/// Milliseconds in a day.
+pub const DAY_MS: Millis = 24 * HOUR_MS;
+
+/// For `skip_serializing_if`: new fields are left out of saves while unused, so old saves stay
+/// byte-identical and hash the same.
+pub(crate) fn qty_is_zero(q: &Qty) -> bool {
+    q.is_zero()
+}
+
+/// For `skip_serializing_if`.
+pub(crate) fn money_is_zero(m: &Money) -> bool {
+    *m == Money::ZERO
+}
+
+/// For `skip_serializing_if`.
+pub(crate) fn u32_is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// For `skip_serializing_if`.
+pub(crate) fn u64_is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// For `skip_serializing_if`.
+pub(crate) fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// `ceil(q * 1000 / permille)`: the input that yields `q` when `permille` thousandths survive.
+/// `permille` of 0 (unset) or 1000 and above leaves `q` unchanged.
+pub(crate) fn gross_for_yield(q: Qty, permille: u32) -> Result<Qty, ErpError> {
+    if permille == 0 || permille >= 1000 {
+        return Ok(q);
+    }
+    let n = div_ceil_i128(i128::from(q.as_milli()) * 1000, i128::from(permille));
+    from_i128(n)
+}
+
+/// A 64-bit FNV-1a hash of some words, for deterministic, seeded variance (supplier reliability).
+pub(crate) fn fnv(words: &[u64], text: &str) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for w in words {
+        for b in w.to_le_bytes() {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
 
 /// `h:mm` (and `dN` for later days) for reports.
 pub fn fmt_time(ms: Millis) -> String {
