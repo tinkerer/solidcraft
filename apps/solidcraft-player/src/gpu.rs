@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use game_core::{Component, Transform};
 use game_material::apply_uv_mapping;
-use game_render::{GameRenderer, RenderCamera, RenderLight, RendererSettings, SceneAssets, Target, build_render_scene};
+use game_render::{AntiAliasing, EnvironmentMap, GameRenderer, RenderCamera, RenderLight, RendererSettings, SceneAssets, Target, build_render_scene};
 
 use crate::PlayerError;
 use crate::bundle::Bundle;
@@ -75,7 +75,23 @@ fn prepare_assets(bundle: &Bundle, warnings: &mut Vec<String>) -> SceneAssets {
     for (id, m) in game_materials(bundle, warnings) {
         assets.add_material(&id, m);
     }
+    add_environments(bundle, &mut assets, warnings);
     assets
+}
+
+/// Decodes each environment map the game's scenes name (`textures/*.hdr` in the bundle). One that
+/// is missing or does not decode is reported; its scene is lit by the ambient hemisphere.
+fn add_environments(bundle: &Bundle, assets: &mut SceneAssets, warnings: &mut Vec<String>) {
+    let paths: BTreeSet<&str> = bundle.game.scenes.iter().filter_map(|s| s.settings.environment.as_deref()).filter(|p| !p.is_empty()).collect();
+    for path in paths {
+        match bundle.files.get(path) {
+            Some(bytes) => match EnvironmentMap::from_hdr(bytes) {
+                Ok(map) => assets.add_environment(path, std::sync::Arc::new(map)),
+                Err(e) => warnings.push(format!("{path}: {e}")),
+            },
+            None => warnings.push(format!("{path}: the environment map is not in the bundle")),
+        }
+    }
 }
 
 impl PbrRenderer {
@@ -90,7 +106,7 @@ impl PbrRenderer {
 
     /// Settings that every browser and GPU the player runs on can do.
     pub fn web_settings() -> RendererSettings {
-        RendererSettings { sample_count: 1, shadow_map_size: 2048, shadows: true }
+        RendererSettings { antialiasing: AntiAliasing::Auto, shadow_map_size: 2048, shadows: true, hdr: true, environment_size: 256 }
     }
 
     fn warn(&mut self, w: String) {

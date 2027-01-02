@@ -149,6 +149,12 @@ pub fn to_render(bundle: &Bundle, m: &GameMaterial, warnings: &mut Vec<String>) 
         normal_texture,
         emissive_texture,
         custom: None,
+        transmission: s.transmission,
+        ior: s.ior,
+        thickness: s.thickness,
+        thin_walled: s.thin_walled,
+        attenuation_color: s.attenuation_color,
+        attenuation_distance: s.attenuation_distance,
     }
 }
 
@@ -209,8 +215,16 @@ pub fn game_materials(bundle: &Bundle, warnings: &mut Vec<String>) -> BTreeMap<S
         let r = to_render(bundle, &m, warnings);
         out.insert(id, Arc::new(r));
     }
+    let glass = game_material::starter_material("glass").and_then(Result::ok);
     for id in referenced_ids(bundle) {
         if out.contains_key(&id) {
+            continue;
+        }
+        // CAD glass (`Glass`, `Glass - Clear`) refracts like the starter glass.
+        if RenderMaterial::is_glass_name(&id)
+            && let Some(g) = &glass
+        {
+            out.insert(id.clone(), Arc::new(RenderMaterial { name: id.clone(), ..to_render(bundle, g, warnings) }));
             continue;
         }
         let srgb = parse_hex(&id).unwrap_or_else(|| {

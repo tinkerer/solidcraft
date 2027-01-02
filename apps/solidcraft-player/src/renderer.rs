@@ -427,11 +427,23 @@ impl RendererChoice {
 
     /// The renderer for a device and surface format.
     pub fn make(self, device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, bundle: &Bundle) -> Box<dyn Renderer> {
+        self.make_with(device, queue, format, bundle, crate::gpu::PbrRenderer::web_settings())
+    }
+
+    /// As [`RendererChoice::make`], with the game renderer's settings (anti-aliasing, float targets).
+    pub fn make_with(
+        self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        bundle: &Bundle,
+        settings: game_render::RendererSettings,
+    ) -> Box<dyn Renderer> {
         let flat = Box::new(FlatRenderer::new(device, format));
         match self {
             RendererChoice::Flat => flat,
             RendererChoice::Pbr => {
-                let pbr = crate::gpu::PbrRenderer::new(device, queue, bundle, crate::gpu::PbrRenderer::web_settings());
+                let pbr = crate::gpu::PbrRenderer::new(device, queue, bundle, settings);
                 Box::new(Fallback::new(Box::new(pbr), flat))
             }
         }

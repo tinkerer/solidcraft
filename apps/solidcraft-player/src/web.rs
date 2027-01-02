@@ -198,12 +198,17 @@ async fn run() -> Result<(), PlayerError> {
     let info = adapter.get_info();
     let _ = canvas.set_attribute("data-backend", &format!("{:?}", info.backend));
     let search = window.location().search().unwrap_or_default();
-    let choice = web_sys::UrlSearchParams::new_with_str(&search)
-        .ok()
-        .and_then(|p| p.get("renderer"))
-        .and_then(|r| RendererChoice::parse(&r))
-        .unwrap_or_default();
-    let renderer: Box<dyn Renderer> = choice.make(&device, &queue, format, player.bundle());
+    let query = web_sys::UrlSearchParams::new_with_str(&search).ok();
+    let choice = query.as_ref().and_then(|p| p.get("renderer")).and_then(|r| RendererChoice::parse(&r)).unwrap_or_default();
+    // `?aa=off|msaa|fxaa|msaa+fxaa` and `?hdr=off` (no float targets: no bloom, blended glass).
+    let mut settings = crate::gpu::PbrRenderer::web_settings();
+    if let Some(aa) = query.as_ref().and_then(|p| p.get("aa")).and_then(|a| game_render::AntiAliasing::parse(&a)) {
+        settings.antialiasing = aa;
+    }
+    if query.as_ref().and_then(|p| p.get("hdr")).is_some_and(|h| h == "off") {
+        settings.hdr = false;
+    }
+    let renderer: Box<dyn Renderer> = choice.make_with(&device, &queue, format, player.bundle(), settings);
     set_status("", false);
 
     let state = Rc::new(RefCell::new(State {
