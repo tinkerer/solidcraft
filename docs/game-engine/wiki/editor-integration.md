@@ -56,14 +56,14 @@ and output schemas.
 ### The three views
 
 - **Scene Editor**
-  - Hierarchy on the left, inspector on the right (with the scene camera settings under it), and
-    the scene's view in the middle.
-  - Orbit the view with a secondary drag, pan with a middle drag or Shift + secondary drag, and zoom
-    with the wheel. With fly navigation, W A S D Q E fly.
+  - Hierarchy on the left, inspector on the right (with the scene camera settings, camera
+    bookmarks and Pilot under it), and the scene's view in the middle.
+  - The view navigates like a game engine's scene view, through the app's camera path (see
+    [Scene cameras](#scene-cameras)).
   - A click picks the nearest object marker; Shift adds it to the selection.
   - The selected object has a move gizmo with an X, Y and Z axis. The drag shows live, and one
     `SetTransform` (one undo step) is sent on release.
-  - A corner inset shows what the game's highest-priority camera sees.
+  - A corner inset shows what the selected camera sees, or else the game's main camera.
 - **GameObject Editor**
   - On the left: the prefabs (open one with `game.prefab.open`, or edit the scene's objects) and
     their hierarchy.
@@ -77,6 +77,28 @@ and output schemas.
 - **Game View**
   - The toolbar: Play, Pause, Resume, Stop, Step n and time scale, with frame stats.
   - The running game, drawn from its own highest-priority camera.
+
+## Scene cameras
+
+The Scene Editor's camera and the game's cameras are covered on their own page,
+[Scene view and cameras](scene-cameras.md). In short:
+
+- **Scene view** (`crates/ui-egui/src/game_scene_camera.rs`):
+  - Orbit, pan and dolly go through `navigation::handle`, with the user's navigation preset.
+  - Fly with the secondary button held and W A S D Q E. The wheel sets the fly speed.
+  - F frames the selection. 1–9 and Ctrl+1–9 go to and keep camera bookmarks.
+  - The axis gizmo snaps to the top, front and side views. Its centre switches between perspective
+    and orthographic.
+  - A grid lies on the ground.
+- **Game cameras:**
+  - Each camera component has a perspective or orthographic projection, near and far planes, a
+    priority and a viewport rectangle.
+  - The Scene Editor shows the cameras' frustums and a preview of the selected camera.
+  - Pilot this camera moves the camera object with the view, one undo step per gesture.
+- **Camera rigs** are behaviours run by `game_core::CameraRigs`, in the Game View and in the
+  player: `camera.follow`, `camera.orbit`, `camera.first_person`, `camera.top_down` (an RTS
+  camera with edge scrolling) and `camera.rail` (a spline through timed keyframes).
+- **The player** draws every active camera into its viewport, by priority.
 
 ## API
 
@@ -129,6 +151,11 @@ For other crates:
 
 ## Progress log
 
+- 2027-01-01: scene cameras (branch `game/scene-cameras`):
+  - navigation through `navigation::handle`, fly, the axis gizmo, the grid and bookmarks;
+  - the camera preview, Pilot and camera rigs in the Game View.
+
+  See [scene-cameras](scene-cameras.md).
 - 2027-01-01: `QueueTransport` in game-session.
 - 2027-01-01: the `game.*` commands with schemas, and their tests.
 - 2027-01-01: the Game workspace in ui-egui, with the three views, desktop windows and browser
