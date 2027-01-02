@@ -41,7 +41,7 @@ pub use math::{Quat, Transform, Vec3};
 pub use prefab::{MAX_PREFAB_NESTING, MAX_PREFAB_OBJECTS, PREFAB_INSTANCE_KIND, PrefabChange, PrefabInstance, PrefabObject, PrefabOverride};
 pub use query::{SceneIndex, TransformCache};
 pub use rng::Rng;
-pub use scene::{Game, GameObject, ObjectId, Prefab, Scene, SceneSettings};
+pub use scene::{BloomSettings, Game, GameObject, ObjectId, Prefab, Scene, SceneSettings};
 pub use timer::{FiredTimer, Timer, TimerId, Timers};
 pub use world::{GameEvent, LoadedScene, MAX_EVENTS, SCENE_LOADED, SCENE_UNLOADED, SceneRequest, System, World};
 

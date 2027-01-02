@@ -310,7 +310,26 @@ pub fn bundle_game(folder: &Path, options: &BuildOptions, warnings: &mut Vec<Str
         baked.insert(file, model_baked);
     }
     let files = gather_assets(&root, warnings)?;
+    warnings.extend(missing_environments(&game, &files));
     Ok((Bundle { manifest, game, baked, files }, built))
+}
+
+/// A warning for each scene's environment map that the bundle does not hold: it must be a file
+/// under `textures/` (packed with the other assets) for the player to light the scene with it.
+pub fn missing_environments(game: &Game, files: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
+    let mut out = Vec::new();
+    for scene in &game.scenes {
+        let Some(path) = scene.settings.environment.as_deref().filter(|p| !p.is_empty()) else { continue };
+        if !files.contains_key(path) {
+            out.push(format!(
+                "scene {:?}: the environment map {path:?} is not a file in the game's textures/ folder, so it is not packed; the player lights the scene with the ambient hemisphere",
+                scene.name
+            ));
+        } else if !path.to_ascii_lowercase().ends_with(".hdr") {
+            out.push(format!("scene {:?}: the environment map {path:?} is not a Radiance .hdr file", scene.name));
+        }
+    }
+    out
 }
 
 /// The prebuilt player for `target`, if one is found (see [`BuildOptions::player`]).

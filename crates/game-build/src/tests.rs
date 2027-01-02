@@ -166,6 +166,21 @@ fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 #[test]
+fn environment_maps_must_be_packed_textures() {
+    let mut game = game_with(&[]);
+    assert!(crate::missing_environments(&game, &BTreeMap::new()).is_empty());
+    game.scenes[0].settings.environment = Some("textures/studio.hdr".into());
+    let mut files = BTreeMap::new();
+    let w = crate::missing_environments(&game, &files);
+    assert!(w.len() == 1 && w[0].contains("studio.hdr"), "{w:?}");
+    files.insert("textures/studio.hdr".to_string(), b"#?RADIANCE".to_vec());
+    assert!(crate::missing_environments(&game, &files).is_empty());
+    game.scenes[0].settings.environment = Some("textures/studio.png".into());
+    files.insert("textures/studio.png".to_string(), Vec::new());
+    assert!(crate::missing_environments(&game, &files)[0].contains(".hdr"));
+}
+
+#[test]
 fn hostile_bundles_are_refused() {
     let manifest = serde_json::to_vec(&BundleManifest::default()).unwrap();
     let game = game_with(&[]).to_json().unwrap();

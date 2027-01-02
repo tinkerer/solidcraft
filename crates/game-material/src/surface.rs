@@ -226,6 +226,18 @@ pub struct PbrSurface {
     pub alpha_mode: AlphaMode,
     /// Draw back faces too (thin sheets, leaves).
     pub double_sided: bool,
+    /// Light that passes through and refracts (glass, clear plastic), 0..=1.
+    pub transmission: f32,
+    /// Index of refraction, 1..=3 (glass about 1.5).
+    pub ior: f32,
+    /// Metres light travels inside (solid parts), 0..=10.
+    pub thickness: f32,
+    /// A thin sheet (a window pane): light passes straight through.
+    pub thin_walled: bool,
+    /// Beer–Lambert absorption: the linear colour white light takes after `attenuation_distance`
+    /// metres inside (0: no absorption).
+    pub attenuation_color: [f32; 3],
+    pub attenuation_distance: f32,
 }
 
 impl Default for PbrSurface {
@@ -247,6 +259,12 @@ impl Default for PbrSurface {
             clearcoat_roughness: 0.03,
             alpha_mode: AlphaMode::Opaque,
             double_sided: false,
+            transmission: 0.0,
+            ior: 1.5,
+            thickness: 0.05,
+            thin_walled: false,
+            attenuation_color: [1.0; 3],
+            attenuation_distance: 0.0,
         }
     }
 }
@@ -268,8 +286,12 @@ impl PbrSurface {
             self.emission_strength,
             self.clearcoat,
             self.clearcoat_roughness,
+            self.transmission,
+            self.ior,
+            self.thickness,
+            self.attenuation_distance,
         ];
-        if !self.base_color.is_finite() || scalars.iter().chain(self.emission.iter()).any(|v| !v.is_finite()) {
+        if !self.base_color.is_finite() || scalars.iter().chain(self.emission.iter()).chain(self.attenuation_color.iter()).any(|v| !v.is_finite()) {
             return Err(MaterialError::NotFinite("surface"));
         }
         for (name, v) in [
@@ -278,6 +300,7 @@ impl PbrSurface {
             ("occlusion strength", self.occlusion_strength),
             ("clearcoat", self.clearcoat),
             ("clearcoat roughness", self.clearcoat_roughness),
+            ("transmission", self.transmission),
             ("alpha", self.base_color.alpha()),
         ] {
             if !(0.0..=1.0).contains(&v) {
@@ -286,6 +309,15 @@ impl PbrSurface {
         }
         if self.base_color.rgb().iter().any(|c| *c < 0.0) || self.emission.iter().any(|c| *c < 0.0) || self.emission_strength < 0.0 {
             return Err(MaterialError::Invalid("a colour is below zero".into()));
+        }
+        if !(1.0..=3.0).contains(&self.ior) {
+            return Err(MaterialError::Invalid(format!("index of refraction {} is not in 1..=3", self.ior)));
+        }
+        if !(0.0..=10.0).contains(&self.thickness) || self.attenuation_distance < 0.0 {
+            return Err(MaterialError::Invalid("thickness must be 0..=10 m and attenuation distance at least 0".into()));
+        }
+        if self.attenuation_color.iter().any(|c| !(0.0..=1.0).contains(c)) {
+            return Err(MaterialError::Invalid("attenuation colour channels must be in 0..=1".into()));
         }
         if !(0.0..=10.0).contains(&self.normal_strength) {
             return Err(MaterialError::Invalid(format!("normal strength {} is not in 0..=10", self.normal_strength)));

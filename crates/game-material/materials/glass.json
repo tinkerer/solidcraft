@@ -1,15 +1,16 @@
 {
   "id": "glass",
   "name": "Clear glass",
-  "description": "Thin clear glass, blended over what is behind it.",
+  "description": "Clear glass that refracts what is behind it (blended over it where the renderer has no scene copy).",
   "cad_material": "Glass",
   "surface": {
-    "base_color": "#c8e0e640",
+    "base_color": "#ffffffff",
     "metallic": 0.0,
-    "roughness": 0.05,
-    "alpha_mode": {
-      "mode": "blend"
-    },
-    "double_sided": true
+    "roughness": 0.03,
+    "transmission": 1.0,
+    "ior": 1.5,
+    "thickness": 0.05,
+    "attenuation_color": [0.85, 0.95, 0.93],
+    "attenuation_distance": 0.5
   }
 }

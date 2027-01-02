@@ -78,13 +78,54 @@ pub struct SceneSettings {
     /// Seconds per simulation step.
     pub fixed_dt: f64,
     pub ambient: [f32; 3],
-    /// An environment map in the game's `textures/` folder, if any.
+    /// An environment map in the game's `textures/` folder, if any: an equirectangular Radiance
+    /// `.hdr` (+Z up) that lights the scene and, with `environment_background`, is its sky.
     pub environment: Option<String>,
+    /// Multiplies the environment map's light.
+    pub environment_intensity: f32,
+    /// Turns the environment map about +Z, radians.
+    pub environment_rotation: f32,
+    /// Draws the environment map as the sky.
+    pub environment_background: bool,
+    /// Blurs that sky, 0 (sharp) to 1.
+    pub environment_blur: f32,
+    pub bloom: BloomSettings,
 }
 
 impl Default for SceneSettings {
     fn default() -> Self {
-        SceneSettings { gravity: [0.0, 0.0, -9.81], fixed_dt: 1.0 / 60.0, ambient: [0.2, 0.2, 0.22], environment: None }
+        SceneSettings {
+            gravity: [0.0, 0.0, -9.81],
+            fixed_dt: 1.0 / 60.0,
+            ambient: [0.2, 0.2, 0.22],
+            environment: None,
+            environment_intensity: 1.0,
+            environment_rotation: 0.0,
+            environment_background: true,
+            environment_blur: 0.0,
+            bloom: BloomSettings::default(),
+        }
+    }
+}
+
+/// Light bleeding around the brightest parts of the picture (lamps, emissive parts, glints).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BloomSettings {
+    pub enabled: bool,
+    /// Brightness (linear, before tone mapping) where bloom starts.
+    pub threshold: f32,
+    /// Width of the soft ramp around the threshold.
+    pub knee: f32,
+    /// How much of the blurred light is added back.
+    pub intensity: f32,
+    /// How far it spreads, 0..1.
+    pub radius: f32,
+}
+
+impl Default for BloomSettings {
+    fn default() -> Self {
+        BloomSettings { enabled: false, threshold: 1.2, knee: 0.4, intensity: 0.6, radius: 1.0 }
     }
 }
 

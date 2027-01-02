@@ -27,7 +27,9 @@ pub use bake::{
     BAKER_VERSION, BakeOptions, Baked, HullMode, MAX_TOLERANCE_MM, MIN_TOLERANCE_MM, ROOT_PART, bake_design_bytes, bake_session, digest, open_design,
 };
 #[cfg(feature = "bake")]
-pub use build::{BuildOptions, BuildReport, BuiltModel, NATIVE_PLAYER, Target, WEB_PLAYER_FILES, build_game, bundle_game, cad_models};
+pub use build::{
+    BuildOptions, BuildReport, BuiltModel, NATIVE_PLAYER, Target, WEB_PLAYER_FILES, build_game, bundle_game, cad_models, missing_environments,
+};
 pub use bundle::{BakedEntry, Bundle, BundleManifest, PlayerManifest};
 #[cfg(feature = "bake")]
 pub use commands::COMMANDS;
