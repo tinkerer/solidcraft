@@ -738,20 +738,20 @@ fn rig_world(objects: Vec<GameObject>) -> World {
     w
 }
 
-fn eye_and_forward(w: &World, id: ObjectId) -> ([f64; 3], [f64; 3]) {
+fn rig_pose(w: &World, id: ObjectId) -> ([f64; 3], [f64; 3]) {
     let t = w.scene.world_transform(id).unwrap_or_default();
     (t.translation, camera_rig::camera_forward(t.rotation))
 }
 
-fn close(a: [f64; 3], b: [f64; 3], tol: f64) -> bool {
+fn rig_close(a: [f64; 3], b: [f64; 3], tol: f64) -> bool {
     (0..3).all(|k| (a[k] - b[k]).abs() <= tol)
 }
 
-fn looks_at(w: &World, cam: ObjectId, p: [f64; 3]) -> bool {
-    let (eye, f) = eye_and_forward(w, cam);
+fn rig_looks_at(w: &World, cam: ObjectId, p: [f64; 3]) -> bool {
+    let (eye, f) = rig_pose(w, cam);
     let d = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
     let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-    n > 0.0 && close(f, d.map(|v| v / n), 1e-6)
+    n > 0.0 && rig_close(f, d.map(|v| v / n), 1e-6)
 }
 
 #[test]
@@ -759,18 +759,18 @@ fn look_rotation_points_the_camera_and_round_trips_yaw_and_pitch() {
     for (yaw, pitch) in [(0.0, 0.0), (1.0, 0.4), (-2.5, -0.7), (3.0, 1.5)] {
         let d = camera_rig::direction(yaw, pitch);
         let q = camera_rig::look_rotation(d);
-        assert!(close(camera_rig::camera_forward(q), d, 1e-9), "{yaw} {pitch}");
+        assert!(rig_close(camera_rig::camera_forward(q), d, 1e-9), "{yaw} {pitch}");
         let (y2, p2) = camera_rig::yaw_pitch(d);
-        assert!(close(camera_rig::direction(y2, p2), d, 1e-9));
+        assert!(rig_close(camera_rig::direction(y2, p2), d, 1e-9));
         // Screen up stays on the world's up side.
         assert!(crate::math::quat_rotate(q, [0.0, 1.0, 0.0])[2] > 0.0);
     }
     let q = camera_rig::look_rotation([0.0, 0.0, -1.0]);
-    assert!(close(camera_rig::camera_forward(q), [0.0, 0.0, -1.0], 1e-9));
+    assert!(rig_close(camera_rig::camera_forward(q), [0.0, 0.0, -1.0], 1e-9));
     let parent = Transform { translation: [1.0, 2.0, 3.0], rotation: crate::math::quat_axis_angle([0.0, 0.0, 1.0], 0.7), scale: [2.0; 3] };
     let want = Transform { translation: [5.0, -1.0, 2.0], rotation: q, scale: [1.0; 3] };
     let back = parent.mul(&camera_rig::relative_to(&parent, &want));
-    assert!(close(back.translation, want.translation, 1e-9));
+    assert!(rig_close(back.translation, want.translation, 1e-9));
 }
 
 #[test]
@@ -795,14 +795,14 @@ fn follow_rig_trails_its_target_and_looks_at_it() {
     let mut w = rig_world(vec![car, cam]);
     let mut rigs = CameraRigs::new();
     w.step(&mut [&mut rigs], 0.1).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(2)).0, [10.0, -5.0, 2.0], 1e-9));
-    assert!(looks_at(&w, ObjectId(2), [10.0, 0.0, 0.0]));
+    assert!(rig_close(rig_pose(&w, ObjectId(2)).0, [10.0, -5.0, 2.0], 1e-9));
+    assert!(rig_looks_at(&w, ObjectId(2), [10.0, 0.0, 0.0]));
     // The car turns to face +X: a chase offset turns with it.
     if let Some(o) = w.scene.get_mut(ObjectId(1)) {
         o.transform.rotation = crate::math::quat_axis_angle([0.0, 0.0, 1.0], -std::f64::consts::FRAC_PI_2);
     }
     w.step(&mut [&mut rigs], 0.1).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(2)).0, [5.0, 0.0, 2.0], 1e-9), "{:?}", eye_and_forward(&w, ObjectId(2)).0);
+    assert!(rig_close(rig_pose(&w, ObjectId(2)).0, [5.0, 0.0, 2.0], 1e-9), "{:?}", rig_pose(&w, ObjectId(2)).0);
     // With smoothing it closes only part of the gap in one step.
     let mut w2 = rig_world(vec![
         GameObject::new(ObjectId(1), "Car"),
@@ -814,7 +814,7 @@ fn follow_rig_trails_its_target_and_looks_at_it() {
         o.transform.translation = [10.0, 0.0, 0.0];
     }
     w2.step(&mut [&mut rigs], 0.1).ok();
-    let x = eye_and_forward(&w2, ObjectId(2)).0[0];
+    let x = rig_pose(&w2, ObjectId(2)).0[0];
     assert!(x > 0.5 && x < 2.0, "{x}");
 }
 
@@ -829,15 +829,15 @@ fn orbit_rig_turns_by_input_and_keeps_its_distance() {
     ]);
     let mut rigs = CameraRigs::new();
     w.step(&mut [&mut rigs], 0.1).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(2)).0, [1.0, -8.0, 0.0], 1e-9));
+    assert!(rig_close(rig_pose(&w, ObjectId(2)).0, [1.0, -8.0, 0.0], 1e-9));
     w.input.press("key:Right");
     for _ in 0..10 {
         w.step(&mut [&mut rigs], 0.1).ok();
     }
-    let (eye, _) = eye_and_forward(&w, ObjectId(2));
+    let (eye, _) = rig_pose(&w, ObjectId(2));
     let d = ((eye[0] - 1.0) * (eye[0] - 1.0) + (eye[1] - 2.0) * (eye[1] - 2.0)).sqrt();
     assert!((d - 10.0).abs() < 1e-9 && eye[0] < 1.0 - 5.0, "{eye:?}");
-    assert!(looks_at(&w, ObjectId(2), [1.0, 2.0, 0.0]));
+    assert!(rig_looks_at(&w, ObjectId(2), [1.0, 2.0, 0.0]));
 }
 
 #[test]
@@ -855,15 +855,15 @@ fn first_person_rig_looks_with_the_pointer_and_walks_the_body() {
     let mut rigs = CameraRigs::new();
     w.input.pointer = [0.5, 0.5];
     w.step(&mut [&mut rigs], 0.5).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(2)).0, [0.0, 0.0, 1.7], 1e-9));
+    assert!(rig_close(rig_pose(&w, ObjectId(2)).0, [0.0, 0.0, 1.7], 1e-9));
     w.input.press("key:W");
     w.step(&mut [&mut rigs], 0.5).ok();
-    assert!(close(w.scene.get(ObjectId(1)).map(|o| o.transform.translation).unwrap_or_default(), [0.0, 1.0, 0.0], 1e-9));
+    assert!(rig_close(w.scene.get(ObjectId(1)).map(|o| o.transform.translation).unwrap_or_default(), [0.0, 1.0, 0.0], 1e-9));
     // A pointer move of a quarter of the view turns a quarter radian.
     w.input.release("key:W");
     w.input.pointer = [0.75, 0.5];
     w.step(&mut [&mut rigs], 0.5).ok();
-    let (yaw, _) = camera_rig::yaw_pitch(eye_and_forward(&w, ObjectId(2)).1);
+    let (yaw, _) = camera_rig::yaw_pitch(rig_pose(&w, ObjectId(2)).1);
     assert!((yaw - 0.25).abs() < 1e-9, "{yaw}");
 }
 
@@ -876,20 +876,20 @@ fn top_down_rig_pans_at_the_edges_zooms_and_stays_in_bounds() {
     let mut rigs = CameraRigs::new();
     // The pointer sits in a corner until it moves: no edge scroll yet.
     w.step(&mut [&mut rigs], 0.1).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(1)).0, [0.0, 0.0, 20.0], 1e-6));
+    assert!(rig_close(rig_pose(&w, ObjectId(1)).0, [0.0, 0.0, 20.0], 1e-6));
     w.input.pointer = [0.5, 0.5];
     w.step(&mut [&mut rigs], 0.1).ok();
     w.input.pointer = [0.999, 0.5];
     w.step(&mut [&mut rigs], 0.1).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(1)).0, [1.0, 0.0, 20.0], 1e-6), "{:?}", eye_and_forward(&w, ObjectId(1)).0);
+    assert!(rig_close(rig_pose(&w, ObjectId(1)).0, [1.0, 0.0, 20.0], 1e-6), "{:?}", rig_pose(&w, ObjectId(1)).0);
     for _ in 0..100 {
         w.step(&mut [&mut rigs], 0.1).ok();
     }
-    assert!(close(eye_and_forward(&w, ObjectId(1)).0, [5.0, 0.0, 20.0], 1e-6));
+    assert!(rig_close(rig_pose(&w, ObjectId(1)).0, [5.0, 0.0, 20.0], 1e-6));
     w.input.set_axis("axis:wheel", 1.0);
     w.step(&mut [&mut rigs], 0.5).ok();
-    assert!((eye_and_forward(&w, ObjectId(1)).0[2] - 10.0).abs() < 1e-6);
-    assert!(looks_at(&w, ObjectId(1), [5.0, 0.0, 0.0]));
+    assert!((rig_pose(&w, ObjectId(1)).0[2] - 10.0).abs() < 1e-6);
+    assert!(rig_looks_at(&w, ObjectId(1), [5.0, 0.0, 0.0]));
 }
 
 #[test]
@@ -902,13 +902,13 @@ fn rail_rig_rides_its_keys_and_says_when_it_is_done() {
     let mut w = rig_world(vec![GameObject::new(ObjectId(1), "Cam").with(rig(RigKind::Rail, serde_json::json!({"keys": keys})))]);
     let mut rigs = CameraRigs::new();
     w.step(&mut [&mut rigs], 0.5).ok();
-    let (eye, _) = eye_and_forward(&w, ObjectId(1));
-    assert!(close(eye, [5.0, 0.0, 0.0], 1e-9), "{eye:?}");
-    assert!(looks_at(&w, ObjectId(1), [5.0, 10.0, 0.0]));
+    let (eye, _) = rig_pose(&w, ObjectId(1));
+    assert!(rig_close(eye, [5.0, 0.0, 0.0], 1e-9), "{eye:?}");
+    assert!(rig_looks_at(&w, ObjectId(1), [5.0, 10.0, 0.0]));
     w.step(&mut [&mut rigs], 0.5).ok();
     w.step(&mut [&mut rigs], 0.5).ok();
     w.step(&mut [&mut rigs], 0.5).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(1)).0, [20.0, 0.0, 0.0], 1e-9));
+    assert!(rig_close(rig_pose(&w, ObjectId(1)).0, [20.0, 0.0, 0.0], 1e-9));
     let done = w.drain_events().iter().filter(|e| matches!(e, GameEvent::Message { name, .. } if name == camera_rig::RAIL_DONE)).count();
     assert_eq!(done, 1);
     w.step(&mut [&mut rigs], 0.5).ok();
@@ -917,10 +917,10 @@ fn rail_rig_rides_its_keys_and_says_when_it_is_done() {
     let mut w = rig_world(vec![GameObject::new(ObjectId(1), "Cam").with(rig(RigKind::Rail, serde_json::json!({"keys": keys, "wait_for_message": true})))]);
     let mut rigs = CameraRigs::new();
     w.step(&mut [&mut rigs], 0.5).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(1)).0, [0.0, 0.0, 0.0], 1e-9));
+    assert!(rig_close(rig_pose(&w, ObjectId(1)).0, [0.0, 0.0, 0.0], 1e-9));
     w.message(camera_rig::RAIL_PLAY, None, serde_json::json!({}));
     w.step(&mut [&mut rigs], 0.5).ok();
-    assert!(close(eye_and_forward(&w, ObjectId(1)).0, [5.0, 0.0, 0.0], 1e-9));
+    assert!(rig_close(rig_pose(&w, ObjectId(1)).0, [5.0, 0.0, 0.0], 1e-9));
 }
 
 #[test]
