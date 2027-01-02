@@ -1,0 +1,62 @@
+{
+  "items": {
+    "sheet-steel": {
+      "id": "sheet-steel", "name": "Sheet steel 2 mm", "kind": "raw", "uom": "kilogram", "standard_cost": 3000,
+      "procurement": "raw", "category": "sheet metal", "material_grade": "EN 10025 S355", "certificate_required": true
+    },
+    "adhesive": {
+      "id": "adhesive", "name": "Structural adhesive", "kind": "raw", "uom": "litre", "standard_cost": 12000,
+      "procurement": "consumable", "shelf_life_ms": 7776000000, "attributes": { "hazard": "flammable" }
+    },
+    "bracket": { "id": "bracket", "name": "Bracket", "kind": "manufactured", "uom": "each" }
+  },
+  "boms": {
+    "bracket": {
+      "lines": [
+        { "component": "sheet-steel", "qty_per": 2500, "scrap_permille": 50 },
+        { "component": "adhesive", "qty_per": 20, "yield_permille": 800 }
+      ]
+    }
+  },
+  "routings": {
+    "bracket": {
+      "operations": [
+        { "name": "laser cut", "work_centre": "laser", "setup_ms": 600000, "run_ms_per_unit": 90000, "yield_permille": 980 },
+        {
+          "name": "zinc plate", "work_centre": "outside",
+          "subcontract": { "supplier": "plater", "lead_time_ms": 259200000, "cost_per_unit": 1500, "setup_cost": 40000 }
+        }
+      ]
+    }
+  },
+  "work_centres": {
+    "laser": { "id": "laser", "name": "Laser", "machines": 1, "shifts": "always", "rate_per_hour": 90000 }
+  },
+  "suppliers": {
+    "mill-north": {
+      "id": "mill-north", "name": "North mill", "currency": "EUR", "lead_time_ms": 864000000, "transit_ms": 172800000,
+      "reliability_permille": 900, "late_spread_ms": 172800000, "freight_per_po": 120000, "duty_permille": 25,
+      "deliveries_per_po": 2, "delivery_interval_ms": 604800000
+    },
+    "stockist": { "id": "stockist", "name": "Metal stockist", "lead_time_ms": 172800000 },
+    "plater": { "id": "plater", "name": "Plating shop", "lead_time_ms": 259200000 }
+  },
+  "sourcing": {
+    "sheet-steel": {
+      "rule": "cheapest",
+      "sources": [
+        {
+          "supplier": "mill-north", "priority": 0, "supplier_part": "S355-2-3015",
+          "unit": { "symbol": "sheet", "per": 70650 }, "moq": 5000, "multiple": 5000,
+          "prices": [ { "min_qty": 0, "price": 95000 }, { "min_qty": 50000, "price": 82000 } ],
+          "price_kind": "contract", "price_date_ms": 0, "price_valid_until_ms": 31536000000
+        },
+        {
+          "supplier": "stockist", "priority": 1, "unit": { "symbol": "sheet", "per": 70650 },
+          "prices": [ { "price": 180000 } ], "price_kind": "quote"
+        }
+      ]
+    }
+  },
+  "fx": { "EUR": 1100000 }
+}
