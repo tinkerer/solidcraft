@@ -269,8 +269,10 @@ impl Player {
         }
     }
 
-    /// What to draw now.
+    /// What to draw now, with jointed parts where their joints put them.
     pub fn frame_scene(&self) -> FrameScene {
-        FrameScene::extract(&self.world.scene, &self.bundle)
+        let mut frame = FrameScene::extract(&self.world.scene, &self.bundle);
+        crate::frame::pose_joints(&self.world.scene, &self.bundle, &mut frame.draws);
+        frame
     }
 }

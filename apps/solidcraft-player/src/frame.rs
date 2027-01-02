@@ -70,8 +70,6 @@ impl FrameScene {
         for o in &scene.objects {
             let Some(&(t, true)) = world.get(&o.id) else { continue };
             let color = params_color(o).unwrap_or_else(|| object_color(o));
-            // Parts moved by the object's joints, when it has them.
-            let posed = game_core::Joints::read(o).ok().flatten();
             for c in &o.components {
                 match c {
                     Component::CadModel(cad) => {
@@ -81,10 +79,8 @@ impl FrameScene {
                             }
                             continue;
                         };
-                        let placed = posed.as_ref().and_then(|j| bundle.model_for(&cad.design).map(|m| j.part_transforms(m)));
                         for (i, part) in bundle.parts_for(cad) {
-                            let at = placed.as_ref().and_then(|p| p.get(&part.path)).copied().unwrap_or(part.transform);
-                            draws.push(Draw { object: o.id, model: key.to_owned(), part: i, transform: t.mul(&at), color });
+                            draws.push(Draw { object: o.id, model: key.to_owned(), part: i, transform: t.mul(&part.transform), color });
                         }
                     }
                     Component::Camera(cam) => cameras.push((cam.priority, o.id, cam)),
@@ -156,6 +152,30 @@ pub fn object_color(o: &game_core::GameObject) -> [f32; 4] {
     match o.component("material") {
         Some(Component::Material(m)) => parse_hex(&m.id).unwrap_or_else(|| palette(&m.id)),
         _ => [0.78, 0.79, 0.81, 1.0],
+    }
+}
+
+/// Moves the draws of objects with joints (a `joints` component) to where their joints put each
+/// baked part ([`game_core::Joints::part_transforms`]). Hosts call it on an extracted frame.
+pub fn pose_joints(scene: &Scene, bundle: &Bundle, draws: &mut [Draw]) {
+    let jointed: std::collections::HashSet<ObjectId> =
+        scene.objects.iter().filter(|o| o.component(game_core::joint::JOINTS_KIND).is_some()).map(|o| o.id).collect();
+    if jointed.is_empty() {
+        return;
+    }
+    let world = world_transforms(scene);
+    let mut placed: HashMap<(ObjectId, String), Option<std::collections::BTreeMap<String, Transform>>> = HashMap::new();
+    for d in draws.iter_mut().filter(|d| jointed.contains(&d.object)) {
+        let Some(&(t, _)) = world.get(&d.object) else { continue };
+        let Some(model) = bundle.models().find(|(k, _)| *k == d.model).map(|(_, m)| m) else { continue };
+        let parts = placed.entry((d.object, d.model.clone())).or_insert_with(|| {
+            let joints = scene.get(d.object).and_then(|o| game_core::Joints::read(o).ok().flatten())?;
+            Some(joints.part_transforms(model))
+        });
+        let Some(parts) = parts else { continue };
+        if let Some(at) = model.parts.get(d.part).and_then(|p| parts.get(&p.path)) {
+            d.transform = t.mul(at);
+        }
     }
 }
 
