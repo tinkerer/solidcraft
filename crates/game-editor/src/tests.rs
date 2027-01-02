@@ -941,9 +941,20 @@ fn intents_round_trip_through_json() {
 
 /// The pending catalog file, parsed.
 fn catalog() -> serde_json::Value {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/locales/pending/game-editor-panels.json");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}"))
+    // The panels' own file, and the scene cameras' (their rig templates' fields and labels).
+    let mut out = serde_json::json!({});
+    for file in ["game-editor-panels.json", "game-scene-cameras.json"] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/locales/pending").join(file);
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+        for (lang, messages) in v.as_object().cloned().unwrap_or_default() {
+            let entry = out.as_object_mut().map(|o| o.entry(lang).or_insert_with(|| serde_json::json!({})));
+            if let (Some(serde_json::Value::Object(to)), serde_json::Value::Object(from)) = (entry, messages) {
+                to.extend(from);
+            }
+        }
+    }
+    out
 }
 
 /// Every message id this crate reads: the literal `t("…")` calls in its sources, and the field,

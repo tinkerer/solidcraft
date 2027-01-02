@@ -5,8 +5,8 @@ use cad_geom::det;
 use egui::{Ui, vec2};
 use serde::{Deserialize, Serialize};
 use solidcraft_game_core::{
-    AudioSource, Behaviour, BehaviourSource, CadModel, Camera, Collider, Component, GameObject, Light, MaterialRef, ObjectId, Quat, RigidBody,
-    Transform,
+    AudioSource, Behaviour, BehaviourSource, CadModel, Camera, Collider, Component, GameObject, Light, MaterialRef, ObjectId, Quat, RigKind,
+    RigidBody, Transform,
 };
 
 use crate::fields::{committed_text, finite};
@@ -69,6 +69,11 @@ pub fn builtin_templates() -> Vec<ComponentTemplate> {
                 enabled: true,
             }),
         ),
+        c("camera_rig_follow", Component::Behaviour(RigKind::Follow.behaviour())),
+        c("camera_rig_orbit", Component::Behaviour(RigKind::Orbit.behaviour())),
+        c("camera_rig_first_person", Component::Behaviour(RigKind::FirstPerson.behaviour())),
+        c("camera_rig_top_down", Component::Behaviour(RigKind::TopDown.behaviour())),
+        c("camera_rig_rail", Component::Behaviour(RigKind::Rail.behaviour())),
         c("audio_source", Component::AudioSource(AudioSource { volume: 1.0, ..AudioSource::default() })),
         c("custom", Component::Custom { kind: "custom".into(), data: serde_json::Value::Object(serde_json::Map::new()) }),
     ]
