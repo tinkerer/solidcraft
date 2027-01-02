@@ -269,6 +269,7 @@ impl ScriptSystem {
             for (i, c) in o.components.iter().enumerate() {
                 if let Component::Behaviour(b) = c
                     && b.enabled
+                    && !solidcraft_game_core::camera_rig::is_rig(&b.source)
                     && let BehaviourSource::Script { language, entry } = &b.source
                 {
                     slots.push((o.id, i, *language, entry.clone(), b.properties.clone()));

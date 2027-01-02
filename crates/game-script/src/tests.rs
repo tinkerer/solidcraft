@@ -219,6 +219,14 @@ fn unregistered_rust_behaviour_is_reported_once() {
 }
 
 #[test]
+fn camera_rigs_are_left_to_the_rig_system() {
+    let mut w = world(vec![GameObject::new(ObjectId(1), "Cam").with(rs("camera.orbit"))]);
+    let mut sys = ScriptSystem::new(BehaviourRegistry::new());
+    step(&mut w, &mut sys, 3);
+    assert!(sys.errors().is_empty(), "{:?}", sys.errors());
+}
+
+#[test]
 fn rust_panic_is_an_error_not_a_crash() {
     struct Bad;
     impl Behaviour for Bad {
