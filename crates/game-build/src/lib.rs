@@ -28,7 +28,7 @@ pub use bake::{
 };
 #[cfg(feature = "bake")]
 pub use build::{BuildOptions, BuildReport, BuiltModel, NATIVE_PLAYER, Target, WEB_PLAYER_FILES, build_game, bundle_game, cad_models};
-pub use bundle::{BakedEntry, Bundle, BundleManifest, PlayerManifest};
+pub use bundle::{BakedEntry, Bundle, BundleManifest, ManifestMode, PlayerManifest};
 #[cfg(feature = "bake")]
 pub use commands::COMMANDS;
 pub use error::BuildError;

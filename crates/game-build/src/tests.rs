@@ -434,6 +434,8 @@ mod baking {
         assert!(report.warnings.is_empty(), "{:?}", report.warnings);
         let manifest = crate::PlayerManifest::from_json(&std::fs::read_to_string(out.join("player.json")).unwrap()).unwrap();
         assert_eq!((manifest.bundle.as_str(), manifest.target.as_str()), ("game.scgame", "web"));
+        // No modes declared: one per scene, so the page can list them before it loads the game.
+        assert_eq!(manifest.modes.iter().map(|m| m.scene.clone()).collect::<Vec<_>>(), crate::tests::bundle_scenes(&out));
         let bundle = Bundle::from_bytes(&std::fs::read(out.join("game.scgame")).unwrap()).unwrap();
         assert_eq!(bundle.game.name, "Test");
         assert_eq!(bundle.baked.len(), 2);
@@ -557,4 +559,25 @@ mod baking {
             assert!(s.execute("game.build", &bad).is_err(), "{bad}");
         }
     }
+}
+
+fn bundle_scenes(out: &std::path::Path) -> Vec<String> {
+    let bundle = Bundle::from_bytes(&std::fs::read(out.join("game.scgame")).unwrap()).unwrap();
+    bundle.game.scenes.iter().map(|s| s.name.clone()).collect()
+}
+
+#[test]
+fn player_manifest_lists_modes() {
+    use solidcraft_game_core::{Game, PlayMode, Scene};
+    let mut game = Game { start_scene: "a".into(), scenes: vec![Scene::new("a"), Scene::new("b")], ..Game::default() };
+    assert_eq!(crate::ManifestMode::of(&game).iter().map(|m| (m.scene.as_str(), m.title.as_str())).collect::<Vec<_>>(), [("a", "a"), ("b", "b")]);
+    game.modes =
+        vec![PlayMode { scene: "b".into(), title: "Bee".into(), description: String::new() }, PlayMode { scene: "a".into(), ..PlayMode::default() }];
+    let modes = crate::ManifestMode::of(&game);
+    assert_eq!(modes.iter().map(|m| (m.scene.as_str(), m.title.as_str())).collect::<Vec<_>>(), [("b", "Bee"), ("a", "a")]);
+    let m = PlayerManifest { modes, ..PlayerManifest::default() };
+    let text = serde_json::to_string(&m).unwrap();
+    assert_eq!(PlayerManifest::from_json(&text).unwrap(), m);
+    let many = format!(r#"{{"format": "solidcraft-player/1", "bundle": "game.scgame", "modes": [{}]}}"#, vec![r#"{"scene": "a"}"#; 100].join(","));
+    assert!(PlayerManifest::from_json(&many).is_err());
 }

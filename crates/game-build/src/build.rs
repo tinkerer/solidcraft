@@ -21,8 +21,8 @@ use solidcraft_game_core::{BakedModel, CadModel, Component, Game, GameObject};
 
 use crate::bake::{BakeOptions, HullMode, bake_design_bytes, digest};
 use crate::bundle::{
-    ASSET_FOLDERS, BUNDLE_FILE, BakedEntry, Bundle, BundleManifest, MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, PLAYER_MANIFEST_FILE,
-    PlayerManifest, check_entry_name, to_json,
+    ASSET_FOLDERS, BUNDLE_FILE, BakedEntry, Bundle, BundleManifest, MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, ManifestMode,
+    PLAYER_MANIFEST_FILE, PlayerManifest, check_entry_name, to_json,
 };
 use crate::{BuildError, DEFAULT_TOLERANCE_MM};
 
@@ -384,6 +384,7 @@ pub fn build_game(folder: &Path, options: &BuildOptions) -> Result<BuildReport, 
         name: bundle.game.name.clone(),
         version: bundle.game.version.clone(),
         target: target_name.to_owned(),
+        modes: ManifestMode::of(&bundle.game),
         ..PlayerManifest::default()
     };
     std::fs::write(out.join(PLAYER_MANIFEST_FILE), to_json(&player_manifest)?).map_err(|e| BuildError::io(out.join(PLAYER_MANIFEST_FILE), e))?;

@@ -110,6 +110,33 @@ pub struct PlayerManifest {
     pub version: String,
     /// `web` or `native`.
     pub target: String,
+    /// The game's play modes, in menu order: each plays one scene (`?mode=<scene>` on the web).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<ManifestMode>,
+}
+
+/// One play mode as `player.json` lists it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct ManifestMode {
+    pub scene: String,
+    pub title: String,
+}
+
+impl ManifestMode {
+    /// The game's modes: its `modes` list, else one per scene, titled with the scene's name.
+    pub fn of(game: &Game) -> Vec<ManifestMode> {
+        let listed: Vec<ManifestMode> = game
+            .modes
+            .iter()
+            .filter(|m| game.scene(&m.scene).is_some())
+            .map(|m| ManifestMode { scene: m.scene.clone(), title: m.display_title().to_owned() })
+            .collect();
+        if !listed.is_empty() {
+            return listed;
+        }
+        game.scenes.iter().map(|s| ManifestMode { scene: s.name.clone(), title: s.name.clone() }).collect()
+    }
 }
 
 impl Default for PlayerManifest {
@@ -120,6 +147,7 @@ impl Default for PlayerManifest {
             name: String::new(),
             version: String::new(),
             target: String::new(),
+            modes: Vec::new(),
         }
     }
 }
@@ -138,6 +166,9 @@ impl PlayerManifest {
             && !m.bundle.chars().any(|c| matches!(c, '/' | '\\' | ':') || c.is_control());
         if !plain {
             return Err(BuildError::Bundle(format!("player.json: bundle {:?} must be a .scgame file next to it", m.bundle)));
+        }
+        if m.modes.len() > solidcraft_game_core::play::MAX_MODES {
+            return Err(BuildError::Bundle(format!("player.json: more than {} modes", solidcraft_game_core::play::MAX_MODES)));
         }
         Ok(m)
     }
