@@ -231,3 +231,181 @@ fn hostile_sessions_draw_without_panicking() {
     }
     assert_eq!(selected_after(&[ObjectId(1)], &[ObjectId(1), ObjectId(2)], SelectMode::Toggle), [ObjectId(2)]);
 }
+
+// ---- scene cameras ----
+
+#[test]
+fn the_scene_camera_lends_itself_to_the_shared_camera_path_and_back() {
+    use crate::game_scene_camera::{from_view, grid_step, to_view};
+    let mut cam = SceneCamera { pivot: [1.0, 2.0, 3.0], yaw: 0.7, pitch: -0.3, distance: 9.0, ..SceneCamera::default() };
+    let before = cam.clone();
+    let v = to_view(&cam);
+    let (e, e2) = (v.eye(), cam.eye());
+    assert!((e.x - e2[0]).abs() < 1e-9 && (e.y - e2[1]).abs() < 1e-9 && (e.z - e2[2]).abs() < 1e-9, "the design camera's eye is the scene camera's");
+    from_view(&mut cam, &v);
+    assert_eq!(cam, before);
+    let mut far = v;
+    far.distance = 18.0;
+    from_view(&mut cam, &far);
+    assert!((cam.distance - 18.0).abs() < 1e-9);
+    far.distance = f64::NAN;
+    from_view(&mut cam, &far);
+    assert!((cam.distance - 18.0).abs() < 1e-9, "a broken camera back from the path changes nothing");
+    assert_eq!(grid_step(1.0, 12.0), 1.0);
+    assert_eq!(grid_step(1.0, 150.0), 10.0);
+    assert_eq!(grid_step(1.0, 0.5), 0.1);
+    assert_eq!(grid_step(f64::NAN, f64::INFINITY), 1.0);
+}
+
+#[test]
+fn the_scene_view_orbits_pans_and_zooms_through_the_navigation_path() {
+    let mut h = Harness::new();
+    starter(&mut h);
+    let view = crate::scenario::rect_of("game.scene.viewport").expect("the scene view");
+    let c = view.center();
+    let before = h.app.game_ws.camera.clone();
+    h.call("ui.scroll", json!({"x": c.x, "y": c.y, "delta": 3}));
+    h.frames(3);
+    assert!((h.app.game_ws.camera.distance - before.distance).abs() > 1e-6, "the wheel dollies: {} → {}", before.distance, h.app.game_ws.camera.distance);
+    let before = h.app.game_ws.camera.clone();
+    h.call("ui.drag", json!({"x0": c.x, "y0": c.y, "x1": c.x + 80.0, "y1": c.y + 10.0, "button": "middle", "steps": 8}));
+    h.frames(2);
+    let after = h.app.game_ws.camera.clone();
+    assert!(after != before, "a middle drag moves the view as the navigation preset says");
+    assert!(after.check().is_ok());
+}
+
+#[test]
+fn holding_the_secondary_button_flies_and_the_keys_move() {
+    let mut h = Harness::new();
+    starter(&mut h);
+    let view = crate::scenario::rect_of("game.scene.viewport").expect("the scene view");
+    let c = view.center();
+    let eye = h.app.game_ws.camera.eye();
+    let yaw = h.app.game_ws.camera.yaw;
+    // Look: the eye stays where it is while the view turns.
+    h.call("ui.drag", json!({"x0": c.x, "y0": c.y, "x1": c.x + 60.0, "y1": c.y, "button": "right", "steps": 6}));
+    h.frames(2);
+    let cam = h.app.game_ws.camera.clone();
+    assert!((cam.yaw - yaw).abs() > 1e-3, "the view turned");
+    let e2 = cam.eye();
+    assert!((0..3).all(|k| (eye[k] - e2[k]).abs() < 1e-6), "a look keeps the eye: {eye:?} → {e2:?}");
+    assert!(!h.app.game_ws.nav.flying, "letting go ends the flight");
+    // With Fly navigation, W moves forward without the button.
+    h.app.game_ws.camera_settings.navigation = solidcraft_game_editor::NavigationMode::Fly;
+    h.call("ui.move", json!({"x": c.x, "y": c.y}));
+    let before = h.app.game_ws.camera.eye();
+    h.call("ui.key", json!({"key": "W", "pressed": true}));
+    h.frames(5);
+    h.call("ui.key", json!({"key": "W", "pressed": false}));
+    h.frames(1);
+    let after = h.app.game_ws.camera.eye();
+    let f = h.app.game_ws.camera.forward();
+    let moved = [after[0] - before[0], after[1] - before[1], after[2] - before[2]];
+    assert!(moved[0] * f[0] + moved[1] * f[1] + moved[2] * f[2] > 1e-4, "W flies forward: {before:?} → {after:?}");
+}
+
+#[test]
+fn the_axis_gizmo_snaps_the_view_and_switches_projection() {
+    let mut h = Harness::new();
+    starter(&mut h);
+    click(&mut h, "game.scene.axis.z");
+    let f = h.app.game_ws.camera.forward();
+    assert!(f[2] < -0.99, "the Z end looks down from the top: {f:?}");
+    click(&mut h, "game.scene.axis.-y");
+    let f = h.app.game_ws.camera.forward();
+    assert!(f[1] > 0.99, "-Y looks from the front toward +Y: {f:?}");
+    click(&mut h, "game.scene.axis.x");
+    assert!(h.app.game_ws.camera.forward()[0] < -0.99);
+    assert!(matches!(h.app.game_ws.camera.projection, solidcraft_game_core::Projection::Perspective { .. }));
+    click(&mut h, "game.scene.axis.projection");
+    assert!(matches!(h.app.game_ws.camera.projection, solidcraft_game_core::Projection::Orthographic { .. }));
+    assert_eq!(h.app.game_ws.camera_settings.projection, solidcraft_game_editor::CameraProjection::Orthographic, "the panel follows");
+    click(&mut h, "game.scene.projection_label");
+    assert!(matches!(h.app.game_ws.camera.projection, solidcraft_game_core::Projection::Perspective { .. }));
+}
+
+#[test]
+fn bookmarks_keep_and_recall_views_and_f_frames_the_selection() {
+    let mut h = Harness::new();
+    starter(&mut h);
+    let view = crate::scenario::rect_of("game.scene.viewport").expect("the scene view");
+    h.call("ui.move", json!({"x": view.center().x, "y": view.center().y}));
+    h.call("ui.key", json!({"key": "3", "ctrl": true}));
+    h.frames(2);
+    let kept = h.app.game_ws.nav.bookmarks[2].clone().expect("Ctrl+3 keeps the view");
+    click(&mut h, "game.scene.axis.z");
+    assert_ne!(h.app.game_ws.camera, kept);
+    h.call("ui.move", json!({"x": view.center().x, "y": view.center().y}));
+    h.call("ui.key", json!({"key": "3"}));
+    h.frames(2);
+    assert_eq!(h.app.game_ws.camera, kept, "3 goes back to it");
+    click(&mut h, "game.scene.bookmark.keep");
+    assert!(h.app.game_ws.nav.bookmarks[0].is_some(), "the panel keeps the view in the first free slot");
+    // F frames the selected object.
+    let ball = object_id(&h.app, "Ball");
+    h.app.run("game.select", json!({"ids": [ball.0]})).unwrap();
+    h.frames(2);
+    h.call("ui.move", json!({"x": view.center().x, "y": view.center().y}));
+    h.call("ui.key", json!({"key": "F"}));
+    h.frames(2);
+    let at = object(&h.app, "Ball").transform.translation;
+    let p = h.app.game_ws.camera.pivot;
+    assert!((0..3).all(|k| (p[k] - at[k]).abs() < 1e-6), "F puts the pivot on the ball: {p:?} vs {at:?}");
+}
+
+#[test]
+fn piloting_a_camera_moves_it_with_the_view_in_one_undo_step() {
+    let mut h = Harness::new();
+    starter(&mut h);
+    let cam = object_id(&h.app, "Camera");
+    h.app.run("game.select", json!({"ids": [cam.0]})).unwrap();
+    h.frames(2);
+    assert!(crate::scenario::rect_of("game.scene.camera_preview").is_some(), "the selected camera is previewed");
+    click(&mut h, "game.scene.pilot");
+    let pilot = h.app.game_ws.nav.pilot.expect("piloting");
+    assert_eq!(pilot.id, cam);
+    let start = object(&h.app, "Camera").transform;
+    let eye = h.app.game_ws.camera.eye();
+    assert!((0..3).all(|k| (eye[k] - start.translation[k]).abs() < 1e-6), "the view jumps to the camera's eye");
+    let view = crate::scenario::rect_of("game.scene.viewport").expect("the scene view");
+    let c = view.center();
+    h.call("ui.drag", json!({"x0": c.x, "y0": c.y, "x1": c.x + 50.0, "y1": c.y + 20.0, "button": "right", "steps": 6}));
+    h.frames(3);
+    let moved = object(&h.app, "Camera").transform;
+    assert_ne!(moved.rotation, start.rotation, "the camera turned with the view");
+    let fwd = solidcraft_game_core::camera_rig::camera_forward(moved.rotation);
+    let f = h.app.game_ws.camera.forward();
+    assert!((0..3).all(|k| (fwd[k] - f[k]).abs() < 1e-6), "it looks where the view looks");
+    h.app.run("game.undo", json!({})).unwrap();
+    h.frames(1);
+    assert_eq!(object(&h.app, "Camera").transform, start, "one undo takes the whole gesture back");
+    click(&mut h, "game.scene.pilot");
+    assert!(h.app.game_ws.nav.pilot.is_none());
+}
+
+#[test]
+fn the_game_view_runs_camera_rigs() {
+    let mut h = Harness::new();
+    starter(&mut h);
+    let cam = object_id(&h.app, "Camera");
+    let mut rig = solidcraft_game_core::RigKind::Orbit.behaviour();
+    rig.properties.insert("target".into(), json!("Block"));
+    rig.properties.insert("auto_rotate".into(), json!(2.0));
+    let component = serde_json::to_value(Component::Behaviour(rig)).unwrap();
+    h.app.run("game.component.set", json!({"id": cam.0, "component": component})).unwrap();
+    h.frames(1);
+    h.app.game_ws.main = View::Game;
+    h.app.run("game.play", json!({})).unwrap();
+    h.app.run("game.pause", json!({})).unwrap();
+    h.app.run("game.step", json!({"steps": 1})).unwrap();
+    h.frames(3);
+    let first = h.app.game_ws.run.as_ref().and_then(|r| r.world.scene.get(cam)).map(|o| o.transform.translation).unwrap();
+    h.app.run("game.step", json!({"steps": 30})).unwrap();
+    h.frames(3);
+    let run = h.app.game_ws.run.as_ref().unwrap();
+    let later = run.world.scene.get(cam).map(|o| o.transform.translation).unwrap();
+    assert!(run.errors.is_empty(), "{:?}", run.errors);
+    assert_ne!(first, later, "the orbit rig moves the game camera");
+    assert_ne!(object(&h.app, "Camera").transform.translation, later, "the edited scene stays as it was");
+}

@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use serde_json::{Value, json};
-use solidcraft_game_core::{BakedModel, BehaviourSource, Component, Game, GameObject, ObjectId, Scene, ScriptLanguage, System, Transform, World};
+use solidcraft_game_core::{BakedModel, BehaviourSource, Component, GameObject, ObjectId, Scene, ScriptLanguage, System, Transform, World};
 use solidcraft_game_editor::{
     EditorIntent, FrameStats, GameViewToolbar, GameViewToolbarState, GraphCanvas, GraphCanvasState, GraphDoc, Hierarchy, HierarchyState, Inspector,
     InspectorConfig, InspectorState, NodeLibrary, PlayAction, PlayState, PlayStatus, SceneCameraPanel, SceneCameraSettings, ScriptEditor,
@@ -108,6 +108,8 @@ struct GameRun {
     world: World,
     scripts: solidcraft_game_script::ScriptSystem,
     logic: solidcraft_game_logic::LogicSystem,
+    /// Camera rigs (follow, orbit, first person, top-down, rail), run after the behaviours.
+    rigs: solidcraft_game_core::CameraRigs,
     steps_done: u64,
     errors: Vec<String>,
     stats: FrameStats,
@@ -153,7 +155,9 @@ pub struct State {
     object_inspector: InspectorState,
     config: InspectorConfig,
     pub camera: SceneCamera,
-    camera_settings: SceneCameraSettings,
+    pub(crate) camera_settings: SceneCameraSettings,
+    /// The Scene Editor camera's navigation state, bookmarks and piloted camera.
+    pub(crate) nav: crate::game_scene_camera::SceneNav,
     show_camera_panel: bool,
     object_page: ObjectPage,
     graph: GraphCanvasState,
@@ -192,6 +196,7 @@ impl Default for State {
             config: InspectorConfig::default(),
             camera: SceneCamera::default(),
             camera_settings: SceneCameraSettings::default(),
+            nav: crate::game_scene_camera::SceneNav::default(),
             show_camera_panel: false,
             object_page: ObjectPage::Components,
             graph: GraphCanvasState::default(),
@@ -528,8 +533,12 @@ fn scene_view(app: &mut SolveApp, ui: &mut Ui) {
             app.game_ws.show_camera_panel = !app.game_ws.show_camera_panel;
         }
         if app.game_ws.show_camera_panel {
+            crate::game_scene_camera::sync_settings(app);
             intents.extend(SceneCameraPanel::new(&app.game_ws.camera_settings).show(ui));
         }
+        ui.separator();
+        crate::game_scene_camera::bookmarks_ui(app, ui);
+        pilot_row(app, ui, &scene, &selection, &mut intents);
     });
     scene_viewport(app, ui, middle, &session, &scene, &target, &selection, &mut intents);
     apply_intents(app, intents, &target, &selection, &scene);
@@ -539,10 +548,13 @@ fn scene_view(app: &mut SolveApp, ui: &mut Ui) {
 fn editor_camera(camera: &SceneCamera, settings: &SceneCameraSettings) -> gr::RenderCamera {
     let eye = camera.eye().map(|v| v as f32);
     let pivot = camera.pivot.map(|v| v as f32);
-    let mut c = gr::RenderCamera::looking_at(eye, pivot, (settings.fov_deg as f32).to_radians().clamp(0.05, 3.0));
-    if settings.projection == solidcraft_game_editor::CameraProjection::Orthographic {
-        c.projection = solidcraft_game_core::Projection::Orthographic { half_height: settings.ortho_half_height.max(0.01) };
-    }
+    let mut c = gr::RenderCamera::looking_at(eye, pivot, 1.0);
+    c.projection = match camera.projection {
+        solidcraft_game_core::Projection::Perspective { fov_y } => solidcraft_game_core::Projection::Perspective { fov_y: fov_y.clamp(0.05, 3.0) },
+        solidcraft_game_core::Projection::Orthographic { half_height } => {
+            solidcraft_game_core::Projection::Orthographic { half_height: half_height.max(0.01) }
+        }
+    };
     c.near = (settings.near as f32).clamp(0.001, 10.0);
     c.far = (settings.far as f32).clamp(c.near * 2.0, 1.0e6);
     let t = solidcraft_theme::Tokens::get();
@@ -562,53 +574,92 @@ fn scene_viewport(
     selection: &[ObjectId],
     intents: &mut Vec<EditorIntent>,
 ) {
+    use crate::game_scene_camera as sc;
     let response = ui.interact(rect, ui.scope_id().with("game_scene_view"), Sense::click_and_drag());
     crate::scenario::publish_rect("game.scene.viewport", rect);
-    // The scene as the drag under way shows it.
+    // The scene as the drag under way, or the piloted camera's pending move, shows it.
     let mut shown = scene.clone();
     if let Some(drag) = app.game_ws.drag
         && let Some(o) = shown.objects.iter_mut().find(|o| o.id == drag.id)
     {
         o.transform = dragged(&drag);
     }
-    let camera = editor_camera(&app.game_ws.camera, &app.game_ws.camera_settings);
-    let (view, proj) = camera.view_proj(rect.width(), rect.height()).unwrap_or(([0.0; 16], [0.0; 16]));
-    let view_proj = gr::math::mul(&proj, &view);
-    let to_screen = |p: [f64; 3]| -> Option<Pos2> {
-        let ndc = gr::math::project(&view_proj, p.map(|v| v as f32))?;
-        (ndc[2] >= 0.0 && ndc[2] <= 1.0)
-            .then(|| Pos2::new(rect.left() + (ndc[0] + 1.0) * 0.5 * rect.width(), rect.top() + (1.0 - ndc[1]) * 0.5 * rect.height()))
-    };
-    let worlds = gr::world_transforms(&shown);
-    // Draw: the scene from the editor camera, and the game camera's view in a corner.
-    let mut render = render_scene(app, &shown, selection, 0.0);
-    let game_camera = render.cameras.iter().max_by_key(|c| c.priority).cloned();
-    render.cameras = vec![camera];
-    if app.game_ws.camera.show_game_cameras
-        && let Some(mut preview) = game_camera
+    let pilot = app.game_ws.nav.pilot;
+    if let Some(p) = pilot
+        && let Some(t) = p.pending
+        && let Some(o) = shown.objects.iter_mut().find(|o| o.id == p.id)
     {
-        preview.viewport = [0.70, 0.70, 0.28, 0.28];
-        preview.priority = 10;
-        render.cameras.push(preview);
+        o.transform = t;
+    }
+    let mut camera = editor_camera(&app.game_ws.camera, &app.game_ws.camera_settings);
+    // Piloting: the view sees through the game camera's lens.
+    if let Some(p) = pilot
+        && let Some(Component::Camera(c)) = shown.get(p.id).and_then(|o| o.component("camera"))
+    {
+        camera.projection = c.projection;
+        camera.near = (c.near as f32).clamp(0.001, 10.0);
+        camera.far = (c.far as f32).clamp(camera.near * 2.0, 1.0e6);
+    }
+    let (view, proj) = camera.view_proj(rect.width(), rect.height()).unwrap_or(([0.0; 16], [0.0; 16]));
+    let map = sc::ScreenMap { rect, view_proj: gr::math::mul(&proj, &view) };
+    let to_screen = |p: [f64; 3]| map.to_screen(p);
+    let worlds = gr::world_transforms(&shown);
+    // Draw: the scene from the editor camera, and the previewed game camera in a corner.
+    let mut render = render_scene(app, &shown, selection, 0.0);
+    render.cameras = vec![camera];
+    let previewed = sc::previewed_camera(&shown, selection).filter(|id| pilot.is_none_or(|p| p.id != *id));
+    let inset = [0.70, 0.70, 0.28, 0.28];
+    let mut preview_name = None;
+    if app.game_ws.camera.show_game_cameras
+        && let Some(id) = previewed
+        && let Some(i) = shown.objects.iter().position(|o| o.id == id)
+        && let Some(Some(w)) = worlds.get(i)
+        && let Some(Component::Camera(c)) = shown.objects.get(i).and_then(|o| o.component("camera"))
+    {
+        render.cameras.push(gr::RenderCamera {
+            transform: w.to_matrix(),
+            projection: c.projection,
+            near: (c.near as f32).clamp(0.001, 10.0),
+            far: (c.far as f32).clamp(0.01, 1.0e6),
+            priority: i32::MAX,
+            viewport: inset,
+            clear_color: c.clear_color,
+        });
+        preview_name = shown.objects.get(i).map(|o| o.name.clone());
     }
     paint_render(app, ui, rect, "scene", &render);
-    if app.game_ws.camera.show_game_cameras && render.cameras.len() > 1 {
+    sc::draw_grid(ui, &map, &app.game_ws.camera, &app.game_ws.camera_settings);
+    if app.game_ws.camera.show_game_cameras {
+        sc::draw_frustums(ui, &map, &shown, &worlds, selection, pilot.map(|p| p.id));
+    }
+    let t = solidcraft_theme::Tokens::get();
+    if let Some(name) = &preview_name {
         let inset = Rect::from_min_size(
-            rect.min + Vec2::new(rect.width() * 0.70, rect.height() * 0.70),
-            Vec2::new(rect.width() * 0.28, rect.height() * 0.28),
+            rect.min + Vec2::new(rect.width() * inset[0], rect.height() * inset[1]),
+            Vec2::new(rect.width() * inset[2], rect.height() * inset[3]),
         );
-        let t = solidcraft_theme::Tokens::get();
+        crate::scenario::publish_rect("game.scene.camera_preview", inset);
         ui.painter().rect_stroke(inset, 2.0, Stroke::new(1.5, t.accent), egui::StrokeKind::Outside);
         ui.painter().text(
             inset.left_top() + Vec2::new(4.0, 2.0),
             egui::Align2::LEFT_TOP,
-            tr!(app, "ui.game.camera_preview"),
+            format!("{} · {name}", tr!(app, "ui.game.camera_preview")),
             egui::FontId::proportional(11.0),
             t.text,
         );
     }
+    if let Some(p) = pilot {
+        let name = shown.get(p.id).map(|o| o.name.clone()).unwrap_or_default();
+        ui.painter().rect_stroke(rect.shrink(1.0), 0.0, Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
+        ui.painter().text(
+            rect.left_top() + Vec2::new(8.0, 6.0),
+            egui::Align2::LEFT_TOP,
+            format!("{} · {name}", tr!(app, "ui.game.piloting")),
+            egui::FontId::proportional(12.0),
+            t.accent,
+        );
+    }
     // Object markers and the gizmo on the active object.
-    let t = solidcraft_theme::Tokens::get();
     let mut markers = Vec::new();
     for (i, o) in shown.objects.iter().enumerate() {
         if let Some(Some(w)) = worlds.get(i)
@@ -619,7 +670,7 @@ fn scene_viewport(
             markers.push((o.id, p));
         }
     }
-    let active = selection.last().copied();
+    let active = selection.last().copied().filter(|id| pilot.is_none_or(|p| p.id != *id));
     let gizmo = active.and_then(|id| {
         let i = shown.objects.iter().position(|o| o.id == id)?;
         let w = (*worlds.get(i)?)?;
@@ -639,7 +690,7 @@ fn scene_viewport(
         }
         Some((id, origin, axes))
     });
-    let colors = [Color32::from_rgb(230, 80, 80), Color32::from_rgb(90, 200, 90), Color32::from_rgb(80, 130, 240)];
+    let colors = sc::axis_colors();
     if let Some((_, origin, axes)) = &gizmo {
         for (axis, dir, _) in axes {
             let end = *origin + *dir * GIZMO_LEN;
@@ -653,6 +704,9 @@ fn scene_viewport(
             );
         }
     }
+    // The axis gizmo sits on top of the view, so its clicks are its own.
+    sc::axis_gizmo(app, ui, rect);
+    sc::keys(app, ui, response.hovered(), intents);
     // Input: the gizmo first, then picking, then the camera.
     let pointer = response.interact_pointer_pos().or(response.hover_pos());
     if response.drag_started_by(egui::PointerButton::Primary)
@@ -669,6 +723,7 @@ fn scene_viewport(
             }
         }
     }
+    let mut moved = false;
     if let Some(drag) = app.game_ws.drag.as_mut() {
         if response.dragged_by(egui::PointerButton::Primary) {
             drag.moved += response.drag_delta().dot(drag.screen_dir);
@@ -695,9 +750,27 @@ fn scene_viewport(
             None => {}
         }
     } else {
-        navigate(app, ui, &response, &session.game);
+        moved = sc::navigate(app, ui, rect, &response);
     }
-    let _ = target;
+    sc::pilot_frame(app, ui, scene, moved, intents);
+    let _ = (target, session);
+}
+
+/// The Pilot row under the camera panel: pilot the previewed camera, or stop.
+fn pilot_row(app: &mut SolveApp, ui: &mut Ui, scene: &Scene, selection: &[ObjectId], intents: &mut Vec<EditorIntent>) {
+    use crate::game_scene_camera as sc;
+    let piloting = app.game_ws.nav.pilot.is_some();
+    let candidate = sc::previewed_camera(scene, selection);
+    let label = if piloting { tr!(app, "ui.game.stop_piloting") } else { tr!(app, "ui.game.pilot_camera") };
+    let r = ui_kit::text_button(ui, label, piloting || candidate.is_some());
+    crate::scenario::publish_target("game.scene.pilot", r.rect);
+    if r.clicked() {
+        if piloting {
+            sc::stop_pilot(app, intents);
+        } else if let Some(id) = candidate {
+            sc::start_pilot(app, scene, id);
+        }
+    }
 }
 
 /// The transform a gizmo drag shows.
@@ -719,41 +792,6 @@ fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     p.distance(a + ab * t)
 }
 
-/// Moves the Scene Editor's camera: secondary drag turns it (or, in fly navigation, looks),
-/// middle drag (or Shift + secondary) pans, the wheel zooms, and W A S D Q E fly.
-fn navigate(app: &mut SolveApp, ui: &Ui, response: &egui::Response, _game: &Game) {
-    let settings = app.game_ws.camera_settings;
-    let cam = &mut app.game_ws.camera;
-    let shift = ui.input(|i| i.modifiers.shift);
-    let turn = (settings.orbit_speed.max(1.0) / 100.0).to_radians();
-    if response.dragged_by(egui::PointerButton::Middle) || (shift && response.dragged_by(egui::PointerButton::Secondary)) {
-        let d = response.drag_delta();
-        let per_point = cam.distance / f64::from(response.rect.height().max(1.0)) * 1.2;
-        cam.pan(-f64::from(d.x) * per_point, f64::from(d.y) * per_point);
-    } else if response.dragged_by(egui::PointerButton::Secondary) {
-        let d = response.drag_delta();
-        cam.turn(-f64::from(d.x) * turn, f64::from(d.y) * turn);
-    }
-    if response.hovered() {
-        let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-        if scroll.abs() > 0.0 {
-            cam.zoom(cad_geom::det::DetMath::det_exp(-f64::from(scroll) * 0.002));
-        }
-        if settings.navigation == solidcraft_game_editor::NavigationMode::Fly {
-            let dt = f64::from(ui.input(|i| i.stable_dt)).min(0.1);
-            let key = |k: egui::Key| if ui.input(|i| i.key_down(k)) { 1.0 } else { 0.0 };
-            let forward = key(egui::Key::W) - key(egui::Key::S);
-            let right = key(egui::Key::D) - key(egui::Key::A);
-            let up = key(egui::Key::E) - key(egui::Key::Q);
-            if forward != 0.0 || right != 0.0 || up != 0.0 {
-                cam.fly_speed = settings.fly_speed;
-                cam.fly(forward, right, up, dt);
-                ui.ctx().request_repaint();
-            }
-        }
-    }
-}
-
 /// Frames a point and a radius in the Scene Editor's view.
 fn frame(app: &mut SolveApp, centre: [f64; 3], radius: f64) {
     let r = radius.max(0.25);
@@ -761,18 +799,7 @@ fn frame(app: &mut SolveApp, centre: [f64; 3], radius: f64) {
 }
 
 fn preset(app: &mut SolveApp, p: ViewPreset) {
-    use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
-    let (yaw, pitch) = match p {
-        ViewPreset::Top => (0.0, 1.5),
-        ViewPreset::Bottom => (0.0, -1.5),
-        ViewPreset::Front => (0.0, 0.0),
-        ViewPreset::Back => (PI, 0.0),
-        ViewPreset::Left => (FRAC_PI_2, 0.0),
-        ViewPreset::Right => (-FRAC_PI_2, 0.0),
-        ViewPreset::Iso => (-FRAC_PI_4, 0.6),
-    };
-    let cam = &mut app.game_ws.camera;
-    cam.turn(yaw - cam.yaw, pitch - cam.pitch);
+    app.game_ws.camera.look_along(p.look_direction());
 }
 
 // ---- drawing ----
@@ -1259,10 +1286,16 @@ fn game_view(app: &mut SolveApp, ui: &mut Ui) {
         let t = solidcraft_theme::Tokens::get();
         ui.painter().text(rect.left_bottom() + Vec2::new(8.0, -8.0), egui::Align2::LEFT_BOTTOM, e, egui::FontId::monospace(12.0), t.error);
     }
-    // Keys reach the game as `key:<name>` while the pointer is over the view.
+    // Keys reach the game as `key:<name>` while the pointer is over the view, and the pointer as
+    // 0..1 of the view from its top left (mouse look, edge scrolling).
     if response.hovered()
         && let Some(run) = app.game_ws.run.as_mut()
     {
+        if let Some(p) = response.hover_pos() {
+            let x = f64::from((p.x - rect.left()) / rect.width().max(1.0));
+            let y = f64::from((p.y - rect.top()) / rect.height().max(1.0));
+            run.world.input.pointer = [x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)];
+        }
         ui.input(|i| {
             for event in &i.events {
                 if let egui::Event::Key { key, pressed, repeat: false, .. } = event {
@@ -1291,7 +1324,16 @@ fn new_run(app: &SolveApp, session: &GameSession) -> Result<GameRun, String> {
             }
         }
     }
-    Ok(GameRun { generation: session.play.generation, world, scripts, logic, steps_done: 0, errors, stats: FrameStats::default() })
+    Ok(GameRun {
+        generation: session.play.generation,
+        world,
+        scripts,
+        logic,
+        rigs: solidcraft_game_core::CameraRigs::new(),
+        steps_done: 0,
+        errors,
+        stats: FrameStats::default(),
+    })
 }
 
 /// Runs the game as the session's play state says: a fresh world at each Play, real time while
@@ -1319,7 +1361,7 @@ fn advance(app: &mut SolveApp, ctx: &egui::Context) {
     let started = web_time::Instant::now();
     let fixed = run.world.scene.settings.fixed_dt.clamp(1e-4, 0.1);
     let result = {
-        let mut systems: [&mut dyn System; 2] = [&mut run.scripts, &mut run.logic];
+        let mut systems: [&mut dyn System; 3] = [&mut run.scripts, &mut run.logic, &mut run.rigs];
         match session.play.mode {
             PlayMode::Playing => run.world.advance(&mut systems, elapsed * session.play.time_scale).map(|_| ()),
             PlayMode::Paused => {
@@ -1441,10 +1483,7 @@ fn apply_intents(app: &mut SolveApp, intents: Vec<EditorIntent>, target: &Target
                 };
                 run(app, cmd, params);
             }
-            EditorIntent::SetSceneCamera { settings } => {
-                app.game_ws.camera_settings = settings;
-                app.game_ws.camera.fly_speed = settings.fly_speed;
-            }
+            EditorIntent::SetSceneCamera { settings } => crate::game_scene_camera::apply_settings(app, settings),
             EditorIntent::ViewPreset { preset: p } => preset(app, p),
             // Graph intents are applied where the canvas is drawn; the material panel and texture
             // picking are not hosted in this workspace yet.

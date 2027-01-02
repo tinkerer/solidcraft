@@ -160,6 +160,7 @@ mod paste_job;
 pub use solidcraft_ui_kit::frame;
 pub mod frame_rate;
 pub mod frame_section_picker;
+pub mod game_scene_camera;
 pub mod game_workspace;
 pub mod gizmo;
 pub mod gpu;
