@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use game_core::{BakedModel, Component, LightKind, ObjectId, Projection, Scene, Transform};
 
+use crate::environment::EnvironmentMap;
 use crate::math::{self, Mat4};
 use crate::{RenderError, RenderMaterial, RenderMesh};
 
@@ -189,6 +190,39 @@ pub struct Environment {
     /// The directional shadow map covers at most this many metres (around the first camera
     /// when the casters spread wider).
     pub shadow_distance: f32,
+    /// An HDR environment that lights the scene in place of the ambient hemisphere (diffuse
+    /// irradiance and prefiltered reflections). `None`: the hemisphere.
+    pub map: Option<Arc<EnvironmentMap>>,
+    /// Multiplies the environment's radiance (display-linear, like ambient light).
+    pub map_intensity: f32,
+    /// Turns the environment about world +Z, radians.
+    pub map_rotation: f32,
+    /// Draws the environment as the sky, behind everything (otherwise the sky or clear colour).
+    pub map_as_sky: bool,
+    /// Blurs that sky: 0 sharp to 1 as blurred as the roughest reflection.
+    pub sky_blur: f32,
+    pub bloom: Bloom,
+}
+
+/// Bright parts of the frame bleed light around them (emissive lamps, sun glints). Needs float
+/// render targets; where the device has none, the frame is drawn without it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bloom {
+    pub enabled: bool,
+    /// Linear brightness (before tone mapping) where bloom starts.
+    pub threshold: f32,
+    /// Width of the soft ramp around the threshold (0: a hard cut).
+    pub knee: f32,
+    /// How much of the blurred light is added back (0..8).
+    pub intensity: f32,
+    /// How far it spreads, 0..1 of the largest blur the frame allows.
+    pub radius: f32,
+}
+
+impl Default for Bloom {
+    fn default() -> Self {
+        Bloom { enabled: false, threshold: 1.2, knee: 0.4, intensity: 0.6, radius: 1.0 }
+    }
 }
 
 /// The exposure under which 10 000 lux on a white matte surface gives 1.0.
@@ -204,6 +238,12 @@ impl Default for Environment {
             exposure: DAYLIGHT_EXPOSURE,
             tonemap: Tonemap::Exponential,
             shadow_distance: 150.0,
+            map: None,
+            map_intensity: 1.0,
+            map_rotation: 0.0,
+            map_as_sky: true,
+            sky_blur: 0.0,
+            bloom: Bloom::default(),
         }
     }
 }
@@ -235,8 +275,11 @@ struct PreparedPart {
 pub struct SceneAssets {
     models: HashMap<String, Vec<PreparedPart>>,
     materials: HashMap<String, Arc<RenderMaterial>>,
+    environments: HashMap<String, Arc<EnvironmentMap>>,
     /// For objects with no material (grey when unset).
     pub default_material: Option<Arc<RenderMaterial>>,
+    /// The glass parts with a CAD glass material and no material of their own are drawn with.
+    glass: std::sync::OnceLock<Arc<RenderMaterial>>,
 }
 
 impl SceneAssets {
@@ -278,6 +321,21 @@ impl SceneAssets {
     pub fn has_model(&self, design: &str) -> bool {
         self.models.contains_key(design)
     }
+
+    /// Adds (or replaces) an environment map under the path scene settings name it by
+    /// (`textures/studio.hdr`).
+    pub fn add_environment(&mut self, path: &str, map: Arc<EnvironmentMap>) {
+        self.environments.insert(path.to_owned(), map);
+    }
+
+    pub fn environment(&self, path: &str) -> Option<&Arc<EnvironmentMap>> {
+        self.environments.get(path)
+    }
+
+    /// The built-in glass ([`RenderMaterial::glass`]), one `Arc` so its GPU copy is kept.
+    pub fn glass(&self) -> Arc<RenderMaterial> {
+        self.glass.get_or_init(|| Arc::new(RenderMaterial::glass())).clone()
+    }
 }
 
 /// The frame for `scene`: every active object's CAD model as instances, its cameras and lights,
@@ -286,9 +344,23 @@ impl SceneAssets {
 pub fn build_render_scene(scene: &Scene, assets: &SceneAssets, time: f32) -> (RenderScene, Vec<String>) {
     let mut out = RenderScene { time, ..RenderScene::default() };
     let mut warnings = Vec::new();
-    let a = scene.settings.ambient;
+    let settings = &scene.settings;
+    let a = settings.ambient;
     out.environment.ambient_sky = a;
     out.environment.ambient_ground = a.map(|v| v * 0.5);
+    if let Some(path) = settings.environment.as_deref().filter(|p| !p.is_empty()) {
+        match assets.environments.get(path) {
+            Some(map) => out.environment.map = Some(map.clone()),
+            None => warnings.push(format!("the environment map {path:?} is not loaded; lit by the ambient hemisphere")),
+        }
+    }
+    let finite = |v: f32, d: f32| if v.is_finite() { v } else { d };
+    out.environment.map_intensity = finite(settings.environment_intensity, 1.0).clamp(0.0, 1000.0);
+    out.environment.map_rotation = finite(settings.environment_rotation, 0.0);
+    out.environment.map_as_sky = settings.environment_background;
+    out.environment.sky_blur = finite(settings.environment_blur, 0.0).clamp(0.0, 1.0);
+    let b = &settings.bloom;
+    out.environment.bloom = Bloom { enabled: b.enabled, threshold: b.threshold, knee: b.knee, intensity: b.intensity, radius: b.radius };
     let default_material = assets.default_material.clone().unwrap_or_else(|| Arc::new(RenderMaterial::default()));
     let worlds = world_transforms(scene);
     for (index, object) in scene.objects.iter().enumerate() {
@@ -314,9 +386,14 @@ pub fn build_render_scene(scene: &Scene, assets: &SceneAssets, time: f32) -> (Re
                                 warnings.push(format!("{}: no material {:?}", object.name, m.id));
                                 default_material.clone()
                             }),
-                            None => {
-                                part.cad_material.as_ref().and_then(|n| assets.materials.get(n)).cloned().unwrap_or_else(|| default_material.clone())
-                            }
+                            None => match part.cad_material.as_deref() {
+                                Some(n) => match assets.materials.get(n) {
+                                    Some(m) => m.clone(),
+                                    None if RenderMaterial::is_glass_name(n) => assets.glass(),
+                                    None => default_material.clone(),
+                                },
+                                None => default_material.clone(),
+                            },
                         };
                         let overrides: Vec<(Range<u32>, Arc<RenderMaterial>)> = material_ref
                             .map(|m| {

@@ -7868,6 +7868,7 @@ dependencies = [
  "log",
  "naga",
  "pollster 0.4.0",
+ "serde_json",
  "solidcraft-game-core",
  "thiserror 2.0.21",
  "wgpu",

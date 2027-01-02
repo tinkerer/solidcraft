@@ -21,6 +21,8 @@ naga = { workspace = true, features = ["wgsl-in"] }
 [dev-dependencies]
 # Every built-in pipeline's WGSL is checked, and translated to the GLSL ES 3.0 WebGL2 compiles.
 naga = { workspace = true, features = ["wgsl-in", "glsl-out"] }
+# Old scene settings (without the environment and bloom fields) still load.
+serde_json = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 pollster = { workspace = true }

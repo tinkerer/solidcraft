@@ -7,9 +7,11 @@ use std::sync::Arc;
 use game_core::{LightKind, ObjectId};
 
 use crate::RenderError;
+use crate::ibl::{self, GpuEnvironment, HDR_FORMAT, Prefilter};
 use crate::material::{ColorSpace, RenderMaterial, RenderTexture, Wrap};
 use crate::math::{self, Mat4};
 use crate::mesh::{RenderMesh, VERTEX_BYTES};
+use crate::post::{self, LDR_FORMAT, Post, PostShape};
 use crate::scene::{RenderCamera, RenderLight, RenderScene, Tonemap};
 use crate::shader::{self, ShaderKey};
 
@@ -19,24 +21,59 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub const MAX_LIGHTS: usize = 16;
 /// Bytes of per-instance data: model matrix, normal matrix (3 × vec4) and tint.
 pub const INSTANCE_BYTES: u64 = 128;
-const FRAME_UNIFORM_BYTES: u64 = 3 * 64 + 10 * 16 + MAX_LIGHTS as u64 * 64;
-const MATERIAL_UNIFORM_BYTES: u64 = 9 * 16;
+const FRAME_UNIFORM_BYTES: u64 = 3 * 64 + 23 * 16 + MAX_LIGHTS as u64 * 64;
+const MATERIAL_UNIFORM_BYTES: u64 = 11 * 16;
 /// A resource not drawn for this many frames is released.
 const EVICT_AFTER: u64 = 300;
+
+/// How edges are smoothed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AntiAliasing {
+    Off,
+    /// 4× multisampling of the camera passes (resolved before bloom and tone mapping; the
+    /// shadow map is not multisampled). Where the frame's format cannot multisample: FXAA.
+    Msaa,
+    /// Fast approximate anti-aliasing, a post pass on the display image.
+    Fxaa,
+    /// Both.
+    MsaaFxaa,
+    /// MSAA where the frame's format can multisample, otherwise FXAA.
+    #[default]
+    Auto,
+}
+
+impl AntiAliasing {
+    /// `off`, `msaa`, `fxaa`, `msaa+fxaa` or `auto`.
+    pub fn parse(s: &str) -> Option<AntiAliasing> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "off" | "none" => Some(AntiAliasing::Off),
+            "msaa" => Some(AntiAliasing::Msaa),
+            "fxaa" => Some(AntiAliasing::Fxaa),
+            "msaa+fxaa" | "msaa_fxaa" => Some(AntiAliasing::MsaaFxaa),
+            "auto" => Some(AntiAliasing::Auto),
+            _ => None,
+        }
+    }
+}
 
 /// How the renderer draws, fixed when it is made.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RendererSettings {
-    /// Multisampling: 1 (off) or 4 (WebGL2 and WebGPU guarantee both).
-    pub sample_count: u32,
+    pub antialiasing: AntiAliasing,
     /// The directional shadow map's side in texels (clamped to the device's limit).
     pub shadow_map_size: u32,
     pub shadows: bool,
+    /// Float (RGBA16F) render targets where the device has them: bloom, glass refraction and a
+    /// float environment cube. `false`, or a device without them: the 8-bit path (no bloom,
+    /// blended glass, an RGBM environment cube).
+    pub hdr: bool,
+    /// The prefiltered environment cube's face in texels (16 to 512).
+    pub environment_size: u32,
 }
 
 impl Default for RendererSettings {
     fn default() -> Self {
-        RendererSettings { sample_count: 1, shadow_map_size: 2048, shadows: true }
+        RendererSettings { antialiasing: AntiAliasing::Auto, shadow_map_size: 2048, shadows: true, hdr: true, environment_size: 256 }
     }
 }
 
@@ -61,6 +98,16 @@ pub struct FrameStats {
     pub culled: u64,
     pub triangles_drawn: u64,
     pub shadow_draw_calls: u32,
+    /// Full-target passes after (or between) the camera passes: scene copy, bloom, composite, FXAA.
+    /// 0 on a frame without bloom, glass or FXAA.
+    pub post_passes: u32,
+    /// The camera passes' multisampling (1 or 4).
+    pub samples: u32,
+    /// The camera passes drew linear HDR (float targets), tone mapped in the composite.
+    pub hdr: bool,
+    pub fxaa: bool,
+    /// An environment map lit the frame.
+    pub environment: bool,
     /// Problems that did not stop the frame (a mesh too large, a shader that failed its checks).
     pub warnings: Vec<String>,
 }
@@ -84,6 +131,7 @@ struct GpuMaterial {
     bind_group: wgpu::BindGroup,
     shader: ShaderKey,
     blend: bool,
+    transmissive: bool,
     double_sided: bool,
     last_used: u64,
 }
@@ -126,6 +174,7 @@ struct Resolved {
     centre: [f32; 3],
     radius: f32,
     blend: bool,
+    transmissive: bool,
     cast_shadows: bool,
     shader: ShaderKey,
     double_sided: bool,
@@ -155,16 +204,32 @@ pub struct GameRenderer {
     samplers: HashMap<(Wrap, bool), wgpu::Sampler>,
     white: wgpu::TextureView,
     flat_normal: wgpu::TextureView,
-    cameras: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    /// Each camera slot's uniform, its frame bind group and the bindings it was made for.
+    cameras: Vec<(wgpu::Buffer, wgpu::BindGroup, (u64, u64))>,
     instances: Option<(wgpu::Buffer, u64)>,
     attachments: Option<Attachments>,
     frame: u64,
+    /// Float render targets work on this device (and the settings allow them).
+    hdr_ok: bool,
+    msaa_ok: HashMap<wgpu::TextureFormat, bool>,
+    prefilter: Prefilter,
+    env: Option<GpuEnvironment>,
+    /// The last environment map that could not be prepared, and why.
+    env_error: Option<(usize, String)>,
+    brdf_lut: Option<wgpu::TextureView>,
+    no_environment: wgpu::TextureView,
+    linear_sampler: wgpu::Sampler,
+    /// Bumped when the environment bound to the frame changes.
+    env_generation: u64,
+    post: Post,
 }
 
 impl GameRenderer {
     /// A renderer for `device`. Its pipelines stay within WebGL2's downlevel limits.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, settings: RendererSettings) -> Self {
-        let settings = RendererSettings { sample_count: if settings.sample_count >= 4 { 4 } else { 1 }, ..settings };
+        let settings = RendererSettings { environment_size: settings.environment_size.clamp(16, 512), ..settings };
+        let hdr_ok =
+            settings.hdr && probe_format(device, HDR_FORMAT, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING);
         let uniform = |binding, visibility| wgpu::BindGroupLayoutEntry {
             binding,
             visibility,
@@ -187,6 +252,24 @@ impl GameRenderer {
                     binding: 2,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::Cube,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                texture(4, wgpu::TextureSampleType::Float { filterable: true }),
+                texture(5, wgpu::TextureSampleType::Float { filterable: true }),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
             ],
@@ -337,6 +420,72 @@ impl GameRenderer {
             instances: None,
             attachments: None,
             frame: 0,
+            hdr_ok,
+            msaa_ok: HashMap::new(),
+            prefilter: Prefilter::new(device),
+            env: None,
+            env_error: None,
+            brdf_lut: None,
+            no_environment: ibl::dummy_cube(device, queue),
+            linear_sampler: post::linear_clamp_sampler(device, "game_linear"),
+            env_generation: 0,
+            post: Post::new(device, queue),
+        }
+    }
+
+    /// Whether float render targets are in use where a frame needs them (bloom, glass).
+    pub fn hdr_available(&self) -> bool {
+        self.hdr_ok
+    }
+
+    /// The prefiltered environment cube's mips as linear RGB (faces in order), when one is
+    /// loaded: for tests and tools. Native only.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read_environment_cube(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Option<Result<Vec<(u32, Vec<[f32; 3]>)>, RenderError>> {
+        self.env.as_ref().map(|e| ibl::read_cube(device, queue, e))
+    }
+
+    fn msaa_supported(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat) -> bool {
+        *self.msaa_ok.entry(format).or_insert_with(|| probe_format(device, format, 4, wgpu::TextureUsages::RENDER_ATTACHMENT))
+    }
+
+    /// The environment map's GPU copy, prepared (prefiltered) the first time it is drawn.
+    fn environment(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        map: &Arc<crate::EnvironmentMap>,
+        warnings: &mut Vec<String>,
+    ) -> bool {
+        let key = Arc::as_ptr(map) as usize;
+        if let Some(env) = &mut self.env
+            && env.key == key
+        {
+            env.last_used = self.frame;
+            return true;
+        }
+        if let Some((k, e)) = &self.env_error
+            && *k == key
+        {
+            warnings.push(format!("the environment map: {e}; lit by the ambient hemisphere"));
+            return false;
+        }
+        match self.prefilter.prepare(device, queue, encoder, map, self.settings.environment_size, self.hdr_ok, self.frame) {
+            Ok(env) => {
+                if self.brdf_lut.is_none() {
+                    self.brdf_lut = Some(ibl::upload_brdf_lut(device, queue));
+                }
+                self.env = Some(env);
+                self.env_error = None;
+                self.env_generation += 1;
+                true
+            }
+            Err(e) => {
+                warnings.push(format!("the environment map: {e}; lit by the ambient hemisphere"));
+                self.env_error = Some((key, e.to_string()));
+                false
+            }
         }
     }
 
@@ -368,7 +517,6 @@ impl GameRenderer {
         }
         self.frame += 1;
         let mut stats = FrameStats::default();
-        self.ensure_attachments(device, target);
 
         // Resources for every instance; an instance whose resources fail is left out and reported.
         let mut resolved = Vec::with_capacity(scene.instances.len());
@@ -407,7 +555,8 @@ impl GameRenderer {
                 centre,
                 radius: r * scale,
                 blend: gm.blend,
-                cast_shadows: instance.cast_shadows && !gm.blend,
+                transmissive: gm.transmissive,
+                cast_shadows: instance.cast_shadows && !gm.blend && !gm.transmissive,
                 shader: gm.shader,
                 double_sided: gm.double_sided,
             });
@@ -418,6 +567,49 @@ impl GameRenderer {
         if cameras.is_empty() {
             stats.warnings.push("the scene has no camera".into());
         }
+
+        // The frame's shape: an HDR frame for bloom or glass (where float targets work), the
+        // multisampling and FXAA the settings and the formats allow.
+        let env = &scene.environment;
+        let bloom_on = env.bloom.enabled;
+        let any_transmissive = resolved.iter().any(|r| r.transmissive);
+        if bloom_on && !self.hdr_ok {
+            stats.warnings.push("bloom needs float render targets, which this renderer does not have; drawn without it".into());
+        }
+        let hdr = self.hdr_ok && (bloom_on || any_transmissive);
+        let base_format = if hdr { HDR_FORMAT } else { target.format };
+        let base_msaa = self.msaa_supported(device, base_format);
+        let (want_msaa, fxaa) = match self.settings.antialiasing {
+            AntiAliasing::Off => (false, false),
+            AntiAliasing::Msaa | AntiAliasing::Auto => (true, !base_msaa),
+            AntiAliasing::Fxaa => (false, true),
+            AntiAliasing::MsaaFxaa => (true, true),
+        };
+        let scene_format = if hdr {
+            HDR_FORMAT
+        } else if fxaa {
+            LDR_FORMAT
+        } else {
+            target.format
+        };
+        let samples = if want_msaa && self.msaa_supported(device, scene_format) { 4 } else { 1 };
+        stats.samples = samples;
+        stats.hdr = hdr;
+        stats.fxaa = fxaa;
+        self.ensure_attachments(device, target.width, target.height, samples, scene_format);
+        if hdr || fxaa {
+            let levels = if hdr && bloom_on { post::bloom_levels(target.width, target.height, env.bloom.radius) } else { 0 };
+            self.post.ensure(
+                device,
+                PostShape { width: target.width, height: target.height, hdr, bloom_levels: levels, copy: hdr && any_transmissive, fxaa },
+            );
+        }
+        let copy_lod = if hdr && any_transmissive { self.post.copy_view().map(|(_, lod)| lod) } else { None };
+        let env_on = match &env.map {
+            Some(map) => self.environment(device, queue, encoder, map, &mut stats.warnings),
+            None => false,
+        };
+        stats.environment = env_on;
 
         // The shadow map: fitted to the casters (or the first camera's surroundings).
         let shadow_light = if self.settings.shadows {
@@ -430,7 +622,7 @@ impl GameRenderer {
         let shadow_fitted = shadow_light.and_then(|i| scene.lights.get(i)).and_then(|light| {
             let vp = shadow_fit(light, &resolved, cameras.last().copied(), scene.environment.shadow_distance)?;
             let casters: Vec<usize> = (0..resolved.len()).filter(|&i| resolved.get(i).is_some_and(|r| r.cast_shadows)).collect();
-            shadow_batches = batch(&resolved, casters, &mut data, None, true);
+            shadow_batches = batch(&resolved, casters, &mut data, None, true, false);
             Some(vp)
         });
         let shadow_view_proj = shadow_fitted.map(|(vp, _)| vp);
@@ -441,8 +633,10 @@ impl GameRenderer {
             slot: usize,
             rect: [u32; 4],
             opaque: Vec<Batch>,
+            transmissive: Vec<Batch>,
             blended: Vec<Batch>,
         }
+        let bindings = (self.env_generation, self.post.generation);
         let mut draws = Vec::new();
         for camera in &cameras {
             let rect = viewport_rect(camera.viewport, target.width, target.height);
@@ -455,38 +649,71 @@ impl GameRenderer {
             let planes = frustum_planes(&view_proj);
             let eye = camera.position();
             let mut opaque = Vec::new();
+            let mut transmissive = Vec::new();
             let mut blended = Vec::new();
             for (i, r) in resolved.iter().enumerate() {
                 if !sphere_visible(&planes, r.centre, r.radius) {
                     stats.culled += 1;
                     continue;
                 }
-                if r.blend { blended.push(i) } else { opaque.push(i) }
+                if r.transmissive && copy_lod.is_some() {
+                    transmissive.push(i);
+                } else if r.blend || r.transmissive {
+                    blended.push(i);
+                } else {
+                    opaque.push(i);
+                }
             }
             // Blended surfaces farthest first.
-            blended.sort_by(|&a, &b| {
-                let d = |i: usize| resolved.get(i).map_or(0.0, |r| math::length3(math::sub3(r.centre, eye)));
-                d(b).total_cmp(&d(a))
-            });
+            let far_first = |list: &mut Vec<usize>| {
+                list.sort_by(|&a, &b| {
+                    let d = |i: usize| resolved.get(i).map_or(0.0, |r| math::length3(math::sub3(r.centre, eye)));
+                    d(b).total_cmp(&d(a))
+                })
+            };
+            far_first(&mut blended);
+            far_first(&mut transmissive);
             let slot = draws.len();
-            let opaque = batch(&resolved, opaque, &mut data, Some((target.format, self.settings.sample_count)), true);
-            let blended = batch(&resolved, blended, &mut data, Some((target.format, self.settings.sample_count)), false);
-            let uniform =
-                frame_uniform(camera, &view_proj, shadow_view_proj.as_ref(), shadow_radius, shadow_light, scene, target.format, self.shadow_size);
-            self.write_camera_slot(device, queue, slot, &uniform);
-            draws.push(CameraDraw { slot, rect, opaque, blended });
+            let key = Some((scene_format, samples));
+            let opaque = batch(&resolved, opaque, &mut data, key, true, false);
+            let transmissive = batch(&resolved, transmissive, &mut data, key, false, false);
+            let blended = batch(&resolved, blended, &mut data, key, false, true);
+            let extras = FrameExtras {
+                env: if env_on { self.env.as_ref() } else { None },
+                hdr_out: hdr,
+                copy_lod,
+                viewport: [
+                    rect[0] as f32 / target.width as f32,
+                    rect[1] as f32 / target.height as f32,
+                    rect[2] as f32 / target.width as f32,
+                    rect[3] as f32 / target.height as f32,
+                ],
+            };
+            let uniform = frame_uniform(
+                camera,
+                &view_proj,
+                shadow_view_proj.as_ref(),
+                shadow_radius,
+                shadow_light,
+                scene,
+                scene_format,
+                self.shadow_size,
+                &extras,
+            );
+            self.write_camera_slot(device, queue, slot, &uniform, bindings);
+            draws.push(CameraDraw { slot, rect, opaque, transmissive, blended });
         }
         stats.cameras = draws.len() as u32;
 
         // Pipelines for every batch.
         for d in &draws {
-            for b in d.opaque.iter().chain(&d.blended) {
+            for b in d.opaque.iter().chain(&d.transmissive).chain(&d.blended) {
                 if let Some(key) = b.pipeline {
                     self.pipeline(device, key);
                 }
             }
         }
-        self.sky_pipeline(device, target.format);
+        self.sky_pipeline(device, scene_format, samples);
 
         // Instance data.
         if !data.is_empty() {
@@ -497,9 +724,9 @@ impl GameRenderer {
         }
 
         // Shadow pass.
-        let instance_buffer = self.instances.as_ref().map(|(b, _)| b);
+        let instance_buffer = self.instances.as_ref().map(|(b, _)| b.clone());
         if shadow_view_proj.is_some()
-            && let Some(instance_buffer) = instance_buffer
+            && let Some(instance_buffer) = &instance_buffer
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("game_shadow"),
@@ -525,63 +752,111 @@ impl GameRenderer {
             }
         }
 
-        // Camera passes.
+        // Camera passes, into the target, the HDR frame or the FXAA intermediate.
         let Some(att) = &self.attachments else {
             return Err(RenderError::Target("no attachments".into()));
         };
-        let (color_view, resolve) = match &att.msaa {
-            Some(ms) => (ms, Some(target.view)),
-            None => (target.view, None),
+        let (depth, msaa) = (att.depth.clone(), att.msaa.clone());
+        let scene_view = if hdr {
+            self.post.hdr_view().cloned()
+        } else if fxaa {
+            self.post.ldr_view().cloned()
+        } else {
+            Some(target.view.clone())
         };
-        let sky = self.sky_pipelines.get(&(target.format, self.settings.sample_count));
+        let Some(scene_view) = scene_view else {
+            return Err(RenderError::Target("no frame texture".into()));
+        };
+        let (color_view, resolve) = match &msaa {
+            Some(ms) => (ms, Some(&scene_view)),
+            None => (&scene_view, None),
+        };
         if draws.is_empty() {
             // Nothing to draw: the target is still cleared, so it never shows stale pixels.
-            let _pass = begin_camera_pass(encoder, color_view, resolve, true, &att.depth);
+            let _pass = begin_camera_pass(encoder, color_view, resolve, true, &depth, false, false);
         }
         for (n, d) in draws.iter().enumerate() {
-            let Some((_, frame_group)) = self.cameras.get(d.slot) else { continue };
-            let mut pass = begin_camera_pass(encoder, color_view, resolve, n == 0, &att.depth);
+            let Some((_, frame_group, _)) = self.cameras.get(d.slot) else { continue };
+            let frame_group = frame_group.clone();
+            let two_passes = !d.transmissive.is_empty();
             let [x, y, w, h] = d.rect;
-            pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
-            pass.set_scissor_rect(x, y, w, h);
-            pass.set_bind_group(0, frame_group, &[]);
-            if let Some(sky) = sky {
-                pass.set_pipeline(sky);
-                pass.draw(0..3, 0..1);
+            {
+                let mut pass = begin_camera_pass(encoder, color_view, resolve, n == 0, &depth, false, two_passes);
+                pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
+                pass.set_scissor_rect(x, y, w, h);
+                pass.set_bind_group(0, &frame_group, &[]);
+                if let Some(sky) = self.sky_pipelines.get(&(scene_format, samples)) {
+                    pass.set_pipeline(sky);
+                    pass.draw(0..3, 0..1);
+                }
+                if let Some(instance_buffer) = &instance_buffer {
+                    pass.set_vertex_buffer(1, instance_buffer.slice(..));
+                    self.draw_batches(&mut pass, &d.opaque, &mut stats);
+                    if !two_passes {
+                        self.draw_batches(&mut pass, &d.blended, &mut stats);
+                    }
+                }
             }
-            let Some(instance_buffer) = instance_buffer else { continue };
-            pass.set_vertex_buffer(1, instance_buffer.slice(..));
-            for b in d.opaque.iter().chain(&d.blended) {
-                let (Some(key), Some(mesh), Some(material)) = (b.pipeline, self.meshes.get(&b.mesh), self.materials.get(&b.material)) else {
-                    continue;
-                };
-                let Some(pipeline) = self.pipelines.get(&key) else { continue };
-                pass.set_pipeline(pipeline);
-                pass.set_bind_group(1, &material.bind_group, &[]);
-                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-                pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(b.indices.clone(), 0, b.instances.clone());
-                let n = u64::from(b.instances.end - b.instances.start);
-                stats.draw_calls += 1;
-                stats.instances_drawn += n;
-                stats.triangles_drawn += n * u64::from((b.indices.end - b.indices.start) / 3);
+            if two_passes {
+                // Glass sees the opaque scene: copy it (with blurred mips), then draw the glass
+                // and the blended surfaces over it.
+                stats.post_passes += self.post.copy_scene(device, queue, encoder);
+                let mut pass = begin_camera_pass(encoder, color_view, resolve, false, &depth, true, false);
+                pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
+                pass.set_scissor_rect(x, y, w, h);
+                pass.set_bind_group(0, &frame_group, &[]);
+                if let Some(instance_buffer) = &instance_buffer {
+                    pass.set_vertex_buffer(1, instance_buffer.slice(..));
+                    self.draw_batches(&mut pass, &d.transmissive, &mut stats);
+                    self.draw_batches(&mut pass, &d.blended, &mut stats);
+                }
             }
+        }
+
+        // Post: bloom and the composite (HDR), then FXAA.
+        if hdr {
+            let (out, out_format) = match self.post.ldr_view().filter(|_| fxaa).cloned() {
+                Some(ldr) => (ldr, LDR_FORMAT),
+                None => (target.view.clone(), target.format),
+            };
+            let bloom = bloom_on.then_some(&env.bloom);
+            stats.post_passes += self.post.finish_hdr(device, queue, encoder, bloom, env.tonemap, &out, out_format);
+        }
+        if fxaa {
+            stats.post_passes += self.post.fxaa(device, queue, encoder, target.view, target.format);
         }
         self.evict();
         Ok(stats)
     }
 
-    fn ensure_attachments(&mut self, device: &wgpu::Device, target: Target<'_>) {
-        let samples = self.settings.sample_count;
+    fn draw_batches(&self, pass: &mut wgpu::RenderPass<'_>, batches: &[Batch], stats: &mut FrameStats) {
+        for b in batches {
+            let (Some(key), Some(mesh), Some(material)) = (b.pipeline, self.meshes.get(&b.mesh), self.materials.get(&b.material)) else {
+                continue;
+            };
+            let Some(pipeline) = self.pipelines.get(&key) else { continue };
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(1, &material.bind_group, &[]);
+            pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+            pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(b.indices.clone(), 0, b.instances.clone());
+            let n = u64::from(b.instances.end - b.instances.start);
+            stats.draw_calls += 1;
+            stats.instances_drawn += n;
+            stats.triangles_drawn += n * u64::from((b.indices.end - b.indices.start) / 3);
+        }
+    }
+
+    fn ensure_attachments(&mut self, device: &wgpu::Device, width: u32, height: u32, samples: u32, format: wgpu::TextureFormat) {
         if let Some(a) = &self.attachments
-            && a.width == target.width
-            && a.height == target.height
+            && a.width == width
+            && a.height == height
             && a.samples == samples
-            && a.format == target.format
+            && a.format == format
         {
             return;
         }
-        let size = wgpu::Extent3d { width: target.width, height: target.height, depth_or_array_layers: 1 };
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
         let make = |format, label| {
             device
                 .create_texture(&wgpu::TextureDescriptor {
@@ -597,8 +872,8 @@ impl GameRenderer {
                 .create_view(&wgpu::TextureViewDescriptor::default())
         };
         let depth = make(DEPTH_FORMAT, "game_depth");
-        let msaa = (samples > 1).then(|| make(target.format, "game_msaa"));
-        self.attachments = Some(Attachments { width: target.width, height: target.height, samples, format: target.format, depth, msaa });
+        let msaa = (samples > 1).then(|| make(format, "game_msaa"));
+        self.attachments = Some(Attachments { width, height, samples, format, depth, msaa });
     }
 
     /// The mesh's GPU copy (uploaded the first time), by its key; `None` for an empty mesh.
@@ -750,6 +1025,7 @@ impl GameRenderer {
                 bind_group,
                 shader,
                 blend: material.is_blended(),
+                transmissive: material.is_transmissive(),
                 double_sided: material.double_sided,
                 last_used: self.frame,
             },
@@ -839,8 +1115,7 @@ impl GameRenderer {
         }
     }
 
-    fn sky_pipeline(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat) {
-        let samples = self.settings.sample_count;
+    fn sky_pipeline(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat, samples: u32) {
         if self.sky_pipelines.contains_key(&(format, samples)) {
             return;
         }
@@ -874,7 +1149,28 @@ impl GameRenderer {
         self.sky_pipelines.insert((format, samples), pipeline);
     }
 
-    fn write_camera_slot(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, slot: usize, uniform: &[u8]) {
+    fn frame_group(&self, device: &wgpu::Device, buffer: &wgpu::Buffer) -> wgpu::BindGroup {
+        let cube = self.env.as_ref().map_or(&self.no_environment, |e| &e.cube);
+        let lut = self.brdf_lut.as_ref().unwrap_or(self.post.black());
+        let copy = self.post.copy_view().map_or(self.post.black(), |(v, _)| v);
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("game_frame"),
+            layout: &self.frame_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: buffer.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&self.shadow_view) },
+                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&self.shadow_sampler) },
+                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(cube) },
+                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(lut) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(copy) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::Sampler(&self.linear_sampler) },
+            ],
+        })
+    }
+
+    /// Writes a camera slot's uniform, making the slot (or its bind group, when the environment
+    /// or the scene copy changed) first.
+    fn write_camera_slot(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, slot: usize, uniform: &[u8], bindings: (u64, u64)) {
         while self.cameras.len() <= slot {
             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("game_frame"),
@@ -882,18 +1178,18 @@ impl GameRenderer {
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("game_frame"),
-                layout: &self.frame_layout,
-                entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: buffer.as_entire_binding() },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&self.shadow_view) },
-                    wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&self.shadow_sampler) },
-                ],
-            });
-            self.cameras.push((buffer, group));
+            let group = self.frame_group(device, &buffer);
+            self.cameras.push((buffer, group, bindings));
         }
-        if let Some((buffer, _)) = self.cameras.get(slot) {
+        let stale = self.cameras.get(slot).is_some_and(|c| c.2 != bindings);
+        if stale && let Some(buffer) = self.cameras.get(slot).map(|c| c.0.clone()) {
+            let group = self.frame_group(device, &buffer);
+            if let Some(c) = self.cameras.get_mut(slot) {
+                c.1 = group;
+                c.2 = bindings;
+            }
+        }
+        if let Some((buffer, _, _)) = self.cameras.get(slot) {
             queue.write_buffer(buffer, 0, uniform);
         }
     }
@@ -926,7 +1222,28 @@ impl GameRenderer {
         self.meshes.retain(|_, m| !stale(m.last_used));
         self.materials.retain(|_, m| !stale(m.last_used));
         self.textures.retain(|_, t| !stale(t.last_used));
+        if self.env.as_ref().is_some_and(|e| stale(e.last_used)) {
+            self.env = None;
+            self.env_generation += 1;
+        }
     }
+}
+
+/// Whether the device makes a texture of `format` with `samples` and `usage` (wgpu-core checks
+/// synchronously; on the browser's WebGPU, whose core guarantees these formats, it is assumed).
+fn probe_format(device: &wgpu::Device, format: wgpu::TextureFormat, samples: u32, usage: wgpu::TextureUsages) -> bool {
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let _t = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("game_probe"),
+        size: wgpu::Extent3d { width: 4, height: 4, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: samples,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    });
+    popped(scope.pop()).is_none()
 }
 
 fn object_name(object: Option<ObjectId>) -> String {
@@ -934,7 +1251,7 @@ fn object_name(object: Option<ObjectId>) -> String {
 }
 
 /// Polls a popped error scope once: wgpu-core backends (native, WebGL2) report synchronously.
-fn popped(f: impl std::future::Future<Output = Option<wgpu::Error>>) -> Option<wgpu::Error> {
+pub(crate) fn popped(f: impl std::future::Future<Output = Option<wgpu::Error>>) -> Option<wgpu::Error> {
     let mut f = std::pin::pin!(f);
     match f.as_mut().poll(&mut std::task::Context::from_waker(std::task::Waker::noop())) {
         std::task::Poll::Ready(e) => e,
@@ -948,6 +1265,8 @@ fn begin_camera_pass<'e>(
     resolve: Option<&wgpu::TextureView>,
     clear: bool,
     depth: &wgpu::TextureView,
+    depth_load: bool,
+    depth_store: bool,
 ) -> wgpu::RenderPass<'e> {
     let load = if clear { wgpu::LoadOp::Clear(wgpu::Color::BLACK) } else { wgpu::LoadOp::Load };
     let attachments = [Some(wgpu::RenderPassColorAttachment {
@@ -961,7 +1280,10 @@ fn begin_camera_pass<'e>(
         color_attachments: &attachments,
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
             view: depth,
-            depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
+            depth_ops: Some(wgpu::Operations {
+                load: if depth_load { wgpu::LoadOp::Load } else { wgpu::LoadOp::Clear(0.0) },
+                store: if depth_store { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
+            }),
             stencil_ops: None,
         }),
         timestamp_writes: None,
@@ -1036,8 +1358,16 @@ fn sphere_visible(planes: &[[f32; 4]; 6], c: [f32; 3], r: f32) -> bool {
 /// Groups `order` into instanced draws, appending their instance data to `data`. Opaque
 /// (`sort`) instances are grouped by pipeline, material and mesh; blended ones keep their
 /// (back-to-front) order and only merge with their neighbour. `pipeline`: the target's format and
-/// sample count (`None` for the shadow pass, which groups by mesh alone).
-fn batch(resolved: &[Resolved], mut order: Vec<usize>, data: &mut Vec<u8>, pipeline: Option<(wgpu::TextureFormat, u32)>, sort: bool) -> Vec<Batch> {
+/// sample count (`None` for the shadow pass, which groups by mesh alone); `blend`: the pipelines
+/// blend (blended surfaces, and glass drawn without a scene copy).
+fn batch(
+    resolved: &[Resolved],
+    mut order: Vec<usize>,
+    data: &mut Vec<u8>,
+    pipeline: Option<(wgpu::TextureFormat, u32)>,
+    sort: bool,
+    blend: bool,
+) -> Vec<Batch> {
     let key = |r: &Resolved| (r.shader, r.double_sided, if pipeline.is_some() { r.material } else { 0 }, r.mesh, r.indices.start, r.indices.end);
     if sort {
         order.sort_by_key(|&i| resolved.get(i).map(key));
@@ -1061,13 +1391,7 @@ fn batch(resolved: &[Resolved], mut order: Vec<usize>, data: &mut Vec<u8>, pipel
             material: r.material,
             indices: r.indices.clone(),
             instances: at..at + 1,
-            pipeline: pipeline.map(|(format, samples)| PipelineKey {
-                shader: r.shader,
-                blend: r.blend,
-                double_sided: r.double_sided,
-                format,
-                samples,
-            }),
+            pipeline: pipeline.map(|(format, samples)| PipelineKey { shader: r.shader, blend, double_sided: r.double_sided, format, samples }),
         });
     }
     out
@@ -1127,7 +1451,19 @@ fn shadow_fit(light: &RenderLight, resolved: &[Resolved], camera: Option<&Render
     Some((math::mul(&proj, &view), radius))
 }
 
+/// What a camera's frame uniform says beyond the camera and lights.
+struct FrameExtras<'a> {
+    env: Option<&'a GpuEnvironment>,
+    /// Write linear HDR (the composite tone maps).
+    hdr_out: bool,
+    /// The scene copy's last mip, when glass can sample it.
+    copy_lod: Option<u32>,
+    /// The camera's viewport in 0..1 of the target.
+    viewport: [f32; 4],
+}
+
 /// The frame uniform for one camera (see `ScFrame` in the WGSL).
+#[allow(clippy::too_many_arguments)]
 fn frame_uniform(
     camera: &RenderCamera,
     view_proj: &Mat4,
@@ -1137,6 +1473,7 @@ fn frame_uniform(
     scene: &RenderScene,
     format: wgpu::TextureFormat,
     shadow_size: u32,
+    extras: &FrameExtras<'_>,
 ) -> Vec<u8> {
     let env = &scene.environment;
     let exposure = if env.exposure.is_finite() && env.exposure >= 0.0 { env.exposure } else { crate::scene::DAYLIGHT_EXPOSURE };
@@ -1205,6 +1542,33 @@ fn frame_uniform(
     let texel = 1.0 / shadow_size.max(1) as f32;
     // Bias: 1.5 texels in depth, and a normal offset of 1.5 texels of the fitted box in metres.
     push([if shadow.is_some() { 1.0 } else { 0.0 }, texel * 1.5, 2.0 * shadow_radius * texel * 1.5, texel]);
+    match extras.env {
+        Some(g) => {
+            let finite = |v: f32, d: f32| if v.is_finite() { v } else { d };
+            let last = g.mips.saturating_sub(1) as f32;
+            let intensity = finite(env.map_intensity, 1.0).clamp(0.0, 1000.0);
+            push([1.0, intensity, last, if g.rgbm { 1.0 } else { 0.0 }]);
+            let (s, c) = finite(env.map_rotation, 0.0).det_sin_cos();
+            let blur = finite(env.sky_blur, 0.0).clamp(0.0, 1.0) * last;
+            push([c, s, if env.map_as_sky { 1.0 } else { 0.0 }, blur]);
+            for k in g.sh {
+                push([k[0], k[1], k[2], 0.0]);
+            }
+        }
+        None => {
+            push([0.0; 4]);
+            push([1.0, 0.0, 0.0, 0.0]);
+            for _ in 0..9 {
+                push([0.0; 4]);
+            }
+        }
+    }
+    let (copy, lod) = match extras.copy_lod {
+        Some(l) => (1.0, l as f32),
+        None => (0.0, 0.0),
+    };
+    push([if extras.hdr_out { 1.0 } else { 0.0 }, copy, lod, 0.0]);
+    push(extras.viewport);
     for i in 0..MAX_LIGHTS {
         match lights.get(i) {
             Some((index, l)) => {

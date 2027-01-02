@@ -16,20 +16,25 @@
 
 extern crate solidcraft_game_core as game_core;
 
+pub mod environment;
+mod ibl;
 mod material;
 pub mod math;
 mod mesh;
 mod offscreen;
+mod post;
 mod renderer;
 mod scene;
 pub mod shader;
 
+pub use environment::EnvironmentMap;
+pub use ibl::HDR_FORMAT;
 pub use material::{AlphaMode, ColorSpace, CustomShader, MAX_CUSTOM_WGSL, MAX_TEXTURE_SIDE, RenderMaterial, RenderTexture, Wrap};
 pub use mesh::{MAX_MESH_VERTICES, RenderMesh, VERTEX_BYTES};
 pub use offscreen::{OFFSCREEN_FORMAT, Offscreen};
-pub use renderer::{DEPTH_FORMAT, FrameStats, GameRenderer, INSTANCE_BYTES, MAX_LIGHTS, RendererSettings, Target};
+pub use renderer::{AntiAliasing, DEPTH_FORMAT, FrameStats, GameRenderer, INSTANCE_BYTES, MAX_LIGHTS, RendererSettings, Target};
 pub use scene::{
-    DAYLIGHT_EXPOSURE, DrawInstance, Environment, Fog, RenderCamera, RenderLight, RenderScene, SceneAssets, Sky, Tonemap, build_render_scene,
+    Bloom, DAYLIGHT_EXPOSURE, DrawInstance, Environment, Fog, RenderCamera, RenderLight, RenderScene, SceneAssets, Sky, Tonemap, build_render_scene,
 };
 pub use shader::CUSTOM_SHADER_CONTRACT;
 

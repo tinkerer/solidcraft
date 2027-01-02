@@ -183,6 +183,21 @@ pub struct RenderMaterial {
     pub normal_texture: Option<Arc<RenderTexture>>,
     pub emissive_texture: Option<Arc<RenderTexture>>,
     pub custom: Option<CustomShader>,
+    /// How much light passes through (glass), 0..1. A transmissive surface shows the scene
+    /// behind it bent by `ior` over `thickness`, blurred by roughness, tinted by the base colour
+    /// and the attenuation; where the renderer has no scene copy (no float render targets) it is
+    /// blended over what is behind instead.
+    pub transmission: f32,
+    /// Index of refraction, 1 (air: no bending) to 3; glass is about 1.5.
+    pub ior: f32,
+    /// Metres the refracted ray travels inside (solid parts); 0..10.
+    pub thickness: f32,
+    /// A thin sheet (a window pane): light passes straight through, no bending.
+    pub thin_walled: bool,
+    /// Beer–Lambert absorption: white light takes this linear colour after `attenuation_distance`
+    /// metres inside (0: no absorption).
+    pub attenuation_color: [f32; 3],
+    pub attenuation_distance: f32,
 }
 
 impl Default for RenderMaterial {
@@ -205,6 +220,12 @@ impl Default for RenderMaterial {
             normal_texture: None,
             emissive_texture: None,
             custom: None,
+            transmission: 0.0,
+            ior: 1.5,
+            thickness: 0.05,
+            thin_walled: false,
+            attenuation_color: [1.0; 3],
+            attenuation_distance: 0.0,
         }
     }
 }
@@ -213,6 +234,46 @@ impl RenderMaterial {
     /// A plain surface of one linear colour.
     pub fn color(base_color: [f32; 4], metallic: f32, roughness: f32) -> Self {
         RenderMaterial { base_color, metallic, roughness, ..RenderMaterial::default() }
+    }
+
+    /// Clear glass: fully transmissive, IOR 1.5, lightly tinted green-blue through its
+    /// thickness (CAD `Glass` materials and `Glass - …` appearances draw with it by default).
+    pub fn glass() -> Self {
+        RenderMaterial {
+            name: "Glass".into(),
+            base_color: [1.0; 4],
+            roughness: 0.02,
+            transmission: 1.0,
+            ior: 1.5,
+            thickness: 0.1,
+            attenuation_color: [0.85, 0.95, 0.93],
+            attenuation_distance: 0.5,
+            double_sided: false,
+            ..RenderMaterial::default()
+        }
+    }
+
+    /// Whether a CAD material or appearance name means glass (`Glass`, `Glass - Clear`,
+    /// `Tempered glass`).
+    pub fn is_glass_name(name: &str) -> bool {
+        name.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.eq_ignore_ascii_case("glass"))
+    }
+
+    /// The transmission parameters as the shader reads them: transmission, IOR, thickness and
+    /// thin-walled, then the attenuation colour and distance, each clamped to its range.
+    pub(crate) fn transmission_params(&self) -> ([f32; 4], [f32; 4]) {
+        let finite = |v: f32, d: f32| if v.is_finite() { v } else { d };
+        let t = finite(self.transmission, 0.0).clamp(0.0, 1.0);
+        let ior = finite(self.ior, 1.5).clamp(1.0, 3.0);
+        let thickness = finite(self.thickness, 0.0).clamp(0.0, 10.0);
+        let c = self.attenuation_color.map(|v| finite(v, 1.0).clamp(0.0, 1.0));
+        let d = finite(self.attenuation_distance, 0.0).clamp(0.0, 1.0e6);
+        ([t, ior, thickness, f32::from(u8::from(self.thin_walled))], [c[0], c[1], c[2], d])
+    }
+
+    /// Whether it refracts the scene behind it (drawn after the opaque objects and the scene copy).
+    pub fn is_transmissive(&self) -> bool {
+        !self.unlit && self.transmission_params().0[0] > 0.0
     }
 
     /// The material's uniform block as the shaders read it (see `Material` in the WGSL).
@@ -224,7 +285,7 @@ impl RenderMaterial {
             AlphaMode::Blend => (2.0, 0.0),
         };
         let params = self.custom.as_ref().map(|c| c.params).unwrap_or_default();
-        let mut w = Vec::with_capacity(160);
+        let mut w = Vec::with_capacity(176);
         let mut push = |v: [f32; 4]| {
             for x in v {
                 w.extend_from_slice(&finite(x, 0.0).to_le_bytes());
@@ -240,6 +301,9 @@ impl RenderMaterial {
         for p in params {
             push(p);
         }
+        let (transmission, attenuation) = self.transmission_params();
+        push(transmission);
+        push(attenuation);
         w
     }
 
