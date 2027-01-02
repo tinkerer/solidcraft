@@ -10,6 +10,10 @@
 //! has no colour map, their first colour texture); the game renderer's custom-shader contract
 //! is a different function signature, so they are reported. A material's UV mapping fills the
 //! UVs of meshes baked without them ([`uv_mappings`]).
+//!
+//! A part whose design gives it a look of its own carries it as `BakedPart::appearance`, and the
+//! build writes it as a material file (`materials/cad-….json`, images under
+//! `materials/textures/`): a part with no material component is drawn with it ([`part_material`]).
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -167,8 +171,16 @@ pub fn referenced_ids(bundle: &Bundle) -> Vec<String> {
     }
     for (_, model) in bundle.models() {
         ids.extend(model.parts.iter().filter_map(|p| p.cad_material.clone()));
+        ids.extend(model.parts.iter().filter_map(|p| p.appearance.as_ref().map(|a| a.material.clone())));
     }
     ids.into_iter().collect()
+}
+
+/// The material a part is drawn with: the game's own (`authored`, the object's material
+/// component) wins; else the game material the build made of the part's look in its design
+/// (`BakedPart::appearance`); else the one named as its CAD material.
+pub fn part_material<'a>(authored: Option<&'a str>, part: &'a game_core::BakedPart) -> Option<&'a str> {
+    authored.or(part.appearance.as_ref().map(|a| a.material.as_str())).or(part.cad_material.as_deref())
 }
 
 /// The game's material definitions by id: its `materials/*.json` files, then the starter
@@ -194,8 +206,9 @@ pub fn definitions(bundle: &Bundle, warnings: &mut Vec<String>) -> BTreeMap<Stri
     out
 }
 
-/// How each material that has one wants its meshes' UVs filled (the build step does not fill
-/// them yet, so the player does when it prepares a mesh that has none).
+/// How each material that has one wants its meshes' UVs filled (the build step leaves meshes
+/// without UVs, so the player fills them when it prepares a mesh, from the material the part is
+/// drawn with: see [`part_material`]).
 pub fn uv_mappings(bundle: &Bundle) -> BTreeMap<String, UvMapping> {
     definitions(bundle, &mut Vec::new()).into_iter().filter_map(|(id, m)| Some((id, m.uv?))).collect()
 }

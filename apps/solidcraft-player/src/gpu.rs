@@ -15,7 +15,7 @@ use game_render::{GameRenderer, RenderCamera, RenderLight, RendererSettings, Sce
 use crate::PlayerError;
 use crate::bundle::Bundle;
 use crate::frame::FrameScene;
-use crate::materials::{game_materials, uv_mappings};
+use crate::materials::{game_materials, part_material, uv_mappings};
 use crate::player::Player;
 use crate::renderer::{RenderStats, RenderTarget, Renderer};
 
@@ -33,8 +33,9 @@ pub struct PbrRenderer {
 
 /// The designs the game's objects name, each with the bundle's baked model for it. A part baked
 /// without UVs gets them from the UV mapping of the material it is drawn with (the first object's
-/// material component for that design, else the part's CAD material), so textures land on it.
-fn prepare_assets(bundle: &Bundle, warnings: &mut Vec<String>) -> SceneAssets {
+/// material component for that design, else the part's baked look, else its CAD material: see
+/// [`part_material`]), so textures land on it.
+pub fn prepare_assets(bundle: &Bundle, warnings: &mut Vec<String>) -> SceneAssets {
     let mut assets = SceneAssets::new();
     let objects = bundle.game.scenes.iter().flat_map(|s| s.objects.iter()).chain(bundle.game.prefabs.iter().flat_map(|p| p.objects.iter()));
     // design -> the material id its first object names, if any
@@ -61,8 +62,8 @@ fn prepare_assets(bundle: &Bundle, warnings: &mut Vec<String>) -> SceneAssets {
             if !part.mesh.uvs.is_empty() {
                 continue;
             }
-            let id = material.as_ref().or(part.cad_material.as_ref());
-            if let Some(mapping) = id.and_then(|id| mappings.get(id))
+            let id = part_material(material.as_deref(), part).map(str::to_owned);
+            if let Some(mapping) = id.and_then(|id| mappings.get(&id))
                 && let Err(e) = apply_uv_mapping(&mut part.mesh, mapping)
             {
                 warnings.push(format!("{design} {}: UVs: {e}", part.path));

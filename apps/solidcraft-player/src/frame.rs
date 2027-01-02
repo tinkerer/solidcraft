@@ -79,7 +79,16 @@ impl FrameScene {
                             }
                             continue;
                         };
+                        let authored = o.component("material").is_some();
                         for (i, part) in bundle.parts_for(cad) {
+                            // The game's own material wins; else the part's look in its design.
+                            let color = match (&part.appearance, authored) {
+                                (Some(a), false) => {
+                                    let [r, g, b] = a.color.map(|c| f32::from(c) / 255.0);
+                                    [r, g, b, a.opacity as f32]
+                                }
+                                _ => color,
+                            };
                             draws.push(Draw { object: o.id, model: key.to_owned(), part: i, transform: t.mul(&part.transform), color });
                         }
                     }

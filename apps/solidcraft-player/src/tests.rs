@@ -727,3 +727,74 @@ fn renderer_choice_and_headless_options() {
     assert_eq!(o.renderer, RendererChoice::Flat);
     assert!(Options::parse(&["--renderer".into(), "nope".into()]).is_err());
 }
+
+#[test]
+fn a_parts_baked_look_is_drawn_unless_the_game_gives_a_material() {
+    use crate::materials::{game_materials, part_material, referenced_ids};
+    // A board whose design gives it a textured look, as game build bakes it.
+    let mut board = cube_model();
+    board.design = "models/board.sc".into();
+    board.parts[0].appearance = Some(game_core::BakedAppearance {
+        material: "cad-0011223344556677".into(),
+        name: "Steel - Satin PBR".into(),
+        color: [158, 164, 172],
+        opacity: 1.0,
+        metallic: Some(1.0),
+        roughness: Some(0.4),
+        maps: vec![game_core::BakedTextureMap { role: "base_color".into(), path: "materials/textures/00aa.png".into(), sha256: "00aa".into() }],
+        mapping: Some(game_core::BakedPlanarMapping { origin: [0.0; 3], u: [0.5, 0.0, 0.0], v: [0.0, 0.5, 0.0], flip_v: false }),
+        normal_strength: 1.0,
+        ..Default::default()
+    });
+    let mut game = demo_game();
+    let design = |d: &str| Component::CadModel(CadModel { design: d.into(), ..CadModel::default() });
+    game.scenes[0].add(GameObject::new(ObjectId(80), "Plain").with(design("models/board.sc"))).unwrap();
+    game.scenes[0]
+        .add(
+            GameObject::new(ObjectId(81), "Authored")
+                .with(design("models/board.sc"))
+                .with(Component::Material(game_core::MaterialRef { id: "#ff0000".into(), face_overrides: vec![] })),
+        )
+        .unwrap();
+    let mut b = Bundle::new(game, vec![cube_model(), board.clone()], "test").unwrap();
+    let material = json!({
+        "id": "cad-0011223344556677", "name": "Steel - Satin PBR", "cad_material": "Aluminium",
+        "surface": {"base_color": [1.0, 1.0, 1.0, 1.0], "base_color_map": "base_color", "metallic": 1.0, "roughness": 0.4},
+        "textures": {"base_color": {"source": {"kind": "file", "path": "materials/textures/00aa.png"}}},
+        "uv": {"projection": {"type": "planar", "origin": [0, 0, 0], "u_axis": [0.5, 0, 0], "v_axis": [0, 0.5, 0]}}
+    });
+    b.files.insert("materials/cad-0011223344556677.json".into(), material.to_string().into_bytes());
+    let mut png_bytes = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, 1, 1);
+        enc.set_color(png::ColorType::Rgba);
+        let mut w = enc.write_header().unwrap();
+        w.write_image_data(&[10, 20, 30, 255]).unwrap();
+    }
+    b.files.insert("materials/textures/00aa.png".into(), png_bytes);
+
+    assert!(referenced_ids(&b).iter().any(|i| i == "cad-0011223344556677"));
+    let part = &board.parts[0];
+    assert_eq!(part_material(None, part), Some("cad-0011223344556677"));
+    assert_eq!(part_material(Some("#ff0000"), part), Some("#ff0000"), "the game's own material wins");
+    assert_eq!(part_material(None, &cube_model().parts[0]), Some("Aluminium"), "no look: the CAD material, as before");
+    let mut warnings = Vec::new();
+    let m = game_materials(&b, &mut warnings);
+    let look = &m["cad-0011223344556677"];
+    assert!(look.base_color_texture.as_ref().is_some_and(|t| t.rgba8 == [10, 20, 30, 255]), "{warnings:?}");
+    assert!((look.metallic - 1.0).abs() < 1e-6 && (look.roughness - 0.4).abs() < 1e-6);
+
+    // The PBR renderer's scene: the plain board takes its look, the authored one its own material.
+    let assets = crate::gpu::prepare_assets(&b, &mut warnings);
+    let (scene, _) = game_render::build_render_scene(&b.game.scenes[0], &assets, 0.0);
+    let drawn = |id: u64| scene.instances.iter().find(|i| i.object == Some(ObjectId(id))).map(|i| i.material.name.clone());
+    assert_eq!(drawn(80).as_deref(), Some("cad-0011223344556677"));
+    assert_eq!(drawn(81).as_deref(), Some("#ff0000"));
+    assert_eq!(drawn(4).as_deref(), Some("#e0803a"), "the demo cube keeps its colour");
+
+    // The flat renderer: the look's colour for the plain board, the game's for the authored one.
+    let frame = FrameScene::extract(&b.game.scenes[0], &b);
+    let color = |id: u64| frame.draws.iter().find(|d| d.object == ObjectId(id)).map(|d| d.color);
+    assert_eq!(color(80), Some([158.0 / 255.0, 164.0 / 255.0, 172.0 / 255.0, 1.0]));
+    assert_eq!(color(81), Some([1.0, 0.0, 0.0, 1.0]));
+}

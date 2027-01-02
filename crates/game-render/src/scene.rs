@@ -225,6 +225,8 @@ struct PreparedPart {
     path: String,
     transform: Transform,
     mesh: Arc<RenderMesh>,
+    /// The game material made of the part's look in its design (see `BakedPart::appearance`).
+    appearance_material: Option<String>,
     cad_material: Option<String>,
 }
 
@@ -253,6 +255,7 @@ impl SceneAssets {
                 path: p.path.clone(),
                 transform: p.transform,
                 mesh: Arc::new(RenderMesh::from_baked(&p.mesh)?),
+                appearance_material: p.appearance.as_ref().map(|a| a.material.clone()),
                 cad_material: p.cad_material.clone(),
             });
         }
@@ -262,11 +265,14 @@ impl SceneAssets {
 
     /// Adds a mesh as a one-part design (primitives, generated terrain).
     pub fn add_mesh(&mut self, design: &str, mesh: Arc<RenderMesh>) {
-        self.models.insert(design.to_owned(), vec![PreparedPart { path: String::new(), transform: Transform::IDENTITY, mesh, cad_material: None }]);
+        self.models.insert(
+            design.to_owned(),
+            vec![PreparedPart { path: String::new(), transform: Transform::IDENTITY, mesh, appearance_material: None, cad_material: None }],
+        );
     }
 
-    /// Adds (or replaces) a material by id. A CAD material name can be an id too: a part with
-    /// no material component uses the material named as its CAD material.
+    /// Adds (or replaces) a material by id. A part with no material component uses the material
+    /// its baked look names (`BakedPart::appearance`), else the one named as its CAD material.
     pub fn add_material(&mut self, id: &str, material: Arc<RenderMaterial>) {
         self.materials.insert(id.to_owned(), material);
     }
@@ -314,9 +320,13 @@ pub fn build_render_scene(scene: &Scene, assets: &SceneAssets, time: f32) -> (Re
                                 warnings.push(format!("{}: no material {:?}", object.name, m.id));
                                 default_material.clone()
                             }),
-                            None => {
-                                part.cad_material.as_ref().and_then(|n| assets.materials.get(n)).cloned().unwrap_or_else(|| default_material.clone())
-                            }
+                            // No material of the game's own: the part's look in its design, else
+                            // the material named as its CAD material.
+                            None => [&part.appearance_material, &part.cad_material]
+                                .into_iter()
+                                .find_map(|n| n.as_ref().and_then(|n| assets.materials.get(n)))
+                                .cloned()
+                                .unwrap_or_else(|| default_material.clone()),
                         };
                         let overrides: Vec<(Range<u32>, Arc<RenderMaterial>)> = material_ref
                             .map(|m| {
