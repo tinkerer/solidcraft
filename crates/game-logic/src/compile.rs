@@ -61,7 +61,12 @@ pub(crate) enum Trigger {
     Collision,
     Overlap,
     Message(String),
-    Timer { seconds: f64, repeat: bool },
+    Timer {
+        seconds: f64,
+        repeat: bool,
+    },
+    /// A control on this object was used; empty: any control.
+    Use(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -500,6 +505,7 @@ fn emit(
                         Op::OnCollision => Trigger::Collision,
                         Op::OnTrigger => Trigger::Overlap,
                         Op::OnMessage => Trigger::Message(text("name")),
+                        Op::OnUse => Trigger::Use(text("control")),
                         Op::OnTimer => Trigger::Timer {
                             seconds: n.values.get("seconds").map_or(1.0, Value::as_number),
                             repeat: n.values.get("repeat").is_none_or(Value::as_bool),

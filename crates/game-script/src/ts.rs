@@ -222,6 +222,17 @@ fn profile(host: &Arc<Mutex<HostState>>, limits: TsLimits) -> TsProfile {
             let v = a.get(1).cloned().unwrap_or(Json::Null);
             with_ctx(h, |c| c.set_component(id, v).map(|()| Json::Null).map_err(failed))
         }),
+        ("__game.control", |h, a| {
+            let id = id_arg(a, 0, "control")?;
+            let name = str_arg(a, 1, "control")?;
+            with_ctx(h, |c| Ok(solidcraft_game_core::usable::control_value(&*c.world, id, name).map_or(Json::Null, |v| json!(v))))
+        }),
+        ("__game.setControl", |h, a| {
+            let id = id_arg(a, 0, "setControl")?;
+            let name = str_arg(a, 1, "setControl")?;
+            let v = a.get(2).and_then(Json::as_f64).ok_or_else(|| HostError::failed("setControl: expected a number"))?;
+            with_ctx(h, |c| solidcraft_game_core::usable::set_control_value(c.world, id, name, v).map(|v| json!(v)).map_err(failed))
+        }),
         ("__game.getProperty", |h, a| {
             let id = id_arg(a, 0, "getProperty")?;
             let index = a.get(1).and_then(Json::as_u64).map(|i| i as usize);

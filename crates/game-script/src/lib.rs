@@ -3,7 +3,7 @@
 //! Part of SolidCraft's game engine: see GameEngine.md and docs/game-engine/wiki/scripting.md.
 //!
 //! - A **TypeScript behaviour** is a module in the game's `scripts/` folder that exports hooks
-//!   (`onStart`, `onStep`, `onCollision`, `onTrigger`, `onMessage`). It runs on craft-script's
+//!   (`onStart`, `onStep`, `onCollision`, `onTrigger`, `onMessage`, `onUse`). It runs on craft-script's
 //!   sandboxed QuickJS-NG runtime, with per-step operation, memory, stack and wall-time limits, and
 //!   calls the API declared in [`GAME_D_TS`] (`world`, `input`, `physics`, `time`, `random`).
 //! - A **Rust behaviour** implements [`Behaviour`] and is registered by name in a

@@ -33,6 +33,10 @@ pub trait Behaviour: Send {
     fn on_message(&mut self, _ctx: &mut BehaviourCtx<'_>, _name: &str, _data: &Json, _from: Option<ObjectId>) -> Result<(), GameError> {
         Ok(())
     }
+    /// One of this object's controls was used in the player: its id and new value.
+    fn on_use(&mut self, _ctx: &mut BehaviourCtx<'_>, _control: &str, _value: f64) -> Result<(), GameError> {
+        Ok(())
+    }
 }
 
 /// Makes a behaviour from its component's properties.

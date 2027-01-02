@@ -58,6 +58,13 @@ interface GameObject {
   /** Sets a behaviour property on the first behaviour that has it (or the first behaviour). */
   setProperty(name: string, value: Json): void;
   hasTag(tag: string): boolean;
+  /**
+   * The current value of one of the object's controls (its `usable` component: buttons 1,
+   * toggles 0 or 1, sliders and jogs their value, choices the option's index), or undefined.
+   */
+  control(name: string): number | undefined;
+  /** Sets a control's value (fitted to its range) without sending a use event; returns it. */
+  setControl(name: string, value: number): number;
   /** Sends this object a message: its behaviours' `onMessage` runs next step. */
   send(name: string, data?: Json): void;
   /** Removes the object and its children at the end of the step. */
@@ -142,4 +149,11 @@ interface BehaviourHooks {
   onTrigger?(self: Self, other: GameObject): void;
   /** A message sent to everyone or to this object. `from` is the sender, when an object sent it. */
   onMessage?(self: Self, name: string, data: Json, from: GameObject | null): void;
+  /**
+   * Someone used one of this object's controls in the player (a button, toggle, slider, jog or
+   * choice of its `usable` component). `value` is the control's new value; `data` is the whole
+   * use event `{object, control, value, kind}`. The same event also reaches every behaviour as
+   * the message "use".
+   */
+  onUse?(self: Self, control: string, value: number, data: Json): void;
 }

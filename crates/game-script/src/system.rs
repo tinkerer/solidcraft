@@ -7,7 +7,7 @@ use craft_script::ts::TsLimits;
 use craft_script::{Run, ScriptError};
 use serde::Serialize;
 use serde_json::{Map, Value as Json, json};
-use solidcraft_game_core::{BehaviourSource, Component, GameError, GameEvent, ObjectId, ScriptLanguage, System, World};
+use solidcraft_game_core::{BehaviourSource, Component, GameError, GameEvent, ObjectId, ScriptLanguage, System, UseEvent, World};
 
 use crate::api::{BehaviourCtx, ERROR_MESSAGE, Letter, Shared, is_engine_message};
 use crate::module::{BehaviourModule, ModuleError};
@@ -55,9 +55,24 @@ impl std::fmt::Display for BehaviourError {
 /// Something that happened to one object since its behaviours last ran.
 #[derive(Debug, Clone, PartialEq)]
 enum Happening {
-    Collision { other: ObjectId, impulse: f64 },
-    Trigger { other: ObjectId },
-    Message { name: String, data: Json, from: Option<ObjectId> },
+    Collision {
+        other: ObjectId,
+        impulse: f64,
+    },
+    Trigger {
+        other: ObjectId,
+    },
+    Message {
+        name: String,
+        data: Json,
+        from: Option<ObjectId>,
+    },
+    /// One of this object's controls was used in the player (`game_core::usable`).
+    Use {
+        control: String,
+        value: f64,
+        data: Json,
+    },
 }
 
 impl Happening {
@@ -66,6 +81,7 @@ impl Happening {
             Happening::Collision { other, impulse } => json!({"kind": "collision", "other": other.0, "impulse": impulse}),
             Happening::Trigger { other } => json!({"kind": "trigger", "other": other.0}),
             Happening::Message { name, data, from } => json!({"kind": "message", "name": name, "data": data, "from": from.map(|f| f.0)}),
+            Happening::Use { control, value, data } => json!({"kind": "use", "control": control, "value": value, "data": data}),
         }
     }
 }
@@ -265,6 +281,14 @@ impl ScriptSystem {
                 }
                 _ => {}
             }
+            // A used control reaches its own object's behaviours as `onUse` too.
+            if let Some(u) = UseEvent::from_event(e) {
+                let data = match e {
+                    GameEvent::Message { data, .. } => data.clone(),
+                    _ => Json::Null,
+                };
+                give(ObjectId(u.object), Happening::Use { control: u.control, value: u.value, data });
+            }
         }
         for l in std::mem::take(&mut self.inbox) {
             give(l.to, Happening::Message { name: l.name, data: l.data, from: l.from });
@@ -339,6 +363,7 @@ impl ScriptSystem {
                 Happening::Collision { other, impulse } => hook("on_collision", &mut |b, c| b.on_collision(c, *other, *impulse)),
                 Happening::Trigger { other } => hook("on_trigger", &mut |b, c| b.on_trigger(c, *other)),
                 Happening::Message { name, data, from } => hook("on_message", &mut |b, c| b.on_message(c, name, data, *from)),
+                Happening::Use { control, value, .. } => hook("on_use", &mut |b, c| b.on_use(c, control, *value)),
             }
         }
         hook("on_step", &mut |b, c| b.on_step(c, dt));

@@ -258,6 +258,16 @@ impl<'a> BehaviourCtx<'a> {
     }
 
     /// An input action's value this step, -1..1.
+    /// A control's current value on an object (its `usable` component), if it has that control.
+    pub fn control(&self, id: ObjectId, name: &str) -> Option<f64> {
+        solidcraft_game_core::usable::control_value(&*self.world, id, name)
+    }
+
+    /// Sets a control's value without sending a use event; returns the value as stored.
+    pub fn set_control(&mut self, id: ObjectId, name: &str, value: f64) -> Result<f64, GameError> {
+        solidcraft_game_core::usable::set_control_value(self.world, id, name, value)
+    }
+
     pub fn action(&self, name: &str) -> f64 {
         self.world.input.action(&self.world.game.input, name)
     }

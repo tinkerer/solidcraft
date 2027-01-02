@@ -61,6 +61,13 @@
     hasTag(tag: string): boolean {
       return this.tags.indexOf(tag) >= 0;
     }
+    control(name: string): number | undefined {
+      const v = h.control(this.id, name);
+      return v === null ? undefined : v;
+    }
+    setControl(name: string, value: number): number {
+      return h.setControl(this.id, name, value);
+    }
     send(name: string, data?: any): void {
       h.send(current, name, data === undefined ? null : data, this.id);
     }
@@ -151,6 +158,7 @@
         if (ev.kind === "collision") call("onCollision", [self, new GameObject(ev.other), ev.impulse]);
         else if (ev.kind === "trigger") call("onTrigger", [self, new GameObject(ev.other)]);
         else if (ev.kind === "message") call("onMessage", [self, ev.name, ev.data, handle(ev.from)]);
+        else if (ev.kind === "use") call("onUse", [self, ev.control, ev.value, ev.data]);
       }
       call("onStep", [self, f.dt]);
       let state: any = null;

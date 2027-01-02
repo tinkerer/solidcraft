@@ -14,7 +14,7 @@ use oxc_parser::Parser;
 use oxc_span::SourceType;
 
 /// The hooks a behaviour module may export, in the order the driver calls them in a step.
-pub const HOOKS: &[&str] = &["onStart", "onCollision", "onTrigger", "onMessage", "onStep"];
+pub const HOOKS: &[&str] = &["onStart", "onCollision", "onTrigger", "onMessage", "onUse", "onStep"];
 
 /// Why a module was refused before it ran: where, and what to write instead.
 #[derive(Debug, Clone, PartialEq, Eq)]

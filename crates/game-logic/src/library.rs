@@ -37,6 +37,7 @@ pub(crate) enum Op {
     OnTrigger,
     OnMessage,
     OnTimer,
+    OnUse,
     Branch,
     Sequence,
     ForEachTagged,
@@ -81,6 +82,7 @@ pub(crate) enum Op {
     Despawn,
     GetProperty,
     SetProperty,
+    ControlValue,
     ActionValue,
     SendMessage,
     ApplyImpulse,
@@ -323,6 +325,13 @@ fn build() -> Vec<NodeDescriptor> {
             .default(Value::Bool(true))
             .output("count", "Times run", Number)
             .done(),
+        node(OnUse, "event.use", C::Events, "When used", "Runs when someone uses one of this object's controls in the player (a button, toggle, slider, jog or choice of its usable component), with the control's id and new value. Leave Control empty for any control.")
+            .event()
+            .input("control", "Control", Text)
+            .constant()
+            .output("used", "Control", Text)
+            .output("value", "Value", Number)
+            .done(),
         // flow
         node(Branch, "flow.branch", C::Flow, "If", "Carries on along Yes when the condition holds, otherwise along No.")
             .flow_in("in", "")
@@ -534,6 +543,12 @@ fn build() -> Vec<NodeDescriptor> {
             .input("name", "Property", Text)
             .required()
             .output("value", "", Any)
+            .done(),
+        node(ControlValue, "object.control", C::Objects, "Control value", "The current value of one of the object's controls (its usable component): a button 1 while used, a toggle 0 or 1, a slider or jog its value, a choice the option's index.")
+            .target()
+            .input("name", "Control", Text)
+            .required()
+            .output("value", "", Number)
             .done(),
         node(SetProperty, "object.set_property", C::Objects, "Set behaviour property", "Changes a property of the object's behaviours.")
             .flow_in("in", "")

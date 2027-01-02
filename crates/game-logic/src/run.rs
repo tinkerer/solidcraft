@@ -2,7 +2,9 @@
 //! them, as a [`System`] of the game world.
 use std::collections::{BTreeMap, BTreeSet};
 
-use solidcraft_game_core::{Behaviour, BehaviourSource, Component, GameError, GameEvent, MAX_COMPONENTS, ObjectId, System, Transform, Vec3, World};
+use solidcraft_game_core::{
+    Behaviour, BehaviourSource, Component, GameError, GameEvent, MAX_COMPONENTS, ObjectId, System, Transform, UseEvent, Vec3, World,
+};
 
 use crate::compile::{Instr, Src, Trigger};
 use crate::library::{COMPARE_TESTS, Op};
@@ -400,7 +402,7 @@ impl Runner<'_> {
                         self.fire(e.pc, &[Value::Number(count)]);
                     }
                 }
-                Trigger::Start | Trigger::Collision | Trigger::Overlap | Trigger::Message(_) => {}
+                Trigger::Start | Trigger::Collision | Trigger::Overlap | Trigger::Message(_) | Trigger::Use(_) => {}
             }
         }
         for ev in events {
@@ -416,6 +418,14 @@ impl Runner<'_> {
                     }
                     (Trigger::Message(name), GameEvent::Message { name: n, from, data }) if name == n => {
                         self.fire(e.pc, &[Value::Object(*from), Value::from_json(data)]);
+                    }
+                    (Trigger::Use(control), GameEvent::Message { .. }) => {
+                        if let Some(u) = UseEvent::from_event(ev)
+                            && ObjectId(u.object) == me
+                            && (control.is_empty() || *control == u.control)
+                        {
+                            self.fire(e.pc, &[Value::Text(u.control), Value::Number(finite(u.value))]);
+                        }
                     }
                     _ => {}
                 }
@@ -693,6 +703,11 @@ impl Runner<'_> {
                 });
                 vec![v.unwrap_or_default()]
             }
+            Op::ControlValue => {
+                let name = self.text(i, 1);
+                let v = self.obj(i, 0).and_then(|id| solidcraft_game_core::usable::control_value(&*self.world, id, &name));
+                vec![n(finite(v.unwrap_or(0.0)))]
+            }
             Op::ActionValue => {
                 let name = self.text(i, 0);
                 let v = finite(self.world.input.action(&self.world.game.input, &name));
@@ -720,9 +735,15 @@ impl Runner<'_> {
         let then = exit(0);
         let node = i.node;
         match i.op {
-            Op::OnStart | Op::OnStep | Op::OnActionPressed | Op::OnKeyPressed | Op::OnCollision | Op::OnTrigger | Op::OnMessage | Op::OnTimer => {
-                Ok(then)
-            }
+            Op::OnStart
+            | Op::OnStep
+            | Op::OnActionPressed
+            | Op::OnKeyPressed
+            | Op::OnCollision
+            | Op::OnTrigger
+            | Op::OnMessage
+            | Op::OnTimer
+            | Op::OnUse => Ok(then),
             Op::Branch => Ok(if self.flag(i, 0) { exit(0) } else { exit(1) }),
             Op::Sequence => self.resume(Cont { pc, next: 0, limit: 0, items: Vec::new() }, stack),
             Op::Repeat => {
