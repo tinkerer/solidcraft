@@ -1,0 +1,11 @@
+{
+  "id": "polished-steel",
+  "name": "Polished steel",
+  "description": "Polished steel (render showcase).",
+  "surface": {
+    "base_color": "#d9dbde",
+    "metallic": 1.0,
+    "roughness": 0.06
+  },
+  "cad_material": "Steel"
+}

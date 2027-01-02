@@ -1,0 +1,31 @@
+{
+ "title": "Brushed aluminium block",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 340,
+    "width": 340,
+    "height": 340,
+    "operation": "new",
+    "center": [
+     0,
+     0,
+     170
+    ],
+    "body_name": "Block",
+    "name": "Block"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Block"
+    ],
+    "material": "Aluminum"
+   }
+  }
+ ]
+}

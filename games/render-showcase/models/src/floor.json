@@ -1,0 +1,38 @@
+{
+ "title": "Floor",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 6000,
+    "width": 4000,
+    "height": 20,
+    "operation": "new",
+    "center": [
+     0,
+     0,
+     -10
+    ],
+    "body_name": "Floor",
+    "name": "Floor"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Floor"
+    ],
+    "material": "Concrete"
+   }
+  }
+ ]
+}

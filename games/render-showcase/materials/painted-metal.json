@@ -1,0 +1,12 @@
+{
+  "id": "painted-metal",
+  "name": "Red painted metal",
+  "description": "Red painted metal (render showcase).",
+  "surface": {
+    "base_color": "#b3261e",
+    "metallic": 0.0,
+    "roughness": 0.3,
+    "clearcoat": 0.8
+  },
+  "cad_material": "Steel"
+}

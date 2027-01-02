@@ -1,0 +1,11 @@
+{
+  "id": "rubber",
+  "name": "Black rubber",
+  "description": "Black rubber (render showcase).",
+  "surface": {
+    "base_color": "#1d1d1f",
+    "metallic": 0.0,
+    "roughness": 0.92
+  },
+  "cad_material": "Rubber"
+}

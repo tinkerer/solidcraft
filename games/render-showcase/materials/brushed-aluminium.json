@@ -1,0 +1,37 @@
+{
+  "id": "brushed-aluminium",
+  "name": "Brushed aluminium",
+  "description": "Brushed aluminium (render showcase).",
+  "surface": {
+    "base_color": "#ffffff",
+    "base_color_map": "brushed",
+    "metallic": 1.0,
+    "roughness": 0.32
+  },
+  "cad_material": "Aluminum",
+  "textures": {
+    "brushed": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "brushed_metal",
+          "base": "#e4e6e9",
+          "streaks": 0.6,
+          "seed": 7
+        },
+        "size": 512
+      }
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "box",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": 0.4
+    }
+  }
+}

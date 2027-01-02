@@ -1,0 +1,98 @@
+{
+ "title": "Thin rods",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 8,
+    "height": 1100,
+    "base": [
+     0,
+     0,
+     0
+    ],
+    "axis": [
+     -0.479,
+     0,
+     0.878
+    ],
+    "operation": "new",
+    "body_name": "Rod0",
+    "name": "Rod0"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 8,
+    "height": 1100,
+    "base": [
+     90,
+     0,
+     0
+    ],
+    "axis": [
+     -0.199,
+     0,
+     0.98
+    ],
+    "operation": "new",
+    "body_name": "Rod1",
+    "name": "Rod1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 8,
+    "height": 1100,
+    "base": [
+     180,
+     0,
+     0
+    ],
+    "axis": [
+     0.149,
+     0,
+     0.989
+    ],
+    "operation": "new",
+    "body_name": "Rod2",
+    "name": "Rod2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 8,
+    "height": 1100,
+    "base": [
+     270,
+     0,
+     0
+    ],
+    "axis": [
+     0.435,
+     0,
+     0.9
+    ],
+    "operation": "new",
+    "body_name": "Rod3",
+    "name": "Rod3"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Rod0",
+     "Rod1",
+     "Rod2",
+     "Rod3"
+    ],
+    "material": "Steel"
+   }
+  }
+ ]
+}

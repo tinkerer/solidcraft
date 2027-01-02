@@ -1,0 +1,15 @@
+{
+  "id": "indicator",
+  "name": "Green indicator",
+  "description": "Green indicator (render showcase).",
+  "surface": {
+    "base_color": "#0c2a10",
+    "roughness": 0.2,
+    "emission": [
+      0.25,
+      1.0,
+      0.35
+    ],
+    "emission_strength": 10.0
+  }
+}

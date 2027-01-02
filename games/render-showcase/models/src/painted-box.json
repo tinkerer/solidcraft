@@ -1,0 +1,31 @@
+{
+ "title": "Painted metal box",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 380,
+    "width": 260,
+    "height": 300,
+    "operation": "new",
+    "center": [
+     0,
+     0,
+     150
+    ],
+    "body_name": "Box",
+    "name": "Box"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Box"
+    ],
+    "material": "Steel"
+   }
+  }
+ ]
+}

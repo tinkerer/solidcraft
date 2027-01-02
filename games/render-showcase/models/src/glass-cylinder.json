@@ -1,0 +1,35 @@
+{
+ "title": "Glass cylinder",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 360,
+    "height": 520,
+    "base": [
+     0,
+     0,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Glass",
+    "name": "Glass"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Glass"
+    ],
+    "material": "Glass"
+   }
+  }
+ ]
+}

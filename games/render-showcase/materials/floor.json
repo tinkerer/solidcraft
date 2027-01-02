@@ -1,0 +1,10 @@
+{
+  "id": "floor",
+  "name": "Dark floor",
+  "description": "Dark floor (render showcase).",
+  "surface": {
+    "base_color": "#3a3b3e",
+    "roughness": 0.55
+  },
+  "cad_material": "Concrete"
+}

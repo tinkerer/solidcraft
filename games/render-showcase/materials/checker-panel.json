@@ -1,0 +1,35 @@
+{
+  "id": "checker-panel",
+  "name": "Checkered panel",
+  "description": "Checkered panel (render showcase).",
+  "surface": {
+    "base_color": "#ffffff",
+    "base_color_map": "checker",
+    "roughness": 0.6
+  },
+  "textures": {
+    "checker": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "checker",
+          "cells": 16,
+          "a": "#f2f2f2",
+          "b": "#202226"
+        },
+        "size": 512
+      }
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "box",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": 1.3
+    }
+  }
+}

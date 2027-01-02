@@ -1,0 +1,28 @@
+{
+ "title": "Polished steel sphere",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.sphere",
+   "params": {
+    "center": [
+     0,
+     0,
+     200
+    ],
+    "radius": 200,
+    "body_name": "Sphere",
+    "name": "Sphere"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Sphere"
+    ],
+    "material": "Steel"
+   }
+  }
+ ]
+}

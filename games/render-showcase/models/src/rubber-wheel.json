@@ -1,0 +1,42 @@
+{
+ "title": "Rubber wheel",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 440,
+    "height": 160,
+    "base": [
+     0,
+     -80,
+     220
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel",
+    "name": "Wheel"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Rubber",
+    "density_g_cm3": 1.15
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Wheel"
+    ],
+    "material": "Rubber"
+   }
+  }
+ ]
+}

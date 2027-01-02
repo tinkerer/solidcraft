@@ -1,0 +1,35 @@
+{
+ "title": "Indicator lamp",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 70,
+    "height": 45,
+    "base": [
+     0,
+     0,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Lamp",
+    "name": "Lamp"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Lamp"
+    ],
+    "material": "Steel"
+   }
+  }
+ ]
+}

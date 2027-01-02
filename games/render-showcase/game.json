@@ -1,0 +1,498 @@
+{
+  "format": "solidcraft-game/1",
+  "name": "SolidCraft render showcase",
+  "version": "0.1.0",
+  "start_scene": "showcase",
+  "scenes": [
+    {
+      "name": "showcase",
+      "settings": {
+        "gravity": [
+          0.0,
+          0.0,
+          -9.81
+        ],
+        "fixed_dt": 0.016666666666666666,
+        "ambient": [
+          0.15,
+          0.15,
+          0.16
+        ],
+        "environment": "textures/showroom-ribbons.hdr",
+        "environment_intensity": 1.0,
+        "environment_rotation": 0.6,
+        "environment_background": true,
+        "environment_blur": 0.2,
+        "bloom": {
+          "enabled": true,
+          "threshold": 1.2,
+          "knee": 0.4,
+          "intensity": 0.6,
+          "radius": 1.0
+        }
+      },
+      "objects": [
+        {
+          "id": 1,
+          "name": "Camera",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.35,
+              -3.6,
+              1.25
+            ],
+            "rotation": [
+              0.6213457482634865,
+              0.01612797719482743,
+              0.020326730735338007,
+              0.7831067446294305
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "camera",
+              "projection": {
+                "perspective": {
+                  "fov_y": 0.6632251157578453
+                }
+              },
+              "near": 0.05,
+              "far": 100.0,
+              "priority": 0,
+              "viewport": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "clear_color": [
+                0.05,
+                0.06,
+                0.08,
+                1.0
+              ]
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 2,
+          "name": "Sun",
+          "parent": null,
+          "transform": {
+            "translation": [
+              -3.0,
+              -4.0,
+              6.0
+            ],
+            "rotation": [
+              0.32295576195692943,
+              -0.10765192065230982,
+              -0.2973399804598581,
+              0.8920199413795743
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "light",
+              "kind": "directional",
+              "color": [
+                1.0,
+                0.96,
+                0.9
+              ],
+              "intensity": 4000.0,
+              "range": 50.0,
+              "spot_angle": 0.6,
+              "shadows": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 3,
+          "name": "Floor",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/floor.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "floor",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 4,
+          "name": "Panel",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.2,
+              1.15,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/panel.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "checker-panel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 5,
+          "name": "Steel sphere",
+          "parent": null,
+          "transform": {
+            "translation": [
+              -1.25,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/steel-sphere.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "polished-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 6,
+          "name": "Aluminium block",
+          "parent": null,
+          "transform": {
+            "translation": [
+              -0.7,
+              0.05,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.19866933079506122,
+              0.9800665778412416
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/alu-block.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "brushed-aluminium",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 7,
+          "name": "Rubber wheel",
+          "parent": null,
+          "transform": {
+            "translation": [
+              -0.15,
+              -0.05,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/rubber-wheel.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "rubber",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 8,
+          "name": "Painted box",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.95,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              -0.14943813247359922,
+              0.9887710779360422
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/painted-box.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "painted-metal",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 9,
+          "name": "Indicator",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.95,
+              0.0,
+              0.3
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/indicator.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "indicator",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 10,
+          "name": "Glass cylinder",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.42,
+              0.45,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/glass-cylinder.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 11,
+          "name": "Rods",
+          "parent": null,
+          "transform": {
+            "translation": [
+              1.35,
+              0.45,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/rods.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            },
+            {
+              "type": "material",
+              "id": "polished-steel",
+              "face_overrides": []
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        }
+      ]
+    }
+  ],
+  "prefabs": [],
+  "input": {
+    "actions": []
+  }
+}

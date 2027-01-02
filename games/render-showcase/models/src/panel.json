@@ -1,0 +1,31 @@
+{
+ "title": "Checkered panel",
+ "generator": "games/tools/render_showcase.py",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 2600,
+    "width": 30,
+    "height": 1300,
+    "operation": "new",
+    "center": [
+     0,
+     0,
+     650
+    ],
+    "body_name": "Panel",
+    "name": "Panel"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Panel"
+    ],
+    "material": "Aluminum"
+   }
+  }
+ ]
+}
