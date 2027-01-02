@@ -6,7 +6,7 @@ Workstream 0 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 ## Status
 
-In progress: Play mode, the Play panel fix and `game/base` are merged on current upstream, pass their gates and are live at `/game/` (v0.79.0); workstream branches are not merged yet.
+Integrated (2027-01-01): Play mode, `game/base`, the phase-1 workstreams and the phase-2 branches (`game/runtime`, `game/physics`, `game/editor-app`, `game/brickyard`, `game/iron-tread`, `game/foundry-front`) are merged on `feat/game-engine` and pass their gates. The web app is live at `/game/`, the three sample games at `/game/play/`.
 
 ## Design
 
@@ -21,7 +21,33 @@ How it is put together, oldest first:
 | 1 | `7ae5a3e1ec2` Merge feat/play-mode-physics onto current upstream | The fork's rigid-body Play mode and Game View ([physics](physics.md) builds on it): `crates/physics`, the `play.*` commands, `ui-egui/src/play_mode.rs`, the web collider and mass workers, the Play caches and the Play design-format pending files. |
 | 2 | `ecd4541f064` Merge fix/play-panel-hint | Drops the Play panel's always-on drag and joint hint. |
 | 3 | `cd94507cc44` Merge game/base | [GameEngine.md](../../../GameEngine.md), this wiki and the `game-*` crate skeletons with `game-core` v0 ([core](core.md)). |
+| 4 | `51693cda984` Merge the phase-1 game engine workstreams | core, logic, script, material, render, session, editor, build, player, ERP, CAD assets. |
+| 5 | `bdf01f734ab` Merge game/runtime | The player runs TypeScript and Logic Graphs, draws with the PBR game renderer and game materials, and has a HUD ([player](player.md)). |
+| 6 | `713994421f8` Merge game/physics | `crates/game-physics` on Rapier, physics requests in game-script and game-logic ([physics](physics.md)). |
+| 7 | `f5ed6305b72` Merge game/editor-app | The Game workspace in ui-egui, the `game.*` commands with schemas ([editor in the app](editor-integration.md)). |
+| 8 | `6f6621c8dd8` Merge game/brickyard | [Brickyard](games/brickyard.md). |
+| 9 | `cb7e9b8fd72` Merge game/iron-tread | [Iron Tread](games/iron-tread.md) and its player changes (bake merging, pointer axes). |
+| 10 | `083ee3f08e6` Merge game/foundry-front | [Foundry Front](games/foundry-front.md), `crates/game-foundry`, the HUD panel component, the mouse wheel and the view size. |
 | next | one merge per workstream branch | `game/<workstream>` branches, as their pages say they are ready. |
+
+### What the phase-2 merges had to adapt
+
+- **Two TypeScript providers in the player.** `game/runtime` and `game/iron-tread` each taught the
+  player TypeScript. The merge keeps runtime's `providers::ScriptProvider` (TypeScript only, with
+  the step limits, beside the Logic Graph provider) and drops iron-tread's `TypeScriptProvider`.
+  Iron-tread's web clock for the scripts' wall-time limit moved onto `ScriptProvider`. Both
+  sides' tests are kept, and Iron Tread's three player tests pass on runtime's provider.
+- **Two HUDs in the player.** Runtime's HUD is message slots (`hud`, `hud.clear`, `logic.print`,
+  behaviour errors). Foundry Front publishes a `custom` component of kind `hud`, a text panel with
+  an optional selection box. Both stay in `hud.rs`: `Hud` for the slots and `Panel` with
+  `of_world` for the component. The web host adds the panel's text under the slots and draws its
+  box in `#hud-box`, which is now on the game page (`web/index.html`) too. The headless report
+  has the panel text as `hud_panel`, next to runtime's `hud`.
+- **Pointer.** Runtime's `input::set_pointer` (the pointer as `pointer:x`/`pointer:y` axes) is kept,
+  with Foundry Front's `InputState::viewport` set beside it.
+- **Clippy** on the merged tree: `as_chunks::<3>()` in the bake merge, and deterministic
+  `cad_geom::det::sin`/`cos` in an Iron Tread test.
+- `Cargo.lock`: taken from `feat/game-engine` and re-resolved by cargo (adds `solidcraft-game-foundry`).
 
 ### What the Play merge had to adapt
 
@@ -91,6 +117,27 @@ change or restart is needed. The designs under `dist/web/models/` are shared wit
 and open from `/game/` with `?open=/models/<name>.sc`.
 
 ## Progress log
+
+### 2027-01-02
+
+- Phase-2 merges on `feat/game-engine`, all `--no-ff`: `game/runtime` (`bdf01f734ab`),
+  `game/physics` (`713994421f8`), `game/editor-app` (`f5ed6305b72`), `game/brickyard`
+  (`6f6621c8dd8`), `game/iron-tread` (`cb7e9b8fd72`) and `game/foundry-front` (`083ee3f08e6`),
+  then `3c840dd8387` for clippy. Conflicts were all in the player (see "What the phase-2 merges had
+  to adapt") plus `Cargo.lock` and `attribution/pending/game-cad-assets.md` (both sides' rows).
+- Gates on the merged tree, all passing:
+  - `cargo xtask layers` (89 crates, no violations), `cargo xtask lists`, `cargo xtask licences --check`.
+  - `cargo clippy --all-targets -- -D warnings` on every `solidcraft-game-*` crate (build, core,
+    editor, erp, foundry, logic, material, physics, render, script, session), `solidcraft-physics`,
+    `solidcraft-player` and `solidcraft-cli`.
+  - `cargo test` on the same crates except the CLI: game-build 15, game-core 29, game-editor 26,
+    game-erp 17, game-foundry 10, game-logic 17, game-material 43, game-physics 12, game-render 13,
+    game-script 22 (1 ignored), game-session 24, physics 19, player 43 + 4 headless. The CLI's
+    `game` code has no unit tests of its own (`cargo test -p solidcraft-cli --lib game`: 0 run);
+    it is exercised by building the games below.
+- Builds on the VM queue for a long time while phase-3 agents build; a test build of engine and
+  ui-egui together was killed by the kernel for memory (swap full), so they run one at a time with
+  `-j 2`.
 
 ### 2027-01-01
 
