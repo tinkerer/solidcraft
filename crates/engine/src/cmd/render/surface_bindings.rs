@@ -225,6 +225,21 @@ impl Session {
         }
         export_plans(self, "Game", "play.view", &mut Vec::new()).unwrap_or_default()
     }
+
+    /// The image maps render setup `name` gives the design's bodies, with their bytes, as an
+    /// export reads them (for baking a game, say), and what had to be left out and why. A setup
+    /// the design lacks gives none.
+    pub fn surface_plans(&self, name: &str) -> (Vec<solidcraft_io::SurfacePlan>, Vec<String>) {
+        let mut warnings = Vec::new();
+        if self.doc.render.setups.get(name).is_none() {
+            return (Vec::new(), warnings);
+        }
+        let plans = export_plans(self, name, "game.bake", &mut warnings).unwrap_or_else(|e| {
+            warnings.push(e.to_string());
+            Vec::new()
+        });
+        (plans, warnings)
+    }
 }
 
 /// The image textures render setup `name` gives the design's bodies, for an export: one plan per
