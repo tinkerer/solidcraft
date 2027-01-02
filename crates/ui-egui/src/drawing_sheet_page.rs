@@ -801,7 +801,7 @@ pub(crate) fn sheet_fit(cell: Rect, paper: Vec2, manual: Option<(Vec2, f64)>, tr
 }
 
 /// The part of the canvas no ribbon, Browser, History or navigation bar covers.
-fn free_area(app: &SolveApp, canvas: Rect) -> Rect {
+pub(crate) fn free_area(app: &SolveApp, canvas: Rect) -> Rect {
     let mut area = crate::shell::workspace_content(app, crate::shell::content_rect(app, canvas));
     // The ribbon, the Browser and the History float over the canvas in the classic layout: the
     // sheet is framed beside them, not under them (#19070). Each takes the side that costs the paper the least room.
