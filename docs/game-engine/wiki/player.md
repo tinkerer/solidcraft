@@ -164,6 +164,120 @@ FlatRenderer::new(&Device, TextureFormat) | renderer::pick_format(&[TextureForma
 headless::run(bundle, scene, frames, &[Hold]) -> Report   // JSON-serialisable
 ```
 
+## Playing: modes, cameras, the timeline and controls
+
+Branch `game/player-experience`. Both hosts (web and native) drive one `host::Host`, which owns the `Player`, the camera (`camera::ViewDirector`), the transport (`transport::Transport`), picking (`pick`) and the overlay model (`ui::UiModel`). The web page draws the overlay as HTML over the canvas (`ui_html.rs`, styles injected by the wasm); the native window prints the info panel and shows the status in its title. Every string the overlay shows is in `ui::text` (the player has no i18n yet).
+
+### Play modes: one build, every way to play
+
+A game lists its modes in `game.json`; each mode plays one scene. Without `modes`, every scene is a mode.
+
+```json
+"modes": [
+  {"scene": "showroom", "title": "Showroom", "description": "Use the tank"},
+  {"scene": "drill", "title": "Turret drill"}
+]
+```
+
+- The mode menu (top bar) and the keys **1**–**9** switch modes. Switching starts the mode's scene in a new `World` with fresh systems; the bundle (baked models, materials, textures, scripts) stays loaded, so nothing is fetched again and the page does not reload.
+- `?mode=<scene>` (or the mode's title, or its 1-based number) picks the first mode; switching rewrites `?mode=` with `history.replaceState`. Unknown or over-long values are ignored (the game's start scene plays).
+- `game build` writes the modes into `player.json` (`"modes": [{"scene", "title"}]`), so a page can list them before the game loads.
+- Each mode remembers its free camera; coming back to a mode shows the view you left.
+
+### Cameras
+
+A scene's `settings.view` says what the player may do with the camera:
+
+```json
+"view": {
+  "free_camera": true,
+  "start_view": "front",
+  "bookmarks": [
+    {"name": "front", "title": "Front", "eye": [13, 0, 2.4], "target": [0, 0, 1.2]},
+    {"name": "turret", "title": "Turret close-up", "eye": [2.6, -3.6, 3.4], "target": [0.4, 0, 1.8], "fov_deg": 40}
+  ]
+}
+```
+
+- **Free camera** (unless `free_camera` is false): left drag orbits, right or middle drag (or Shift+drag) pans, the wheel zooms, two-finger pinch zooms and pans on touch. **W A S D Q E** fly; the wheel while flying changes the fly speed. Presets: front, side, top, iso (buttons, or Numpad 1 3 7 5). **F** or a double-click focuses on the object under the pointer (or the selected one), **H** frames everything, **G** follows the selected object.
+- **Game cameras**: **C** cycles through the scene's camera objects (highest `priority` first) and back to the free camera; the camera menu lists them. A camera that rides on a moving object (a gunner's sight) moves with it.
+- **Bookmarks** are buttons; `?view=<bookmark or preset>` starts there. Every change of view is a short smooth blend (0.45 s), never a cut.
+- With `free_camera: false` the player keeps to the game's cameras and bookmarks.
+
+### The timeline (transport)
+
+Every scene gets play/pause (**Space** or **P**), step forward (**.**) and back (**,**), speed 0.1×–8× (**[** **]**, **\\** resets to 1×) and a clock. A scene with a `timeline` also gets a scrub bar with markers, loop (**L**), **Home**/**End** and **PageUp**/**PageDown** (previous/next marker):
+
+```json
+"timeline": {
+  "duration": 12, "looping": true, "seek": "pure",
+  "markers": [{"time": 4.5, "name": "fire1", "label": "Fire 1", "caption": "Fire!", "until": 0}]
+}
+```
+
+- `seek: "pure"`: the scene's behaviours compute their pose from `time.now` alone, so a seek sets the clock and runs one step: scrubbing is exact in both directions.
+- `seek: "replay"` (the default): a seek back starts the scene again and steps forward to the time, 900 steps per frame, with a progress bar; a seek forward steps on. Always right, slower for long jumps.
+- When play passes a marker the player sends the message `timeline.marker` (`{"name", "label", "time"}`); a marker's `caption` shows in the caption line above the bar until `until` or the next captioned marker. A game adds a marker at the current time by sending `timeline.mark` with a label (the showroom tank marks each shot).
+- `?t=<seconds>` starts at a time, `?paused` starts paused.
+
+### Using objects
+
+Click or tap an object to select it (a ray against the baked meshes, nearest hit); hovering highlights it and names it. The selection is the nearest ancestor with a `usable` component, else the object's root. **Escape** clears it, **U** too. The info panel shows the object's title, description, labels, fields and controls:
+
+```json
+{"type": "custom", "kind": "usable", "data": {
+  "title": "Iron Tread light tank",
+  "labels": ["CAD assembly"],
+  "fields": [{"label": "Design", "value": "models/light-tank.sc"}],
+  "hotspot": [0.2, 0, 2.7],
+  "controls": [
+    {"id": "fire", "label": "Fire", "kind": "button", "key": "key:Enter", "tone": "danger", "hotspot": true},
+    {"id": "turret", "label": "Turret traverse", "kind": "jog", "min": -3.14, "max": 3.14, "speed": 0.9,
+     "key": "key:Left", "key_back": "key:Right", "drive": {"object": "Turret pivot", "motion": "rotate", "axis": [0, 0, 1]}},
+    {"id": "engine", "label": "Engine", "kind": "toggle"},
+    {"id": "direction", "label": "Direction", "kind": "choice", "options": ["Forward", "Reverse"]},
+    {"id": "speed", "label": "Speed", "kind": "slider", "min": 0, "max": 4, "step": 0.5, "value": 2, "unit": "m/s"}
+  ]}}
+```
+
+| Field | Meaning |
+|---|---|
+| `kind` | `button` (value 1 per press), `toggle` (0/1), `slider` (`min`..`max` in `step`s), `jog` (held ◀ ▶, moves at `speed`/s within `min`..`max`), `choice` (index into `options`) |
+| `key`, `key_back` | Keys that use it (press, flip, jog forward/back, next/previous choice); only when the game's input map does not bind the key |
+| `tone` | `normal`, `primary`, `danger` |
+| `hotspot` | Also shown as a button on the object in the view (at the component's `hotspot`, object-local metres) |
+| `drive` | The control moves an object directly from where it started: `object` is a child path (`Turret pivot/Gun pivot`) or a name, `motion` `rotate` (radians) or `slide` (metres) about/along `axis`. The game allows it by declaring it |
+| `pickable` (component) | `false`: clicks go through it |
+
+Using a control clamps the value, stores it in the component's `values` and sends the message `use` from the object (data `{"object", "control", "value", "kind"}`). Behaviours get it:
+
+- TypeScript: `export function onUse(self, control, value, data)`; `self.control(name)` reads a control's value, `self.setControl(name, value)` sets it (and the panel follows). In `game.d.ts`.
+- Logic Graphs: the **When used** event node (`event.use`, optional `control` filter; outputs `used`, `value`) and the **Control value** node (`object.control`).
+- Rust: `Behaviour::on_use(ctx, control, value)`, `BehaviourCtx::control` / `set_control`.
+- Anywhere: `game_core::usable::{use_control, control_value, set_control_value}`.
+
+### URL parameters and page attributes (web)
+
+| Parameter | Effect |
+|---|---|
+| `?game=` | the bundle or `player.json` (unchanged) |
+| `?mode=` | the starting mode: scene name, title or number |
+| `?view=` | a bookmark name or `front` / `side` / `top` / `iso` |
+| `?t=` | start at this many seconds |
+| `?paused` | start paused |
+| `?ui=0` | no overlay (the canvas and HUD only) |
+
+The canvas carries `data-mode`, `data-time`, `data-camera` (`free` or the camera's id) and `data-selected` beside the existing `data-frame`, `data-paused`, … for tests and embedding pages.
+
+### The showcase
+
+`games/player-showcase/` (written by `games/tools/player_showcase.py`) is the demo: the Iron Tread light tank in two modes. **Showroom**: click the tank; jog the turret (◀ ▶ or the arrow keys) and the gun (↑ ↓), **Fire** (Enter) spawns a shell and marks the timeline, start the engine (I), pick a direction (R) and a speed and the tank drives with rolling wheels; E-stop (X). Cameras: Overview and the gunner's sight (C), bookmarks Front, Side, Turret close-up, Overhead. **Turret drill**: a 12 s looping pure timeline (traverse, fire, elevate, fire, rest) with markers and captions, to scrub.
+
+```sh
+S=/home/azureuser/sc-bin
+$S/solidcraft-cli-game game build games/player-showcase --target web --player <web player folder> --out /tmp/showcase-web
+```
+
 ## How to try it
 
 All commands run from the repository root of a checkout of `game/player` (or `feat/game-engine` after integration).
@@ -208,6 +322,15 @@ $S/solidcraft-player /tmp/player-demo-web/game.scgame            # a window
 ```
 
 ## Progress log
+
+### 2027-01-01 (player experience, branch `game/player-experience`)
+
+- One build holds every play mode: `Game::modes` (game-core `play.rs`), the mode menu and keys 1–9, switching without a reload or a fetch (new `World`, same bundle), `?mode=` kept in the address, `player.json` lists the modes (game-build `ManifestMode`).
+- Cameras: the free camera (orbit, pan, zoom, pinch, WASD/QE fly, presets, focus, follow), the scene's cameras cycled with C, bookmarks from `SceneView::bookmarks`, smooth blends, a remembered free view per mode, `free_camera: false` to lock it.
+- The transport: play/pause, step both ways, speed 0.1×–8×, loop, a scrub bar with markers and captions; pure seeks for time-driven scenes, replay seeks with a progress bar otherwise; `timeline.marker` / `timeline.mark` messages.
+- Using objects: picking against the baked meshes, hover and selection tints, the info panel, controls (button, toggle, slider, jog, choice) with keys, hotspots and direct drives; the `use` message reaches TypeScript (`onUse`, `self.control`, `self.setControl`), Logic Graphs (`event.use`, `object.control`) and Rust (`on_use`).
+- The web overlay: a top bar (modes, cameras, bookmarks), the info panel, the transport, hotspots; collapsible, fades when idle, fits phones.
+- The showcase `games/player-showcase` (see above).
 
 ### 2027-01-01 (runtime, branch `game/runtime`)
 

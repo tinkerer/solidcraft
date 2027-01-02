@@ -53,7 +53,7 @@ An input pin can also be:
 A number that comes out non-finite (NaN or infinity) reads as 0. A node that would place an
 object at a non-finite transform is refused with a runtime error.
 
-### Node library (61 kinds)
+### Node library (63 kinds)
 
 The list below is also `library_json()`. Titles and help text are English. Each descriptor
 carries `text_key` (`logic.node.<kind>`), which the editor can use to look up translations.
@@ -61,7 +61,8 @@ carries `text_key` (`logic.node.<kind>`), which the editor can use to look up tr
 - **Events** (flow starts here): When the game starts, Every step (step seconds, game time),
   When an action is pressed, When a key is pressed, When this touches something (other,
   impulse), When something enters a trigger (other), When a message arrives (from, data), On a
-  timer (seconds, repeat; times run).
+  timer (seconds, repeat; times run), When used (`event.use`: one of the object's controls was
+  used in the player; control filter, used, value; see [player](player.md)).
 - **Flow**: If (yes/no), In order (four outputs, run one after another), For each tagged object
   (each/object/index/done), Repeat (each/index/done), Gate (enter/open/close/toggle, starts
   open), Wait (carries on after N seconds of game time; flow before the wait goes on straight
@@ -73,7 +74,8 @@ carries `text_key` (`logic.node.<kind>`), which the editor can use to look up tr
 - **Objects**: this object, find by name, find by tag, still here, placement (position, rotation,
   scale, scene position, facing), place (inputs left unset keep their current value), move
   (along the parent's axes or its own), turn (about the parent's axis or its own), face towards,
-  create from prefab (returns the new object), remove, get or set a behaviour property.
+  create from prefab (returns the new object), remove, get or set a behaviour property, control
+  value (`object.control`: a usable control's current value).
 - **Input**: action value (−1..1, and whether it is held).
 - **Messages**: send message (name and data, to everyone listening).
 - **Physics**: push (impulse), set speed (velocity). Both are requests for the physics bridge;

@@ -21,7 +21,9 @@ In progress: TypeScript and Rust behaviours run in `ScriptSystem` with limits, e
   engine was added.
 - **A behaviour module** is a `.ts` file in the game's `scripts/` folder. It exports hooks by name:
   `onStart(self)`, `onStep(self, dt)`, `onCollision(self, other, impulse)`, `onTrigger(self, other)`,
-  `onMessage(self, name, data, from)`. craft-script runs scripts, not modules, so
+  `onMessage(self, name, data, from)`, `onUse(self, control, value, data)` (a control of the
+  object's `usable` component was used in the player; `self.control(name)` and
+  `self.setControl(name, value)` read and set control values, see [player](player.md)). craft-script runs scripts, not modules, so
   `BehaviourModule::parse` blanks each top-level `export` keyword in place (and removes
   `export { a as onStep }` lists, remembering the names). Lines and columns stay the author's, so
   errors read `scripts/mover.ts:12:5`. A default export is refused with the fix in the message.
