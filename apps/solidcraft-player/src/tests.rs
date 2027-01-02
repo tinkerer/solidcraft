@@ -407,6 +407,60 @@ fn frame_uses_the_highest_priority_camera() {
 }
 
 #[test]
+fn every_camera_draws_in_its_viewport_by_priority() {
+    let mut game = demo_game();
+    for s in &mut game.scenes {
+        for o in &mut s.objects {
+            o.components.retain(|c| c.kind() != "camera");
+        }
+    }
+    let cam = |id: u64, priority: i32, viewport: [f64; 4]| {
+        GameObject::new(ObjectId(id), format!("Cam{id}")).with(Component::Camera(Camera { priority, viewport, ..Camera::default() }))
+    };
+    game.scenes[0].add(cam(80, 0, [0.0, 0.0, 1.0, 1.0])).unwrap();
+    game.scenes[0].add(cam(81, 3, [0.75, 0.0, 0.25, 0.25])).unwrap();
+    let mut hidden = cam(82, 9, [0.0, 0.0, 1.0, 1.0]);
+    hidden.active = false;
+    game.scenes[0].add(hidden).unwrap();
+    let b = Bundle::new(game, vec![cube_model()], "t").unwrap();
+    let f = FrameScene::extract(&b.game.scenes[0], &b);
+    assert_eq!(f.views.iter().map(|v| v.object).collect::<Vec<_>>(), vec![Some(ObjectId(80)), Some(ObjectId(81))]);
+    assert_eq!(f.camera.object, Some(ObjectId(81)), "the highest priority is the main camera");
+    assert_eq!(f.views[1].viewport_px(800, 600), Some([600, 0, 200, 150]));
+    assert!(f.views[0].full_screen() && !f.views[1].full_screen());
+    let mut broken = f.views[1].clone();
+    broken.viewport = [f64::NAN, 0.0, 1.0, 1.0];
+    assert_eq!(broken.viewport_px(800, 600), None);
+    broken.viewport = [2.0, 0.0, 1.0, 1.0];
+    assert_eq!(broken.viewport_px(800, 600), None);
+}
+
+#[test]
+fn camera_rigs_move_the_players_camera() {
+    let mut game = demo_game();
+    let mut rig = game_core::RigKind::Orbit.behaviour();
+    rig.properties.insert("target".into(), json!("Cube"));
+    rig.properties.insert("auto_rotate".into(), json!(1.0));
+    let cam = GameObject::new(ObjectId(90), "Orbiter").with(Component::Camera(Camera { priority: 50, ..Camera::default() })).with(Component::Behaviour(rig));
+    game.scenes[0].add(cam).unwrap();
+    let bundle = Bundle::new(game, vec![cube_model()], "t").unwrap();
+    assert!(unhandled_behaviours(&bundle, &default_providers()).is_empty());
+    let mut p = Player::new(bundle, None, &default_providers()).unwrap();
+    assert!(p.system_names().iter().any(|n| n == "camera_rigs"));
+    p.step_once().unwrap();
+    let first = p.frame_scene().camera.transform.translation;
+    for _ in 0..30 {
+        p.step_once().unwrap();
+    }
+    let later = p.frame_scene().camera;
+    assert_eq!(later.object, Some(ObjectId(90)));
+    assert_ne!(first, later.transform.translation, "the orbit turns");
+    let cube = world_transforms(&p.world.scene)[&p.world.scene.find("Cube").unwrap().id].0.translation;
+    let d = (0..3).map(|k| (later.transform.translation[k] - cube[k]) * (later.transform.translation[k] - cube[k])).sum::<f64>().sqrt();
+    assert!((d - 8.0).abs() < 1e-6, "{d}");
+}
+
+#[test]
 fn demo_camera_sees_the_cube_and_the_light_points_down() {
     let b = demo_bundle().unwrap();
     let f = FrameScene::extract(&b.game.scenes[0], &b);

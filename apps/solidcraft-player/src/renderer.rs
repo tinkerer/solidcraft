@@ -271,9 +271,14 @@ pub fn instance_bytes(frame: &FrameScene) -> Vec<u8> {
     out
 }
 
-/// The frame uniform's bytes.
+/// The frame uniform's bytes, seen through the main camera.
 pub fn frame_bytes(frame: &FrameScene, aspect: f64, srgb_target: bool) -> Vec<u8> {
-    let vp = frame.camera.view_projection(aspect);
+    frame_bytes_for(frame, &frame.camera, aspect, srgb_target)
+}
+
+/// The frame uniform's bytes, seen through `camera`.
+pub fn frame_bytes_for(frame: &FrameScene, camera: &crate::frame::FrameCamera, aspect: f64, srgb_target: bool) -> Vec<u8> {
+    let vp = camera.view_projection(aspect);
     let l = frame.light.direction;
     let c = frame.light.color;
     let a = frame.ambient;
@@ -300,8 +305,6 @@ impl Renderer for FlatRenderer {
             log::warn!("{} parts to draw; the flat renderer draws the first {MAX_INSTANCES}", frame.draws.len());
         }
         let (device, queue) = (target.device, target.queue);
-        let aspect = f64::from(target.width) / f64::from(target.height);
-        queue.write_buffer(&self.frame_buffer, 0, &frame_bytes(&frame, aspect, target.format.is_srgb()));
         let data = instance_bytes(&frame);
         if !data.is_empty() {
             let need = data.len() as u64;
@@ -325,47 +328,80 @@ impl Renderer for FlatRenderer {
             let _ = self.mesh(device, queue, bundle, &d.model, d.part);
         }
         self.ensure_depth(device, target.width, target.height);
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("player_frame") });
         let mut stats = RenderStats::default();
-        {
+        // One pass per camera, lowest priority first; each writes the frame uniform for its own
+        // view before its submit, so the passes see their own camera. The first pass clears the
+        // screen; a camera that covers all of it clears again.
+        let Some((depth, _, _)) = &self.depth else { return Err(PlayerError::Gpu("no depth buffer".into())) };
+        let mut first = true;
+        for view in &frame.views {
+            let Some([x, y, w, h]) = view.viewport_px(target.width, target.height) else { continue };
+            let aspect = f64::from(w) / f64::from(h);
+            queue.write_buffer(&self.frame_buffer, 0, &frame_bytes_for(&frame, view, aspect, target.format.is_srgb()));
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("player_frame") });
+            {
+                let c = view.clear_color.map(f64::from);
+                let load = if first || view.full_screen() {
+                    wgpu::LoadOp::Clear(wgpu::Color { r: c[0], g: c[1], b: c[2], a: c[3] })
+                } else {
+                    wgpu::LoadOp::Load
+                };
+                first = false;
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("player_main"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: target.view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: depth,
+                        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                        stencil_ops: None,
+                    }),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
+                pass.set_scissor_rect(x, y, w, h);
+                if let Some((instances, _)) = &self.instances {
+                    pass.set_pipeline(&self.pipeline);
+                    pass.set_bind_group(0, &self.bind_group, &[]);
+                    pass.set_vertex_buffer(1, instances.slice(..));
+                    for (i, d) in frame.draws.iter().take(MAX_INSTANCES).enumerate() {
+                        let Some(Some(mesh)) = self.meshes.get(&(d.model.clone(), d.part)) else { continue };
+                        let i = i as u32;
+                        pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                        pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+                        pass.draw_indexed(0..mesh.count, 0, i..i + 1);
+                        stats.draws += 1;
+                        stats.triangles += u64::from(mesh.count / 3);
+                    }
+                }
+            }
+            queue.submit([encoder.finish()]);
+        }
+        if first {
+            // No camera covers a pixel: clear the screen so it shows no old frame.
             let c = frame.camera.clear_color.map(f64::from);
-            let Some((depth, _, _)) = &self.depth else { return Err(PlayerError::Gpu("no depth buffer".into())) };
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("player_main"),
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("player_clear") });
+            drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("player_clear"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: target.view,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color { r: c[0], g: c[1], b: c[2], a: c[3] }),
-                        store: wgpu::StoreOp::Store,
-                    },
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color { r: c[0], g: c[1], b: c[2], a: c[3] }), store: wgpu::StoreOp::Store },
                 })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
-                    stencil_ops: None,
-                }),
+                depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-            });
-            if let Some((instances, _)) = &self.instances {
-                pass.set_pipeline(&self.pipeline);
-                pass.set_bind_group(0, &self.bind_group, &[]);
-                pass.set_vertex_buffer(1, instances.slice(..));
-                for (i, d) in frame.draws.iter().take(MAX_INSTANCES).enumerate() {
-                    let Some(Some(mesh)) = self.meshes.get(&(d.model.clone(), d.part)) else { continue };
-                    let i = i as u32;
-                    pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-                    pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..mesh.count, 0, i..i + 1);
-                    stats.draws += 1;
-                    stats.triangles += u64::from(mesh.count / 3);
-                }
-            }
+            }));
+            queue.submit([encoder.finish()]);
         }
-        queue.submit([encoder.finish()]);
         Ok(stats)
     }
 }

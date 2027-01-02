@@ -38,6 +38,7 @@ pub fn unhandled_behaviours(bundle: &Bundle, providers: &[Box<dyn SystemProvider
     for o in objects {
         for c in &o.components {
             if let Component::Behaviour(b) = c
+                && !game_core::camera_rig::is_rig(&b.source)
                 && !providers.iter().any(|p| p.handles(&b.source))
             {
                 out.insert(format!("{}: {}", o.name, describe(&b.source)));

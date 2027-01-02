@@ -37,6 +37,31 @@ pub struct FrameCamera {
     pub clear_color: [f32; 4],
     /// The scene's object it came from; `None`: placed by the player to frame the scene.
     pub object: Option<ObjectId>,
+    /// Where on the screen it draws, `[x, y, w, h]` in 0..1 from the top left.
+    pub viewport: [f64; 4],
+}
+
+impl FrameCamera {
+    /// The viewport in pixels of a `width` × `height` target, `[x, y, w, h]`; `None` when it
+    /// covers no pixel (or its numbers are not finite).
+    pub fn viewport_px(&self, width: u32, height: u32) -> Option<[u32; 4]> {
+        let [x, y, w, h] = self.viewport;
+        if !(x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite()) {
+            return None;
+        }
+        let (fw, fh) = (f64::from(width), f64::from(height));
+        let x0 = (x.clamp(0.0, 1.0) * fw).round();
+        let y0 = (y.clamp(0.0, 1.0) * fh).round();
+        let x1 = ((x + w).clamp(0.0, 1.0) * fw).round();
+        let y1 = ((y + h).clamp(0.0, 1.0) * fh).round();
+        (x1 > x0 && y1 > y0).then_some([x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32])
+    }
+
+    /// Whether it covers the whole screen.
+    pub fn full_screen(&self) -> bool {
+        let [x, y, w, h] = self.viewport;
+        x <= 0.0 && y <= 0.0 && x + w >= 1.0 && y + h >= 1.0
+    }
 }
 
 /// A directional light: the direction it shines and its colour scaled by intensity.
@@ -48,7 +73,11 @@ pub struct FrameLight {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameScene {
+    /// The camera of highest priority: the one the whole screen is seen through.
     pub camera: FrameCamera,
+    /// Every active camera in drawing order (lowest priority first, so the highest is drawn on top
+    /// where viewports overlap: split screen, minimaps, picture in picture). Never empty.
+    pub views: Vec<FrameCamera>,
     pub draws: Vec<Draw>,
     pub light: FrameLight,
     pub ambient: [f32; 3],
@@ -65,7 +94,6 @@ impl FrameScene {
         let world = world_transforms(scene);
         let mut draws = Vec::new();
         let mut missing: Vec<String> = Vec::new();
-        let mut cameras: Vec<(i32, ObjectId, &game_core::Camera)> = Vec::new();
         let mut light: Option<FrameLight> = None;
         for o in &scene.objects {
             let Some(&(t, true)) = world.get(&o.id) else { continue };
@@ -83,7 +111,6 @@ impl FrameScene {
                             draws.push(Draw { object: o.id, model: key.to_owned(), part: i, transform: t.mul(&part.transform), color });
                         }
                     }
-                    Component::Camera(cam) => cameras.push((cam.priority, o.id, cam)),
                     Component::Light(l) if l.kind == LightKind::Directional && light.is_none() => {
                         let d = game_core_rotate(t.rotation, [0.0, 0.0, -1.0]);
                         let k = (l.intensity / FULL_LUX).clamp(0.0, 2.0);
@@ -93,21 +120,30 @@ impl FrameScene {
                 }
             }
         }
-        // Highest priority wins; among equals, the first in the scene.
-        let best = cameras.iter().enumerate().max_by_key(|(i, (p, _, _))| (*p, std::cmp::Reverse(*i))).map(|(_, c)| *c);
-        let camera = match best {
-            Some((_, id, cam)) => FrameCamera {
+        // Lowest priority first; the last drawn (highest, first in the scene among equals) is the
+        // main camera.
+        let mut views: Vec<FrameCamera> = game_core::cameras_by_priority(scene)
+            .into_iter()
+            .map(|(id, cam)| FrameCamera {
                 transform: world.get(&id).map_or(Transform::IDENTITY, |w| w.0),
                 projection: cam.projection,
                 near: cam.near,
                 far: cam.far,
                 clear_color: cam.clear_color,
                 object: Some(id),
-            },
-            None => framing_camera(&draws),
+                viewport: cam.viewport,
+            })
+            .collect();
+        let camera = match views.last() {
+            Some(c) => c.clone(),
+            None => {
+                let c = framing_camera(&draws);
+                views.push(c.clone());
+                c
+            }
         };
         let light = light.unwrap_or(FrameLight { direction: normalized_f32([0.35, 0.5, -0.8]), color: [1.0, 1.0, 1.0] });
-        FrameScene { camera, draws, light, ambient: scene.settings.ambient, missing_models: missing }
+        FrameScene { camera, views, draws, light, ambient: scene.settings.ambient, missing_models: missing }
     }
 }
 
@@ -206,6 +242,7 @@ fn framing_camera(draws: &[Draw]) -> FrameCamera {
         far: 100.0 * radius.max(10.0),
         clear_color: game_core::Camera::default().clear_color,
         object: None,
+        viewport: [0.0, 0.0, 1.0, 1.0],
     }
 }
 

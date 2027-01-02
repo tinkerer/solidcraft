@@ -48,6 +48,14 @@ impl Player {
         for p in providers {
             systems.extend(p.systems(&bundle)?);
         }
+        // Camera rigs run last, so they see where this step moved their targets.
+        let objects = bundle.game.scenes.iter().flat_map(|s| s.objects.iter()).chain(bundle.game.prefabs.iter().flat_map(|p| p.objects.iter()));
+        let has_rigs = objects
+            .flat_map(|o| o.components.iter())
+            .any(|c| matches!(c, game_core::Component::Behaviour(b) if game_core::camera_rig::is_rig(&b.source)));
+        if has_rigs {
+            systems.push(Box::new(game_core::CameraRigs::new()));
+        }
         let unhandled = unhandled_behaviours(&bundle, providers);
         for u in &unhandled {
             log::warn!("not run by this player: {u}");
