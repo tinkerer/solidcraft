@@ -102,7 +102,11 @@ impl PbrRenderer {
 
 /// The player's framing camera as the game renderer's.
 pub fn render_camera(frame: &FrameScene) -> RenderCamera {
-    let c = &frame.camera;
+    render_camera_of(&frame.camera)
+}
+
+/// A player camera as the game renderer's.
+pub fn render_camera_of(c: &crate::frame::FrameCamera) -> RenderCamera {
     let transform = Transform { scale: [1.0; 3], ..c.transform }.to_matrix();
     RenderCamera {
         transform,
@@ -133,6 +137,21 @@ impl Renderer for PbrRenderer {
         let (mut scene, warnings) = build_render_scene(&player.world.scene, &self.assets, time);
         for w in warnings {
             self.warn(w);
+        }
+        if let Some(v) = &player.view {
+            let mut c = render_camera_of(v);
+            // Keep the game camera's viewport and clear colour when the view is one of its cameras.
+            if let Some(first) = scene.cameras.first() {
+                c.clear_color = first.clear_color;
+            }
+            scene.cameras = vec![c];
+        }
+        if !player.highlights.is_empty() {
+            for i in &mut scene.instances {
+                if let Some(t) = i.object.and_then(|o| player.highlights.get(&o)) {
+                    i.tint = [i.tint[0] * t[0], i.tint[1] * t[1], i.tint[2] * t[2], i.tint[3] * t[3]];
+                }
+            }
         }
         if scene.cameras.is_empty() || scene.lights.is_empty() {
             let frame = player.frame_scene();

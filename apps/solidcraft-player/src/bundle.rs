@@ -88,6 +88,11 @@ impl Bundle {
         self.models.iter().map(|(k, m)| (k.as_str(), m))
     }
 
+    /// The baked model stored under `key` (a [`crate::frame::Draw::model`]).
+    pub fn model(&self, key: &str) -> Option<&BakedModel> {
+        self.models.get(key)
+    }
+
     /// The baked model a CAD model component names: by design path, else by the design's stem.
     pub fn model_for(&self, design: &str) -> Option<&BakedModel> {
         if let Some(m) = self.models.get(design) {
@@ -228,6 +233,17 @@ pub struct WebManifest {
     /// With an unpacked game: its other files the systems read (`scripts/mover.ts`,
     /// `graphs/spin.json`, `materials/steel.json`), relative to `player.json`.
     pub files: Vec<String>,
+    /// The game's play modes as the build listed them (the player reads the game's own list;
+    /// these let a page show them before the game loads).
+    pub modes: Vec<WebMode>,
+}
+
+/// A play mode in `player.json`.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WebMode {
+    pub scene: String,
+    pub title: String,
 }
 
 impl WebManifest {
@@ -238,6 +254,9 @@ impl WebManifest {
         }
         if m.baked.len() > MAX_MODELS {
             return Err(PlayerError::Bundle(format!("player.json lists more than {MAX_MODELS} baked models")));
+        }
+        if m.modes.len() > game_core::play::MAX_MODES {
+            return Err(PlayerError::Bundle(format!("player.json lists more than {} modes", game_core::play::MAX_MODES)));
         }
         Ok(m)
     }

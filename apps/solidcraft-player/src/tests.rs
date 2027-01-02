@@ -727,3 +727,628 @@ fn renderer_choice_and_headless_options() {
     assert_eq!(o.renderer, RendererChoice::Flat);
     assert!(Options::parse(&["--renderer".into(), "nope".into()]).is_err());
 }
+
+// ---- playing a game: modes, cameras, transport, picking, controls (host.rs) ----
+
+mod experience {
+    use game_core::{
+        CameraBookmark, Control, ControlKind, Drive, DriveMotion, InfoField, PlayMode, SceneView, SeekMode, TimelineMarker, TimelineSpec, Usable,
+    };
+
+    use super::*;
+    use crate::camera::{OrbitView, Preset, ViewSource};
+    use crate::host::{Host, PointerKind, find_mode, modes_of};
+    use crate::pick::{PickCache, project, ray_from_camera};
+    use crate::ui::UiAction;
+
+    /// Remembers every use it is told about, in its properties.
+    const MACHINE_TS: &str = r#"
+export function onUse(self: Self, control: string, value: number, data: Json) {
+  self.setProperty("last", control + "=" + value);
+  self.setProperty("uses", ((self.props.uses as number) ?? 0) + 1);
+  self.setProperty("speed_seen", self.control("speed") ?? -1);
+}
+"#;
+
+    /// A pose that is a pure function of time: x = now.
+    const POSE_TS: &str = r#"
+export function onStep(self: Self, dt: number) {
+  const p = self.position;
+  self.position = [time.now, p[1], p[2]];
+}
+"#;
+
+    /// When any control on its object is used, stores the control's id in `graph_last`.
+    const USE_GRAPH: &str = r#"{
+  "format": "solidcraft-logic/1", "name": "on_use",
+  "nodes": [
+    {"id": 1, "kind": "event.use"},
+    {"id": 2, "kind": "object.set_property", "values": {"name": {"text": "graph_last"}}},
+    {"id": 3, "kind": "object.control", "values": {"name": {"text": "speed"}}},
+    {"id": 4, "kind": "object.set_property", "values": {"name": {"text": "graph_speed"}}}
+  ],
+  "links": [
+    {"from": {"node": 1, "pin": "then"}, "to": {"node": 2, "pin": "in"}},
+    {"from": {"node": 1, "pin": "used"}, "to": {"node": 2, "pin": "value"}},
+    {"from": {"node": 2, "pin": "then"}, "to": {"node": 4, "pin": "in"}},
+    {"from": {"node": 3, "pin": "value"}, "to": {"node": 4, "pin": "value"}}
+  ]
+}"#;
+
+    fn cube_at(id: u64, name: &str, at: [f64; 3]) -> GameObject {
+        GameObject::new(ObjectId(id), name)
+            .with(Component::CadModel(CadModel { design: CUBE_DESIGN.into(), ..CadModel::default() }))
+            .at(Transform::from_translation(at))
+    }
+
+    fn script(entry: &str) -> Component {
+        Component::Behaviour(Behaviour {
+            source: BehaviourSource::Script { language: ScriptLanguage::TypeScript, entry: entry.into() },
+            properties: Default::default(),
+            enabled: true,
+        })
+    }
+
+    fn machine_usable() -> Usable {
+        let c = |id: &str, kind| Control { id: id.into(), kind, ..Control::default() };
+        Usable {
+            title: "Test machine".into(),
+            description: "A cube with controls".into(),
+            labels: vec!["demo".into()],
+            fields: vec![InfoField { label: "Mass".into(), value: "2.7 kg".into() }],
+            controls: vec![
+                Control { key: "key:K".into(), ..c("start", ControlKind::Button) },
+                c("lamp", ControlKind::Toggle),
+                Control { min: 0.0, max: 2.0, step: 0.5, value: 1.0, ..c("speed", ControlKind::Slider) },
+                Control {
+                    min: -1.0,
+                    max: 1.0,
+                    speed: 0.5,
+                    key: "key:Right".into(),
+                    key_back: "key:Left".into(),
+                    drive: Some(Drive { object: "Arm".into(), motion: DriveMotion::Rotate, axis: [0.0, 0.0, 1.0] }),
+                    ..c("arm", ControlKind::Jog)
+                },
+                Control { options: vec!["forward".into(), "reverse".into()], ..c("direction", ControlKind::Choice) },
+            ],
+            ..Usable::default()
+        }
+    }
+
+    /// Two modes: `lab` (a usable machine with an arm, a camera, bookmarks and a pure
+    /// timeline) and `range` (cubes in a row, a replay timeline, the free camera locked).
+    fn game() -> Bundle {
+        let mut lab = Scene::new("lab");
+        let mut machine = cube_at(1, "Machine", [0.0, 0.0, 0.0]).with(script("machine")).with(Component::Behaviour(Behaviour {
+            source: BehaviourSource::Graph { graph: "on_use".into() },
+            properties: Default::default(),
+            enabled: true,
+        }));
+        machine_usable().write(&mut machine).unwrap();
+        lab.add(machine).unwrap();
+        let mut arm = cube_at(2, "Arm", [1.5, 0.0, 0.0]);
+        arm.parent = Some(ObjectId(1));
+        lab.add(arm).unwrap();
+        lab.add(cube_at(3, "Timed", [0.0, 5.0, 0.0]).with(script("pose"))).unwrap();
+        let cam = Camera { priority: 1, ..Camera::default() };
+        let eye = [0.0, -12.0, 6.0];
+        lab.add(GameObject::new(ObjectId(9), "Overview").with(Component::Camera(cam)).at(Transform {
+            translation: eye,
+            rotation: look_rotation(eye, [0.0, 0.0, 0.0]),
+            scale: [1.0; 3],
+        }))
+        .unwrap();
+        lab.settings.view = SceneView {
+            bookmarks: vec![CameraBookmark {
+                name: "front".into(),
+                title: "Front".into(),
+                eye: [0.0, -8.0, 1.0],
+                target: [0.0, 0.0, 1.0],
+                fov_deg: 40.0,
+            }],
+            timeline: Some(TimelineSpec {
+                duration: 10.0,
+                looping: false,
+                seek: SeekMode::Pure,
+                markers: vec![
+                    TimelineMarker { time: 2.0, name: "two".into(), label: "Two".into(), caption: "Second two".into(), until: 0.0 },
+                    TimelineMarker { time: 6.0, name: "six".into(), label: "Six".into(), caption: "Second six".into(), until: 7.0 },
+                ],
+            }),
+            ..SceneView::default()
+        };
+        let mut range = Scene::new("range");
+        for i in 0..3 {
+            range.add(cube_at(10 + i, &format!("Target {i}"), [i as f64 * 3.0, 10.0, 0.0])).unwrap();
+        }
+        range
+            .add(cube_at(20, "Spinner", [0.0, 0.0, 0.0]).with(Component::Behaviour(Behaviour {
+                source: BehaviourSource::Script { language: ScriptLanguage::Rust, entry: "spin".into() },
+                properties: Default::default(),
+                enabled: true,
+            })))
+            .unwrap();
+        range.settings.view = SceneView {
+            free_camera: false,
+            timeline: Some(TimelineSpec { duration: 5.0, looping: true, ..TimelineSpec::default() }),
+            ..SceneView::default()
+        };
+        let game = Game {
+            name: "Experience".into(),
+            start_scene: "lab".into(),
+            scenes: vec![lab, range],
+            modes: vec![
+                PlayMode { scene: "lab".into(), title: "Lab".into(), description: "The machine".into() },
+                PlayMode { scene: "range".into(), title: "Range".into(), description: String::new() },
+            ],
+            ..Game::default()
+        };
+        game.validate().unwrap();
+        let mut b = Bundle::new(game, vec![cube_model()], "test").unwrap();
+        b.files.insert("scripts/machine.ts".into(), MACHINE_TS.as_bytes().to_vec());
+        b.files.insert("scripts/pose.ts".into(), POSE_TS.as_bytes().to_vec());
+        b.files.insert("graphs/on_use.json".into(), USE_GRAPH.as_bytes().to_vec());
+        b
+    }
+
+    fn host(start: Option<&str>) -> Host {
+        let mut h = Host::new(game(), start, None, default_providers()).unwrap();
+        h.viewport = [800.0, 600.0];
+        h
+    }
+
+    fn obj(h: &Host, name: &str) -> GameObject {
+        h.player.world.scene.find(name).cloned().unwrap()
+    }
+
+    fn prop(h: &Host, name: &str, p: &str) -> Option<serde_json::Value> {
+        obj(h, name).components.iter().find_map(|c| match c {
+            Component::Behaviour(b) => b.properties.get(p).cloned(),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn modes_come_from_the_game_or_its_scenes() {
+        let b = game();
+        let modes = modes_of(&b.game);
+        assert_eq!(modes.iter().map(|m| m.display_title()).collect::<Vec<_>>(), ["Lab", "Range"]);
+        let mut g = b.game.clone();
+        g.modes.clear();
+        assert_eq!(modes_of(&g).iter().map(|m| m.display_title()).collect::<Vec<_>>(), ["lab", "range"]);
+        assert_eq!(find_mode(&modes, "range"), Some(1));
+        assert_eq!(find_mode(&modes, "LAB"), Some(0));
+        assert_eq!(find_mode(&modes, "2"), Some(1));
+        // A mode naming a scene that does not exist is refused when the game loads.
+        let mut bad = b.game.clone();
+        bad.modes.push(PlayMode { scene: "nowhere".into(), ..PlayMode::default() });
+        assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn hostile_url_params_are_ignored() {
+        let modes = modes_of(&game().game);
+        for bad in ["", " ", "0", "3", "-1", "999999999999999999999", "../lab", "lab\u{0}", "<script>", "NaN", &"x".repeat(100_000)] {
+            assert_eq!(find_mode(&modes, bad), None, "{bad:?}");
+        }
+        // A bad `?mode=` starts the game's start scene.
+        let h = host(Some("<script>alert(1)</script>"));
+        assert_eq!(h.mode_scene(), "lab");
+        let h = host(Some("range"));
+        assert_eq!(h.mode_scene(), "range");
+        // Overlay actions are untrusted too.
+        for bad in [
+            "",
+            "mode",
+            "mode:x",
+            "mode:-1",
+            "cam:game:abc",
+            "preset:sideways",
+            "speed:NaN",
+            "speed:inf",
+            "use:1",
+            "use:x:start",
+            "jog:1:arm:sideways",
+            "seek",
+            "select:1:2",
+            "nonsense:1",
+        ] {
+            assert_eq!(UiAction::parse(bad, None), None, "{bad:?}");
+        }
+        assert_eq!(UiAction::parse("seek", Some("abc")), None);
+        assert_eq!(UiAction::parse("seek", Some("inf")), None);
+        assert_eq!(UiAction::parse(&"mode:1".repeat(200), None), None);
+        assert_eq!(UiAction::parse("use:1:start", None), Some(UiAction::Use { object: ObjectId(1), control: "start".into(), value: 1.0 }));
+        assert_eq!(UiAction::parse("bm:a:b", None), Some(UiAction::Bookmark("a:b".into())));
+        // Whatever arrives, the host does not fail on it.
+        let mut h = host(None);
+        for a in [
+            UiAction::Mode(99),
+            UiAction::GameCamera(ObjectId(12345)),
+            UiAction::Bookmark("nope".into()),
+            UiAction::Seek(-5.0),
+            UiAction::Seek(1e300),
+            UiAction::Speed(1e9),
+            UiAction::Select(Some(ObjectId(777))),
+        ] {
+            h.action(a).unwrap();
+        }
+        assert!(h.action(UiAction::Use { object: ObjectId(777), control: "x".into(), value: f64::NAN }).is_err());
+        assert!(h.action(UiAction::Use { object: ObjectId(1), control: "nope".into(), value: 1.0 }).is_err());
+        h.finish_seek().unwrap();
+        h.tick(1.0 / 60.0).unwrap();
+        assert!(h.player.time_scale() <= 8.0);
+        assert_eq!(h.selected, None);
+        // Pointers and wheels with silly numbers.
+        h.pointer_down(1, PointerKind::Mouse, 0, [f64::NAN, 1.0], false, false);
+        h.pointer_move(1, [f64::INFINITY, 0.0]);
+        h.pointer_up(1, [f64::NAN, f64::NAN]);
+        h.wheel(f64::NAN);
+        h.wheel(1e12);
+        h.tick(f64::NAN).unwrap();
+        h.tick(-1.0).unwrap();
+        let o = h.view.orbit;
+        assert!(o.distance.is_finite() && o.yaw.is_finite() && o.pitch.is_finite());
+    }
+
+    #[test]
+    fn mode_switch_keeps_assets_and_resets_the_world() {
+        let mut h = host(None);
+        assert_eq!(h.mode_scene(), "lab");
+        let models = h.bundle().models().next().map(|(_, m)| m as *const game_core::BakedModel).unwrap();
+        for _ in 0..30 {
+            h.tick(1.0 / 60.0).unwrap();
+        }
+        h.use_control(ObjectId(1), "speed", 2.0).unwrap();
+        h.select(Some(ObjectId(1)));
+        assert!(h.player.world.time > 0.4);
+        h.action(UiAction::Mode(1)).unwrap();
+        assert!(h.take_mode_change());
+        assert_eq!(h.mode_scene(), "range");
+        assert_eq!(h.player.world.scene.name, "range");
+        assert_eq!(h.player.world.time, 0.0);
+        assert_eq!(h.selected, None);
+        // The range fixes the camera: the free camera is not offered, so a drag does nothing.
+        assert!(!h.ui().camera.free_allowed);
+        h.key("key:2", true, false).unwrap();
+        h.key("key:1", true, false).unwrap();
+        assert_eq!(h.mode_scene(), "lab");
+        // A fresh world: time 0, the control back at its starting value, no spawned leftovers.
+        assert_eq!(h.player.world.time, 0.0);
+        assert_eq!(game_core::usable::control_value(&h.player.world, ObjectId(1), "speed"), Some(1.0));
+        assert_eq!(h.player.world.scene, h.bundle().game.scene("lab").cloned().unwrap());
+        // The same bundle, so the same loaded models (the web page fetches nothing again).
+        let again = h.bundle().models().next().map(|(_, m)| m as *const game_core::BakedModel).unwrap();
+        assert_eq!(models, again);
+    }
+
+    #[test]
+    fn each_mode_remembers_its_free_camera() {
+        let mut h = host(None);
+        h.tick(0.016).unwrap();
+        // It starts at the scene's camera; a drag takes over from there with the free camera.
+        assert_eq!(h.view.source, ViewSource::Game(ObjectId(9)));
+        h.pointer_down(1, PointerKind::Mouse, 0, [400.0, 300.0], false, false);
+        h.pointer_move(1, [500.0, 320.0]);
+        h.pointer_up(1, [500.0, 320.0]);
+        assert_eq!(h.view.source, ViewSource::Free);
+        h.tick(0.016).unwrap();
+        let mine = h.view.orbit;
+        h.switch_mode(1).unwrap();
+        h.tick(0.016).unwrap();
+        h.switch_mode(0).unwrap();
+        assert_eq!(h.view.source, ViewSource::Free);
+        assert_eq!(h.view.orbit, mine);
+    }
+
+    #[test]
+    fn camera_bookmark_round_trip() {
+        let b = CameraBookmark { name: "corner".into(), title: String::new(), eye: [3.0, -4.0, 2.5], target: [0.5, 0.25, 1.0], fov_deg: 35.0 };
+        let v = OrbitView::from_bookmark(&b, 0.8);
+        let back = v.to_bookmark("corner");
+        for k in 0..3 {
+            assert!((back.eye[k] - b.eye[k]).abs() < 1e-9, "{:?} {:?}", back.eye, b.eye);
+            assert!((back.target[k] - b.target[k]).abs() < 1e-12);
+        }
+        assert!((back.fov_deg - 35.0).abs() < 1e-9);
+        // In the host: the button moves the camera there smoothly, then it sits exactly there.
+        let mut h = host(None);
+        h.tick(0.016).unwrap();
+        h.action(UiAction::Bookmark("front".into())).unwrap();
+        for _ in 0..240 {
+            h.tick(1.0 / 60.0).unwrap();
+        }
+        let cam = h.player.view.clone().unwrap();
+        let eye = cam.transform.translation;
+        assert!((eye[0]).abs() < 1e-3 && (eye[1] + 8.0).abs() < 1e-3 && (eye[2] - 1.0).abs() < 1e-3, "{eye:?}");
+        // Presets keep the target and distance, and look from where they say.
+        h.preset(Preset::Top);
+        for _ in 0..240 {
+            h.tick(1.0 / 60.0).unwrap();
+        }
+        let o = h.view.orbit;
+        assert!(o.back()[2] > 0.99, "{:?}", o.back());
+    }
+
+    #[test]
+    fn cycling_cameras_goes_through_the_games_and_back_to_free() {
+        let mut h = host(None);
+        h.tick(0.016).unwrap();
+        assert_eq!(h.ui().camera.source, "game");
+        h.key("key:C", true, false).unwrap();
+        assert_eq!(h.view.source, ViewSource::Free);
+        h.key("key:C", true, false).unwrap();
+        assert_eq!(h.view.source, ViewSource::Game(ObjectId(9)));
+        // The blend ends on the game camera exactly.
+        for _ in 0..60 {
+            h.tick(1.0 / 60.0).unwrap();
+        }
+        let shown = h.player.view.clone().unwrap();
+        assert_eq!(shown.object, Some(ObjectId(9)));
+        assert_eq!(shown.transform.translation, [0.0, -12.0, 6.0]);
+    }
+
+    #[test]
+    fn seek_on_a_pure_timeline_matches_playing() {
+        let mut played = host(None);
+        let mut n = 0;
+        while played.player.world.time < 2.5 - 1e-9 {
+            played.player.step_once().unwrap();
+            n += 1;
+        }
+        assert_eq!(n, 150);
+        let want = obj(&played, "Timed").transform.translation[0];
+        let mut sought = host(None);
+        sought.seek(2.5, true).unwrap();
+        assert!(sought.transport.seeking.is_none(), "a pure seek is immediate");
+        assert!((sought.player.world.time - 2.5).abs() < 1e-9);
+        let got = obj(&sought, "Timed").transform.translation[0];
+        assert!((got - want).abs() < 1e-9, "{got} vs {want}");
+        assert!(sought.player.paused);
+        // Back, then forward again: the same answer.
+        sought.seek(0.5, true).unwrap();
+        sought.seek(2.5, true).unwrap();
+        assert!((obj(&sought, "Timed").transform.translation[0] - want).abs() < 1e-9);
+        // The caption follows the time, not the play.
+        assert_eq!(sought.ui().transport.caption.as_deref(), Some("Second two"));
+        sought.seek(6.5, true).unwrap();
+        assert_eq!(sought.ui().transport.caption.as_deref(), Some("Second six"));
+        sought.seek(7.5, true).unwrap();
+        assert_eq!(sought.ui().transport.caption, None, "until 7 s");
+        assert_eq!(sought.ui().transport.markers.len(), 2);
+    }
+
+    #[test]
+    fn seek_by_replay_matches_playing_and_shows_progress() {
+        let mut played = host(Some("range"));
+        for _ in 0..120 {
+            played.player.step_once().unwrap();
+        }
+        let want = obj(&played, "Spinner").transform.rotation;
+        let mut sought = host(Some("range"));
+        for _ in 0..30 {
+            sought.player.step_once().unwrap();
+        }
+        sought.seek(2.0, false).unwrap();
+        sought.finish_seek().unwrap();
+        assert!((sought.player.world.time - 2.0).abs() < 1e-9);
+        assert_eq!(obj(&sought, "Spinner").transform.rotation, want);
+        assert!(!sought.player.paused);
+        // A long jump takes frames: progress shows between them (small steps make it long).
+        let mut b = game();
+        if let Some(s) = b.game.scenes.iter_mut().find(|s| s.name == "range") {
+            s.settings.fixed_dt = 0.001;
+        }
+        let mut long = Host::new(b, Some("range"), None, default_providers()).unwrap();
+        long.seek(4.9, true).unwrap();
+        let p = long.ui().transport.seeking;
+        assert!(p.is_some_and(|p| p > 0.0 && p < 1.0), "{p:?}");
+        while long.transport.seeking.is_some() {
+            long.tick(1.0 / 60.0).unwrap();
+        }
+        assert!((long.player.world.time - 4.9).abs() < 1e-9);
+        assert!(long.player.paused);
+    }
+
+    #[test]
+    fn transport_plays_steps_loops_and_changes_speed() {
+        let mut h = host(Some("range"));
+        h.key("key:Space", true, false).unwrap();
+        assert!(h.player.paused);
+        h.key("key:Period", true, false).unwrap();
+        assert!((h.player.world.time - 1.0 / 60.0).abs() < 1e-9);
+        h.key("key:Comma", true, false).unwrap();
+        h.finish_seek().unwrap();
+        assert_eq!(h.player.world.time, 0.0);
+        h.key("key:BracketRight", true, false).unwrap();
+        assert_eq!(h.player.time_scale(), 1.5);
+        h.action(UiAction::Speed(0.01)).unwrap();
+        assert_eq!(h.player.time_scale(), 0.1);
+        h.action(UiAction::Speed(100.0)).unwrap();
+        assert_eq!(h.player.time_scale(), 8.0);
+        h.action(UiAction::Speed(1.0)).unwrap();
+        // The range loops at 5 s.
+        h.action(UiAction::TogglePlay).unwrap();
+        for _ in 0..(5 * 60 + 30) {
+            h.tick(1.0 / 60.0).unwrap();
+            h.finish_seek().unwrap();
+        }
+        assert!(h.player.world.time < 1.0, "{}", h.player.world.time);
+        assert!(!h.player.paused);
+        // Without looping it stops at the end.
+        h.key("key:L", true, false).unwrap();
+        assert!(!h.transport.looping);
+        for _ in 0..(5 * 60 + 30) {
+            h.tick(1.0 / 60.0).unwrap();
+        }
+        assert!(h.player.paused);
+        assert!(h.player.world.time >= 5.0 - 1e-9);
+    }
+
+    #[test]
+    fn a_game_key_is_the_games_alone() {
+        let mut h = host(None);
+        // A key the game binds is not a player shortcut.
+        assert!(!h.key("key:Space", true, true).unwrap());
+        assert!(!h.player.paused);
+        // A free key with no meaning to anyone.
+        assert!(!h.key("key:F12", true, false).unwrap());
+    }
+
+    #[test]
+    fn picking_hits_the_right_object() {
+        let mut h = host(None);
+        h.tick(0.016).unwrap();
+        // Look straight down at the arm (at x 1.5) from above.
+        h.view
+            .jump(ViewSource::Free, OrbitView { target: [1.5, 0.0, 0.0], distance: 10.0, yaw: -std::f64::consts::FRAC_PI_2, pitch: 1.5, fov_y: 0.8 });
+        h.tick(0.0).unwrap();
+        assert_eq!(h.pick_at([400.0, 300.0]), Some(ObjectId(1)), "the arm's usable parent is selected");
+        // The ray itself hits the arm's mesh first.
+        let cam = h.player.view.clone().unwrap();
+        let ray = ray_from_camera(&cam, 800.0 / 600.0, [0.5, 0.5]).unwrap();
+        let frame = h.player.frame_scene();
+        let hit = PickCache::default().pick(h.bundle(), &frame.draws, &ray, |_| true).unwrap();
+        assert_eq!(hit.object, ObjectId(2));
+        assert!((hit.distance - (10.0 - 0.5)).abs() < 0.05, "{}", hit.distance);
+        // A point of the scene projects back where the ray came from.
+        let p = project(&cam, 800.0 / 600.0, [1.5, 0.0, 0.0]).unwrap();
+        assert!((p[0] - 0.5).abs() < 1e-6 && (p[1] - 0.5).abs() < 1e-6, "{p:?}");
+        // Empty sky: nothing.
+        assert_eq!(h.pick_at([2.0, 2.0]), None);
+        // A click selects, the info panel shows the usable's fields and controls.
+        h.pointer_down(1, PointerKind::Mouse, 0, [400.0, 300.0], false, false);
+        h.pointer_up(1, [400.0, 300.0]);
+        assert_eq!(h.selected, Some(ObjectId(1)));
+        let info = h.ui().info.unwrap();
+        assert_eq!(info.title, "Test machine");
+        assert_eq!(info.fields, [("Mass".to_owned(), "2.7 kg".to_owned())]);
+        assert_eq!(info.controls.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["start", "lamp", "speed", "arm", "direction"]);
+        assert_eq!(info.controls[3].keys, "Left / Right");
+        // Selected objects (and their children) are drawn tinted.
+        h.tick(0.0).unwrap();
+        assert!(h.player.highlights.contains_key(&ObjectId(1)) && h.player.highlights.contains_key(&ObjectId(2)));
+        // A double click focuses: the camera heads for the machine.
+        h.pointer_down(1, PointerKind::Mouse, 0, [400.0, 300.0], false, false);
+        h.pointer_up(1, [400.0, 300.0]);
+        assert!(h.view.goal.is_some());
+    }
+
+    #[test]
+    fn a_control_event_reaches_typescript_and_logic_graphs() {
+        let mut h = host(None);
+        h.tick(1.0 / 60.0).unwrap();
+        h.action(UiAction::Use { object: ObjectId(1), control: "speed".into(), value: 1.3 }).unwrap();
+        // Fitted to the slider's steps, stored for behaviours to read.
+        assert_eq!(game_core::usable::control_value(&h.player.world, ObjectId(1), "speed"), Some(1.5));
+        h.player.step_once().unwrap();
+        assert_eq!(prop(&h, "Machine", "last"), Some(json!("speed=1.5")));
+        assert_eq!(prop(&h, "Machine", "speed_seen"), Some(json!(1.5)));
+        assert_eq!(prop(&h, "Machine", "graph_last"), Some(json!("speed")));
+        assert_eq!(prop(&h, "Machine", "graph_speed"), Some(json!(1.5)));
+        // A control's key: K presses the start button; the button reads 1 for that step, then 0.
+        assert!(h.key("key:K", true, false).unwrap());
+        h.tick(1.0 / 60.0).unwrap();
+        assert_eq!(prop(&h, "Machine", "last"), Some(json!("start=1")));
+        assert_eq!(prop(&h, "Machine", "uses"), Some(json!(2)));
+        assert_eq!(game_core::usable::control_value(&h.player.world, ObjectId(1), "start"), Some(0.0));
+        // A choice and a toggle.
+        h.action(UiAction::parse("use:1:direction", Some("1")).unwrap()).unwrap();
+        h.action(UiAction::parse("use:1:lamp", Some("1")).unwrap()).unwrap();
+        h.player.step_once().unwrap();
+        assert_eq!(game_core::usable::control_value(&h.player.world, ObjectId(1), "direction"), Some(1.0));
+        assert_eq!(game_core::usable::control_value(&h.player.world, ObjectId(1), "lamp"), Some(1.0));
+    }
+
+    #[test]
+    fn a_jog_drives_its_object_within_limits() {
+        let mut h = host(None);
+        let start = obj(&h, "Arm").transform;
+        // Hold → (the arm's key) for one second at 0.5 rad/s.
+        assert!(h.key("key:Right", true, false).unwrap());
+        for _ in 0..60 {
+            h.tick(1.0 / 60.0).unwrap();
+        }
+        h.key("key:Right", false, false).unwrap();
+        let v = game_core::usable::control_value(&h.player.world, ObjectId(1), "arm").unwrap();
+        assert!((v - 0.5).abs() < 0.02, "{v}");
+        let arm = obj(&h, "Arm").transform;
+        assert_eq!(arm.translation, start.translation);
+        assert!((angle_about_z(arm.rotation) - v).abs() < 1e-9);
+        // It stops when the key goes up, and the overlay's jog stops at the limit.
+        h.action(UiAction::Jog { object: ObjectId(1), control: "arm".into(), dir: 1.0 }).unwrap();
+        for _ in 0..300 {
+            h.tick(1.0 / 60.0).unwrap();
+        }
+        h.action(UiAction::JogStop).unwrap();
+        let v = game_core::usable::control_value(&h.player.world, ObjectId(1), "arm");
+        assert_eq!(v, Some(1.0), "at {} s", h.player.world.time);
+        assert!((angle_about_z(obj(&h, "Arm").transform.rotation) - 1.0).abs() < 1e-9);
+        assert!(prop(&h, "Machine", "uses").and_then(|v| v.as_f64()).unwrap() > 10.0, "each jog step is a use the game hears");
+    }
+
+    #[test]
+    fn hotspots_and_the_overlay_html() {
+        let mut h = host(None);
+        let mut m = h.player.world.scene.get(ObjectId(1)).cloned().unwrap();
+        let mut u = Usable::read(&m).unwrap().unwrap();
+        u.controls[0].hotspot = true;
+        u.title = "<b>&\"x\"</b>".into();
+        u.write(&mut m).unwrap();
+        *h.player.world.scene.get_mut(ObjectId(1)).unwrap() = m;
+        h.tick(0.016).unwrap();
+        let ui = h.ui();
+        assert_eq!(ui.hotspots.len(), 1);
+        let s = &ui.hotspots[0];
+        assert!((0.0..=1.0).contains(&s.x) && (0.0..=1.0).contains(&s.y), "{s:?}");
+        h.select(Some(ObjectId(1)));
+        let html = crate::ui_html::overlay_html(&h.ui());
+        assert!(html.contains(r#"data-act="mode:1""#) && html.contains(">Range<"));
+        assert!(html.contains("&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;") && !html.contains("<b>&"), "escaped");
+        assert!(html.contains(r#"data-jog="jog:1:arm:+""#));
+        assert!(html.contains(r#"id="sc-scrub""#), "the lab has a timeline");
+        assert!(crate::ui_html::hotspots_html(&ui.hotspots).contains(r#"data-act="use:1:start""#));
+        // Every action the overlay can send parses back.
+        for cap in html.split("data-act=\"").skip(1).chain(html.split("data-jog=\"").skip(1)) {
+            let act = cap.split('"').next().unwrap();
+            let value = if act == "seek" || act.starts_with("use:") { Some("1") } else { None };
+            assert!(UiAction::parse(act, value).is_some(), "{act}");
+        }
+    }
+
+    #[test]
+    fn usable_components_are_checked() {
+        let mut o = GameObject::new(ObjectId(1), "x");
+        let mut u = machine_usable();
+        u.controls.push(Control { id: "start".into(), ..Control::default() });
+        u.write(&mut o).unwrap();
+        assert!(Usable::read(&o).is_err(), "two controls named start");
+        let mut u = machine_usable();
+        u.controls[2].max = f64::NAN;
+        let data = serde_json::to_value(&u).unwrap_or_default();
+        // NaN does not survive JSON; a hostile file says null, which does not parse.
+        assert!(serde_json::from_value::<Usable>(data).is_err());
+        let c = &machine_usable().controls[2];
+        assert_eq!(c.clamp(f64::NAN), 1.0);
+        assert_eq!(c.clamp(-3.0), 0.0);
+        assert_eq!(c.clamp(1.74), 1.5);
+        let t = Control { kind: ControlKind::Toggle, ..Control::default() };
+        assert_eq!(t.clamp(0.7), 1.0);
+        let big = Usable { title: "x".repeat(10_000), ..Usable::default() };
+        assert!(big.validate().is_err());
+        // A scene view with hostile numbers or too many markers is refused at load.
+        let mut g = game().game;
+        g.scenes[0].settings.view.bookmarks[0].eye[0] = f64::INFINITY;
+        assert!(g.validate().is_err());
+        let mut g = game().game;
+        if let Some(t) = g.scenes[0].settings.view.timeline.as_mut() {
+            t.markers = vec![TimelineMarker::default(); 5000];
+        }
+        assert!(g.validate().is_err());
+        // Old games without any of it still load, and save without it.
+        let plain = demo_game();
+        let text = plain.to_json().unwrap();
+        assert!(!text.contains("\"modes\"") && !text.contains("\"view\""));
+        assert_eq!(Game::from_json(&text).unwrap(), plain);
+    }
+}

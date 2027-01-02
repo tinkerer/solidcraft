@@ -21,6 +21,9 @@
 //!   the fallback when the game renderer cannot start.
 //! - [`gpu`] and [`materials`]: the PBR game renderer (`crates/game-render`) behind the same
 //!   trait, with the game's `materials/*.json` (`crates/game-material`) turned into its materials.
+//! - [`host`]: the window-independent part of a host: play modes, the camera ([`camera`]), the
+//!   animation transport ([`transport`]), picking ([`pick`]), using objects' controls, and the
+//!   overlay's model ([`ui`]).
 //! - `native` (winit window) and `web` (canvas and `requestAnimationFrame`) hosts.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -31,18 +34,24 @@ extern crate solidcraft_game_render as game_render;
 extern crate solidcraft_game_script as game_script;
 
 pub mod bundle;
+pub mod camera;
 pub mod demo;
 pub mod frame;
 pub mod gpu;
 pub mod headless;
+pub mod host;
 pub mod hud;
 pub mod input;
 pub mod logger;
 pub mod materials;
+pub mod pick;
 pub mod player;
 pub mod providers;
 pub mod renderer;
 pub mod systems;
+pub mod transport;
+pub mod ui;
+pub mod ui_html;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native;

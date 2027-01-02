@@ -1,21 +1,26 @@
 //! The native host: a winit window with a wgpu surface, redrawn continuously. Each redraw feeds
-//! real time to [`Player::advance`] (fixed steps) and draws the scene through a [`Renderer`].
+//! real time to a [`Host`] (modes, camera, transport, controls, then the game's fixed steps) and
+//! draws the scene through a [`Renderer`].
 //!
-//! Keys: the game's bindings; Escape quits (unless the game binds `key:Escape`), F3 toggles
-//! the frame statistics in the title, P pauses (unless bound), and `.` single-steps while paused.
+//! Keys: the game's bindings first; then the player's shortcuts for keys the game leaves free
+//! (docs/game-engine/wiki/player.md): 1–9 modes, C cameras, F focus, H frame all, G follow,
+//! WASD QE fly, Numpad 1/3/7/5 views, Space or P play/pause, `.` `,` step, `[` `]` speed, L loop,
+//! Home/End, controls' own keys. Escape deselects, then quits. F3 shows frame statistics.
+//! Mouse: drag orbits, right or Shift drag pans, the wheel zooms, a click selects (the info
+//! panel and controls are printed to stdout), a double click focuses.
 use std::io::Write;
 use std::sync::Arc;
 
 use std::time::Instant;
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
 
 use crate::PlayerError;
+use crate::host::{Host, PointerKind};
 use crate::input::{HeldKeys, key_binding};
-use crate::player::Player;
 use crate::renderer::{RenderTarget, Renderer, RendererChoice, pick_format};
 
 struct Gpu {
@@ -28,7 +33,11 @@ struct Gpu {
 }
 
 struct App {
-    player: Player,
+    host: Host,
+    cursor: [f64; 2],
+    shift: bool,
+    /// The selection last printed.
+    shown_selection: Option<game_core::ObjectId>,
     gpu: Option<Gpu>,
     held: HeldKeys,
     last: Option<Instant>,
@@ -43,12 +52,15 @@ struct App {
 }
 
 /// Opens a window and plays until it is closed.
-pub fn run(player: Player, choice: RendererChoice) -> Result<(), PlayerError> {
+pub fn run(host: Host, choice: RendererChoice) -> Result<(), PlayerError> {
     let event_loop = EventLoop::new().map_err(|e| PlayerError::Gpu(format!("no window system: {e}")))?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let title = if player.bundle().game.name.is_empty() { "SolidCraft Player".to_owned() } else { player.bundle().game.name.clone() };
+    let title = if host.bundle().game.name.is_empty() { "SolidCraft Player".to_owned() } else { host.bundle().game.name.clone() };
     let mut app = App {
-        player,
+        host,
+        cursor: [0.0; 2],
+        shift: false,
+        shown_selection: None,
         gpu: None,
         held: HeldKeys::default(),
         last: None,
@@ -101,35 +113,44 @@ impl App {
         surface.configure(&device, &config);
         let info = adapter.get_info();
         log::info!("drawing with {} on {:?}", info.name, info.backend);
-        let renderer: Box<dyn Renderer> = self.choice.make(&device, &queue, format, self.player.bundle());
+        let renderer: Box<dyn Renderer> = self.choice.make(&device, &queue, format, self.host.bundle());
         Ok(Gpu { window, surface, device, queue, config, renderer })
     }
 
     fn game_binds(&self, binding: &str) -> bool {
-        self.player.bundle().game.input.actions.iter().any(|a| a.positive.iter().chain(a.negative.iter()).any(|b| b.0 == binding))
+        self.host.bundle().game.input.actions.iter().any(|a| a.positive.iter().chain(a.negative.iter()).any(|b| b.0 == binding))
     }
 
     fn redraw(&mut self) {
         let now = Instant::now();
         let elapsed = self.last.map_or(0.0, |l| now.duration_since(l).as_secs_f64());
         self.last = Some(now);
-        if let Err(e) = self.player.advance(elapsed) {
+        if let Some(gpu) = &self.gpu {
+            self.host.viewport = [f64::from(gpu.config.width.max(1)), f64::from(gpu.config.height.max(1))];
+        }
+        if let Err(e) = self.host.tick(elapsed) {
             log::error!("the game stopped: {e}");
             self.error = Some(e);
-            self.player.paused = true;
+            self.host.player.paused = true;
+        }
+        if self.host.selected != self.shown_selection {
+            self.shown_selection = self.host.selected;
+            if let Some(info) = self.host.ui().info {
+                let _ = writeln!(std::io::stdout(), "{}", info_text(&info));
+            }
         }
         let Some(gpu) = &mut self.gpu else { return };
         // The HUD: every change on stdout, the main text and the clock in the title.
-        if self.player.hud.revision != self.hud_seen {
-            self.hud_seen = self.player.hud.revision;
-            let text = self.player.hud.text();
+        if self.host.player.hud.revision != self.hud_seen {
+            self.hud_seen = self.host.player.hud.revision;
+            let text = self.host.player.hud.text();
             if !text.is_empty() {
                 let _ = writeln!(std::io::stdout(), "── {}\n{text}", self.title);
             }
         }
         if !self.show_stats {
             let mut title = self.title.clone();
-            for part in [self.player.hud.text().lines().next().unwrap_or_default().to_owned(), self.player.clock_status()] {
+            for part in [self.host.player.hud.text().lines().next().unwrap_or_default().to_owned(), self.host.status_line()] {
                 if !part.is_empty() {
                     title = format!("{title} · {part}");
                 }
@@ -156,7 +177,7 @@ impl App {
             width: gpu.config.width,
             height: gpu.config.height,
         };
-        match gpu.renderer.render(&target, &self.player) {
+        match gpu.renderer.render(&target, &self.host.player) {
             Ok(stats) => {
                 self.fps.0 += 1;
                 let since = now.duration_since(self.fps.1).as_secs_f64();
@@ -169,8 +190,8 @@ impl App {
                             self.fps.2,
                             stats.draws,
                             stats.triangles,
-                            self.player.world.scene.objects.len(),
-                            if self.player.paused { " · paused" } else { "" }
+                            self.host.player.world.scene.objects.len(),
+                            if self.host.player.paused { " · paused" } else { "" }
                         ));
                     }
                 }
@@ -209,29 +230,30 @@ impl ApplicationHandler for App {
                     gpu.surface.configure(&gpu.device, &gpu.config);
                 }
             }
-            WindowEvent::Focused(false) => self.held.release_all(&mut self.player.world.input),
+            WindowEvent::Focused(false) => {
+                self.held.release_all(&mut self.host.player.world.input);
+                self.host.pointer_cancel();
+            }
             WindowEvent::KeyboardInput { event, .. } => {
                 let PhysicalKey::Code(code) = event.physical_key else { return };
                 let Some(binding) = key_binding(&format!("{code:?}")) else { return };
                 let down = event.state == ElementState::Pressed;
-                if down && !event.repeat && !self.game_binds(&binding) {
-                    match binding.as_str() {
-                        "key:Escape" => return event_loop.exit(),
-                        "key:F3" => self.show_stats = !self.show_stats,
-                        other => {
-                            if let Err(e) = self.player.host_key(other) {
-                                log::error!("the game stopped: {e}");
-                            }
-                        }
-                    }
-                }
                 if event.repeat {
                     return;
                 }
+                let bound = self.game_binds(&binding);
+                if down && !bound && binding == "key:Escape" && self.host.selected.is_none() && self.host.view.follow.is_none() {
+                    return event_loop.exit();
+                }
+                if down && !bound && binding == "key:F3" {
+                    self.show_stats = !self.show_stats;
+                } else if let Err(e) = self.host.key(&binding, down, bound) {
+                    log::error!("the game stopped: {e}");
+                }
                 if down {
-                    self.held.press(&mut self.player.world.input, &binding);
+                    self.held.press(&mut self.host.player.world.input, &binding);
                 } else {
-                    self.held.release(&mut self.player.world.input, &binding);
+                    self.held.release(&mut self.host.player.world.input, &binding);
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
@@ -243,17 +265,36 @@ impl ApplicationHandler for App {
                     MouseButton::Forward => "mouse:forward",
                     MouseButton::Other(_) => return,
                 };
+                let index = match button {
+                    MouseButton::Left => 0,
+                    MouseButton::Middle => 1,
+                    MouseButton::Right => 2,
+                    _ => 3,
+                };
+                let bound = self.game_binds(name);
                 if state == ElementState::Pressed {
-                    self.held.press(&mut self.player.world.input, name);
+                    self.held.press(&mut self.host.player.world.input, name);
+                    self.host.pointer_down(0, PointerKind::Mouse, index, self.cursor, self.shift, bound);
                 } else {
-                    self.held.release(&mut self.player.world.input, name);
+                    self.held.release(&mut self.host.player.world.input, name);
+                    self.host.pointer_up(0, self.cursor);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(gpu) = &self.gpu {
                     let (w, h) = (f64::from(gpu.config.width.max(1)), f64::from(gpu.config.height.max(1)));
-                    self.player.world.input.pointer = [(position.x / w).clamp(0.0, 1.0), (position.y / h).clamp(0.0, 1.0)];
+                    self.host.player.world.input.pointer = [(position.x / w).clamp(0.0, 1.0), (position.y / h).clamp(0.0, 1.0)];
                 }
+                self.cursor = [position.x, position.y];
+                self.host.pointer_move(0, self.cursor);
+            }
+            WindowEvent::ModifiersChanged(m) => self.shift = m.state().shift_key(),
+            WindowEvent::MouseWheel { delta, .. } => {
+                let dy = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => -f64::from(y) * 40.0,
+                    MouseScrollDelta::PixelDelta(p) => -p.y,
+                };
+                self.host.wheel(dy);
             }
             WindowEvent::RedrawRequested => {
                 self.redraw();
@@ -264,4 +305,26 @@ impl ApplicationHandler for App {
             _ => {}
         }
     }
+}
+
+/// The info panel as text for stdout.
+fn info_text(i: &crate::ui::InfoUi) -> String {
+    let mut out = format!("── {}", i.title);
+    if i.title != i.name {
+        out.push_str(&format!(" ({})", i.name));
+    }
+    if !i.description.is_empty() {
+        out.push_str(&format!("\n{}", i.description));
+    }
+    if !i.labels.is_empty() {
+        out.push_str(&format!("\n[{}]", i.labels.join("] [")));
+    }
+    for (k, v) in &i.fields {
+        out.push_str(&format!("\n{k}: {v}"));
+    }
+    for c in &i.controls {
+        let keys = if c.keys.is_empty() { String::new() } else { format!(" ({})", c.keys) };
+        out.push_str(&format!("\n  {} {:?}{keys}: {}", c.label, c.kind, crate::ui_html::value_text(c)));
+    }
+    out
 }

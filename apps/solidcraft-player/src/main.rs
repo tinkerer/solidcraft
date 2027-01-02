@@ -52,8 +52,8 @@ fn native_main(args: Vec<String>) -> Result<(), solidcraft_player::PlayerError> 
         let _ = writeln!(std::io::stdout(), "{text}");
         return Ok(());
     }
-    let player = solidcraft_player::player::Player::new(bundle, opts.scene.as_deref(), &solidcraft_player::player::default_providers())?;
-    solidcraft_player::native::run(player, opts.renderer)
+    let host = solidcraft_player::host::Host::new(bundle, opts.scene.as_deref(), None, solidcraft_player::player::default_providers())?;
+    solidcraft_player::native::run(host, opts.renderer)
 }
 
 /// The game a built native player ships with: `player.json`'s bundle, or `game.scgame`, in the

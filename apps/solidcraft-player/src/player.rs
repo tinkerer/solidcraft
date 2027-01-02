@@ -3,11 +3,11 @@
 //! and real time, and draw [`Player::frame_scene`].
 use std::collections::BTreeMap;
 
-use game_core::{GameEvent, System, World};
+use game_core::{GameEvent, ObjectId, System, World};
 
 use crate::PlayerError;
 use crate::bundle::Bundle;
-use crate::frame::FrameScene;
+use crate::frame::{FrameCamera, FrameScene};
 use crate::hud::Hud;
 use crate::providers::{LogicProvider, ScriptProvider};
 use crate::systems::{RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
@@ -42,6 +42,14 @@ pub struct Player {
     pub hud: Hud,
     /// How many of the world's events the player has read.
     seen: usize,
+    /// The camera the host shows the scene through (the free camera, a chosen game camera);
+    /// `None`: the scene's highest-priority camera.
+    pub view: Option<FrameCamera>,
+    /// Objects drawn tinted (hover and selection), with the tint.
+    pub highlights: BTreeMap<ObjectId, [f32; 4]>,
+    /// Events since the host last took them ([`Player::take_events`]), at most
+    /// [`DRAIN_EVENTS_AT`].
+    fresh: Vec<GameEvent>,
 }
 
 /// The providers every player has, in step order: the Rust behaviours compiled into it,
@@ -76,6 +84,9 @@ impl Player {
             recent: Vec::new(),
             hud: Hud::default(),
             seen: 0,
+            view: None,
+            highlights: BTreeMap::new(),
+            fresh: Vec::new(),
         })
     }
 
@@ -189,6 +200,9 @@ impl Player {
         self.seen = self.world.events().len();
         for e in fresh {
             self.hud.apply(&e);
+            if self.fresh.len() < DRAIN_EVENTS_AT {
+                self.fresh.push(e.clone());
+            }
             let kind = match &e {
                 GameEvent::Spawned { .. } => "spawned".to_owned(),
                 GameEvent::Despawned { .. } => "despawned".to_owned(),
@@ -217,8 +231,59 @@ impl Player {
         }
     }
 
-    /// What to draw now.
-    pub fn frame_scene(&self) -> FrameScene {
+    /// The events since the last call (the host's per-frame look at what happened).
+    pub fn take_events(&mut self) -> Vec<GameEvent> {
+        std::mem::take(&mut self.fresh)
+    }
+
+    /// The scene's name as it plays now (a behaviour may have loaded another).
+    pub fn scene_name(&self) -> &str {
+        &self.world.scene.name
+    }
+
+    /// The scene's draws and own camera, without the host's view or highlights.
+    pub fn frame_scene_raw(&self) -> FrameScene {
         FrameScene::extract(&self.world.scene, &self.bundle)
+    }
+
+    /// What to draw now: the scene seen through [`Player::view`] when the host set one, with
+    /// [`Player::highlights`] applied.
+    pub fn frame_scene(&self) -> FrameScene {
+        let mut f = FrameScene::extract(&self.world.scene, &self.bundle);
+        if let Some(v) = &self.view {
+            f.camera = v.clone();
+        }
+        if !self.highlights.is_empty() {
+            for d in &mut f.draws {
+                if let Some(t) = self.highlights.get(&d.object) {
+                    for k in 0..3 {
+                        d.color[k] = (d.color[k] * t[k]).min(1.0);
+                    }
+                }
+            }
+        }
+        f
+    }
+
+    /// Starts `scene` afresh: a new world from the game and new systems from `providers`,
+    /// keeping the bundle (and so every baked model, material and texture the host has
+    /// uploaded), the clock's pause and time scale. Used to switch modes and to seek by replay.
+    pub fn restart(&mut self, scene: &str, providers: &[Box<dyn SystemProvider>]) -> Result<(), PlayerError> {
+        let world = World::new(self.bundle.game.clone(), Some(scene))?;
+        let mut systems = Vec::new();
+        for p in providers {
+            systems.extend(p.systems(&self.bundle)?);
+        }
+        self.world = world;
+        self.systems = systems;
+        self.accumulator = 0.0;
+        self.started = false;
+        self.event_counts.clear();
+        self.recent.clear();
+        self.hud = Hud::default();
+        self.seen = 0;
+        self.highlights.clear();
+        self.fresh.clear();
+        Ok(())
     }
 }
