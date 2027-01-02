@@ -1,0 +1,15 @@
+{
+ "id": "glass-shard",
+ "name": "Glass shard",
+ "description": "A splinter of a broken glass brick.",
+ "cad_material": "Glass",
+ "surface": {
+  "base_color": "#bfe6f2c0",
+  "metallic": 0.0,
+  "roughness": 0.05,
+  "alpha_mode": {
+   "mode": "blend"
+  },
+  "double_sided": true
+ }
+}

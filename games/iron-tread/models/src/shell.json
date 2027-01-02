@@ -1,0 +1,95 @@
+{
+ "title": "Iron Tread shell",
+ "generator": "games/tools/build_models.py (iron_tread.shell)",
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 120,
+    "height": 380,
+    "base": [
+     0,
+     0,
+     0
+    ],
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Shell",
+    "name": "Shell"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 60,
+    "top_radius": 8,
+    "height": 220,
+    "base": [
+     380,
+     0,
+     0
+    ],
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "operation": "join",
+    "targets": [
+     "Shell"
+    ],
+    "name": "Shell nose"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 130,
+    "height": 30,
+    "base": [
+     40,
+     0,
+     0
+    ],
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "operation": "join",
+    "targets": [
+     "Shell"
+    ],
+    "name": "Driving band"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Shell"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Shell"
+    ],
+    "color": "#c9a227",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.8,
+     "roughness": 0.35,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

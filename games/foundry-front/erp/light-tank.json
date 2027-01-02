@@ -1,0 +1,116 @@
+{
+ "name": "Light tank",
+ "count": 1,
+ "material": null,
+ "mass_g": 0,
+ "purchased": false,
+ "children": [
+  {
+   "name": "Gun",
+   "count": 1,
+   "material": null,
+   "mass_g": 0,
+   "purchased": false,
+   "children": [
+    {
+     "name": "Barrel",
+     "count": 1,
+     "material": "Steel",
+     "mass_g": 388838,
+     "purchased": false,
+     "children": []
+    },
+    {
+     "name": "Mantlet",
+     "count": 1,
+     "material": "Steel",
+     "mass_g": 369180,
+     "purchased": false,
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Hull",
+   "count": 1,
+   "material": null,
+   "mass_g": 0,
+   "purchased": false,
+   "children": [
+    {
+     "name": "Hull body",
+     "count": 1,
+     "material": "Aluminum",
+     "mass_g": 2206827,
+     "purchased": false,
+     "children": []
+    },
+    {
+     "name": "Track guard",
+     "count": 2,
+     "material": "Steel",
+     "mass_g": 221370,
+     "purchased": false,
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Idler",
+   "count": 2,
+   "material": "Steel",
+   "mass_g": 246615,
+   "purchased": false,
+   "children": []
+  },
+  {
+   "name": "Road wheel",
+   "count": 10,
+   "material": null,
+   "mass_g": 0,
+   "purchased": false,
+   "children": [
+    {
+     "name": "Light tank tyre",
+     "count": 1,
+     "material": "Rubber",
+     "mass_g": 15896,
+     "purchased": false,
+     "children": []
+    },
+    {
+     "name": "Light tank wheel",
+     "count": 1,
+     "material": "Steel",
+     "mass_g": 246615,
+     "purchased": false,
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Sprocket",
+   "count": 2,
+   "material": "Steel",
+   "mass_g": 236464,
+   "purchased": false,
+   "children": []
+  },
+  {
+   "name": "Track",
+   "count": 2,
+   "material": "Steel",
+   "mass_g": 2257082,
+   "purchased": false,
+   "children": []
+  },
+  {
+   "name": "Turret",
+   "count": 1,
+   "material": "Aluminum",
+   "mass_g": 471826,
+   "purchased": false,
+   "children": []
+  }
+ ]
+}

@@ -201,8 +201,30 @@
     action: (name: string) => h.action(name),
     pressed: (name: string) => h.pressed(name),
   };
+  const ask = (name: string, data: any) => h.physics(current, name, data);
   g.physics = {
     applyImpulse: (o: any, impulse: number[], point?: number[]) => h.impulse(current, idOf(o), impulse, point === undefined ? null : point),
+    applyTorqueImpulse: (o: any, torque: number[]) => ask("physics.torque_impulse", { target: idOf(o), torque: torque }),
+    addForce: (o: any, force: number[], point?: number[]) => ask("physics.force", { target: idOf(o), force: force, point: point === undefined ? null : point }),
+    setVelocity: (o: any, velocity?: number[] | null, angular?: number[] | null) =>
+      ask("physics.set_velocity", { target: idOf(o), velocity: velocity == null ? null : velocity, angular: angular == null ? null : angular }),
+    driveJoint: (o: any, joint: string, rate: number, maxForce?: number) =>
+      ask("physics.joint", { target: idOf(o), joint: joint, drive: "velocity", value: rate, max_force: maxForce === undefined ? null : maxForce }),
+    holdJoint: (o: any, joint: string, value: number, maxForce?: number) =>
+      ask("physics.joint", { target: idOf(o), joint: joint, drive: "position", value: value, max_force: maxForce === undefined ? null : maxForce }),
+    freeJoint: (o: any, joint: string) => ask("physics.joint", { target: idOf(o), joint: joint, drive: "free" }),
+    drive: (o: any, drive: number, steer: number) => ask("physics.vehicle", { target: idOf(o), drive: drive, steer: steer }),
+    raycast: (origin: number[], direction: number[], options?: any) => {
+      const o = options == null ? {} : options;
+      ask("physics.raycast", {
+        origin: origin,
+        direction: direction,
+        max_distance: o.maxDistance === undefined ? null : o.maxDistance,
+        exclude: o.exclude === undefined ? null : idOf(o.exclude),
+        reply: o.reply === undefined ? null : o.reply,
+        tag: o.tag === undefined ? null : o.tag,
+      });
+    },
   };
   const time = { dt: 0, now: 0, frame: 0 };
   g.time = time;

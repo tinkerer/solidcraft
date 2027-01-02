@@ -15,7 +15,7 @@
 //!
 //! Every file is hostile: sizes and counts are bounded and a zip's declared sizes are not
 //! trusted (reads stop at the limit).
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Read;
 
 use game_core::{BakedModel, BakedPart, CadModel, Game};
@@ -79,7 +79,29 @@ impl Bundle {
         if key.is_empty() {
             return Err(PlayerError::Bundle("a baked model names no design".into()));
         }
-        self.models.insert(key, model);
+        // A design baked more than once (one bake per `part` a game draws on its own, such as a
+        // tank's turret and each road wheel) comes in as several models with one design path.
+        // They merge into one model: the parts and joints the first bake lacks are added to it,
+        // and a part two bakes share (a rigid group, such as a hull and the tracks bolted to it,
+        // baked once per component) gains the faces it lacks.
+        match self.models.get_mut(&key) {
+            Some(existing) => {
+                for part in model.parts {
+                    match existing.parts.iter_mut().find(|p| p.path == part.path) {
+                        Some(same) => merge_part(same, &part),
+                        None => existing.parts.push(part),
+                    }
+                }
+                for joint in model.joints {
+                    if !existing.joints.iter().any(|j| j.name == joint.name) {
+                        existing.joints.push(joint);
+                    }
+                }
+            }
+            None => {
+                self.models.insert(key, model);
+            }
+        }
         Ok(())
     }
 
@@ -225,6 +247,9 @@ pub struct WebManifest {
     pub baked: Vec<String>,
     /// The scene to start in, if not the game's start scene.
     pub scene: Option<String>,
+    /// With an unpacked game: its other files the systems read (`scripts/mover.ts`,
+    /// `graphs/spin.json`, `materials/steel.json`), relative to `player.json`.
+    pub files: Vec<String>,
 }
 
 impl WebManifest {
@@ -237,6 +262,70 @@ impl WebManifest {
             return Err(PlayerError::Bundle(format!("player.json lists more than {MAX_MODELS} baked models")));
         }
         Ok(m)
+    }
+}
+
+/// The most vertices a merged part may reach: game-core's limit for one baked mesh (its
+/// `MAX_VERTICES`, which it does not re-export).
+const MAX_MERGED_VERTICES: usize = 4_000_000;
+
+/// Adds to `into` the triangles of `from` whose CAD faces (persistent names) it does not have
+/// yet: the same rigid part from two bakes that each kept other components of it. Parts in
+/// different frames, or without face names to tell what they share, are left as they are.
+fn merge_part(into: &mut BakedPart, from: &BakedPart) {
+    let (a, b) = (&mut into.mesh, &from.mesh);
+    if into.transform != from.transform || b.triangle_faces.len() * 3 != b.indices.len() || a.triangle_faces.len() * 3 != a.indices.len() {
+        return;
+    }
+    let mut face_index: HashMap<String, u32> = HashMap::new();
+    for (i, n) in a.face_names.iter().enumerate() {
+        face_index.entry(n.clone()).or_insert(i as u32);
+    }
+    let known: HashSet<String> = a.face_names.iter().cloned().collect();
+    let mut new_faces: Vec<String> = Vec::new();
+    let mut vertex: HashMap<u32, u32> = HashMap::new();
+    let mut added = false;
+    for (t, tri) in b.indices.as_chunks::<3>().0.iter().enumerate() {
+        let Some(name) = b.triangle_faces.get(t).and_then(|&f| b.face_names.get(f as usize)) else { continue };
+        if known.contains(name) || a.positions.len() + 3 > MAX_MERGED_VERTICES {
+            continue;
+        }
+        let face = match face_index.get(name) {
+            Some(&f) => f,
+            None => {
+                let f = (a.face_names.len() + new_faces.len()) as u32;
+                new_faces.push(name.clone());
+                face_index.insert(name.clone(), f);
+                f
+            }
+        };
+        let mut corners = [0u32; 3];
+        for (c, &v) in corners.iter_mut().zip(tri) {
+            let (Some(p), Some(n)) = (b.positions.get(v as usize), b.normals.get(v as usize)) else { return };
+            *c = *vertex.entry(v).or_insert_with(|| {
+                a.positions.push(*p);
+                a.normals.push(*n);
+                if !a.uvs.is_empty() {
+                    a.uvs.push(b.uvs.get(v as usize).copied().unwrap_or([0.0, 0.0]));
+                }
+                (a.positions.len() - 1) as u32
+            });
+        }
+        a.indices.extend_from_slice(&corners);
+        a.triangle_faces.push(face);
+        added = true;
+    }
+    a.face_names.extend(new_faces);
+    if added {
+        into.convex_hulls.extend(from.convex_hulls.iter().cloned());
+        // The mass and its centre become the two pieces' together.
+        (into.mass, into.center_of_mass) = match (into.mass, into.center_of_mass, from.mass, from.center_of_mass) {
+            (Some(m1), Some(c1), Some(m2), Some(c2)) if m1 + m2 > 0.0 => {
+                let w = |i: usize| (c1[i] * m1 + c2[i] * m2) / (m1 + m2);
+                (Some(m1 + m2), Some([w(0), w(1), w(2)]))
+            }
+            _ => (None, None),
+        };
     }
 }
 

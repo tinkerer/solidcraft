@@ -1,0 +1,3015 @@
+{
+ "format": "solidcraft-game/1",
+ "name": "Foundry Front",
+ "version": "0.1.0",
+ "start_scene": "skirmish",
+ "input": {
+  "actions": [
+   {
+    "name": "select",
+    "positive": [
+     "mouse:left"
+    ]
+   },
+   {
+    "name": "order",
+    "positive": [
+     "mouse:right"
+    ]
+   },
+   {
+    "name": "add_select",
+    "positive": [
+     "key:LeftShift",
+     "key:RightShift"
+    ]
+   },
+   {
+    "name": "build_tank",
+    "positive": [
+     "key:T"
+    ]
+   },
+   {
+    "name": "build_harvester",
+    "positive": [
+     "key:H"
+    ]
+   },
+   {
+    "name": "pan_x",
+    "positive": [
+     "key:D",
+     "key:Right"
+    ],
+    "negative": [
+     "key:A",
+     "key:Left"
+    ]
+   },
+   {
+    "name": "pan_y",
+    "positive": [
+     "key:W",
+     "key:Up"
+    ],
+    "negative": [
+     "key:S",
+     "key:Down"
+    ]
+   },
+   {
+    "name": "zoom",
+    "positive": [
+     "key:E",
+     "key:Equal"
+    ],
+    "negative": [
+     "key:Q",
+     "key:Minus"
+    ]
+   },
+   {
+    "name": "zoom_in_step",
+    "positive": [
+     "mouse:wheel_up"
+    ]
+   },
+   {
+    "name": "zoom_out_step",
+    "positive": [
+     "mouse:wheel_down"
+    ]
+   }
+  ]
+ },
+ "prefabs": [
+  {
+   "name": "Harvester",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Harvester",
+     "tags": [
+      "unit",
+      "harvester"
+     ],
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/harvester.sc"
+      },
+      {
+       "type": "material",
+       "id": "#d99a2b"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "harvester",
+        "hp": 400,
+        "radius": 5.0,
+        "speed": 9.0,
+        "capacity_kg": 6000,
+        "load_kg_per_s": 1500,
+        "erp": {
+         "name": "Harvester",
+         "count": 1,
+         "material": null,
+         "mass_g": 0,
+         "purchased": false,
+         "children": [
+          {
+           "name": "Chassis",
+           "count": 1,
+           "material": null,
+           "mass_g": 0,
+           "purchased": false,
+           "children": [
+            {
+             "name": "Arm",
+             "count": 2,
+             "material": "Steel",
+             "mass_g": 264938,
+             "purchased": false,
+             "children": []
+            },
+            {
+             "name": "Cab",
+             "count": 1,
+             "material": "Aluminum",
+             "mass_g": 296212,
+             "purchased": false,
+             "children": []
+            },
+            {
+             "name": "Chassis body",
+             "count": 1,
+             "material": "Steel",
+             "mass_g": 1768753,
+             "purchased": false,
+             "children": []
+            },
+            {
+             "name": "Glass",
+             "count": 1,
+             "material": "Glass",
+             "mass_g": 154375,
+             "purchased": false,
+             "children": []
+            }
+           ]
+          },
+          {
+           "name": "Collector drum",
+           "count": 1,
+           "material": "Steel",
+           "mass_g": 1686030,
+           "purchased": false,
+           "children": []
+          },
+          {
+           "name": "Harvester wheel",
+           "count": 6,
+           "material": null,
+           "mass_g": 0,
+           "purchased": false,
+           "children": [
+            {
+             "name": "Harvester tyre",
+             "count": 1,
+             "material": "Rubber",
+             "mass_g": 364173,
+             "purchased": false,
+             "children": []
+            },
+            {
+             "name": "Hub",
+             "count": 1,
+             "material": "Steel",
+             "mass_g": 653727,
+             "purchased": false,
+             "children": []
+            }
+           ]
+          },
+          {
+           "name": "Hopper",
+           "count": 1,
+           "material": "Steel",
+           "mass_g": 3615073,
+           "purchased": false,
+           "children": []
+          }
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Pennant",
+     "parent": 1,
+     "transform": {
+      "translation": [
+       -3.0,
+       1.0,
+       3.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Light tank",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Light tank",
+     "tags": [
+      "unit",
+      "tank"
+     ],
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6,
+        "erp": {
+         "name": "Light tank",
+         "count": 1,
+         "material": null,
+         "mass_g": 0,
+         "purchased": false,
+         "children": [
+          {
+           "name": "Gun",
+           "count": 1,
+           "material": null,
+           "mass_g": 0,
+           "purchased": false,
+           "children": [
+            {
+             "name": "Barrel",
+             "count": 1,
+             "material": "Steel",
+             "mass_g": 388838,
+             "purchased": false,
+             "children": []
+            },
+            {
+             "name": "Mantlet",
+             "count": 1,
+             "material": "Steel",
+             "mass_g": 369180,
+             "purchased": false,
+             "children": []
+            }
+           ]
+          },
+          {
+           "name": "Hull",
+           "count": 1,
+           "material": null,
+           "mass_g": 0,
+           "purchased": false,
+           "children": [
+            {
+             "name": "Hull body",
+             "count": 1,
+             "material": "Aluminum",
+             "mass_g": 2206827,
+             "purchased": false,
+             "children": []
+            },
+            {
+             "name": "Track guard",
+             "count": 2,
+             "material": "Steel",
+             "mass_g": 221370,
+             "purchased": false,
+             "children": []
+            }
+           ]
+          },
+          {
+           "name": "Idler",
+           "count": 2,
+           "material": "Steel",
+           "mass_g": 246615,
+           "purchased": false,
+           "children": []
+          },
+          {
+           "name": "Road wheel",
+           "count": 10,
+           "material": null,
+           "mass_g": 0,
+           "purchased": false,
+           "children": [
+            {
+             "name": "Light tank tyre",
+             "count": 1,
+             "material": "Rubber",
+             "mass_g": 15896,
+             "purchased": false,
+             "children": []
+            },
+            {
+             "name": "Light tank wheel",
+             "count": 1,
+             "material": "Steel",
+             "mass_g": 246615,
+             "purchased": false,
+             "children": []
+            }
+           ]
+          },
+          {
+           "name": "Sprocket",
+           "count": 2,
+           "material": "Steel",
+           "mass_g": 236464,
+           "purchased": false,
+           "children": []
+          },
+          {
+           "name": "Track",
+           "count": 2,
+           "material": "Steel",
+           "mass_g": 2257082,
+           "purchased": false,
+           "children": []
+          },
+          {
+           "name": "Turret",
+           "count": 1,
+           "material": "Aluminum",
+           "mass_g": 471826,
+           "purchased": false,
+           "children": []
+          }
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "Pennant",
+     "parent": 1,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Selection ring",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Selection ring",
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/ring.sc"
+      },
+      {
+       "type": "material",
+       "id": "#f4e04d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Shell",
+   "objects": [
+    {
+     "id": 1,
+     "name": "Shell",
+     "tags": [
+      "shell"
+     ],
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/shell.sc"
+      },
+      {
+       "type": "material",
+       "id": "#ffb347"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scenes": [
+  {
+   "name": "skirmish",
+   "settings": {
+    "fixed_dt": 0.016666666666666666,
+    "ambient": [
+     0.32,
+     0.33,
+     0.36
+    ]
+   },
+   "objects": [
+    {
+     "name": "Command camera",
+     "tags": [
+      "rts_camera"
+     ],
+     "transform": {
+      "translation": [
+       -140.0,
+       -229.4306,
+       327.6608
+      ],
+      "rotation": [
+       0.3007058,
+       0.0,
+       0.0,
+       0.953716951
+      ]
+     },
+     "components": [
+      {
+       "type": "camera",
+       "projection": {
+        "orthographic": {
+         "half_height": 55.0
+        }
+       },
+       "near": 1.0,
+       "far": 1500.0,
+       "priority": 10,
+       "clear_color": [
+        0.42,
+        0.55,
+        0.68,
+        1.0
+       ]
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "rust",
+       "entry": "foundry_camera",
+       "properties": {
+        "pan_speed": 60.0,
+        "edge": 0.02,
+        "zoom_min": 25.0,
+        "zoom_max": 170.0,
+        "bounds": [
+         -230,
+         -150,
+         230,
+         150
+        ]
+       }
+      }
+     ],
+     "id": 1
+    },
+    {
+     "name": "Sun",
+     "transform": {
+      "rotation": [
+       0.3535534,
+       0.1464466,
+       0.3535534,
+       0.8535534
+      ]
+     },
+     "components": [
+      {
+       "type": "light",
+       "kind": "directional",
+       "intensity": 10000.0,
+       "shadows": false
+      }
+     ],
+     "id": 2
+    },
+    {
+     "name": "Command",
+     "components": [
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "rust",
+       "entry": "foundry_front",
+       "properties": {
+        "start_stock_kg": {
+         "mat-aluminum": 3000,
+         "mat-glass": 300,
+         "mat-rubber": 1200,
+         "mat-steel": 12000
+        },
+        "assay_permille": {
+         "mat-aluminum": 180,
+         "mat-glass": 20,
+         "mat-rubber": 80,
+         "mat-steel": 720
+        },
+        "material_cost_per_kg": {
+         "mat-aluminum": 3,
+         "mat-glass": 2,
+         "mat-rubber": 2,
+         "mat-steel": 1
+        },
+        "credits": 100000,
+        "fab_machines": 3,
+        "asm_machines": 2,
+        "fab_mw": 4.0,
+        "asm_mw": 3.0,
+        "fab_ms_per_kg": 1,
+        "fab_setup_ms": 500,
+        "asm_ms_per_component": 600,
+        "asm_setup_ms": 1000,
+        "scrap_permille": 100,
+        "autoplay": false,
+        "attack_wave": 4,
+        "ai_harvesters": 2,
+        "ai_period": 2.0,
+        "hud_every": 6
+       }
+      },
+      {
+       "type": "custom",
+       "kind": "hud",
+       "data": {
+        "text": "Foundry Front",
+        "box": null
+       }
+      }
+     ],
+     "id": 3
+    },
+    {
+     "name": "Ground",
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/ground.sc"
+      },
+      {
+       "type": "material",
+       "id": "#56653f"
+      }
+     ],
+     "id": 4
+    },
+    {
+     "name": "Player factory",
+     "tags": [
+      "player",
+      "factory"
+     ],
+     "transform": {
+      "translation": [
+       -165,
+       0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/factory.sc"
+      },
+      {
+       "type": "material",
+       "id": "#8d9096"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "factory",
+        "hp": 2400,
+        "radius": 15.0
+       }
+      }
+     ],
+     "id": 5
+    },
+    {
+     "name": "Pennant",
+     "parent": 5,
+     "transform": {
+      "translation": [
+       -11.0,
+       -7.0,
+       9.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 6
+    },
+    {
+     "name": "Player refinery",
+     "tags": [
+      "player",
+      "refinery"
+     ],
+     "transform": {
+      "translation": [
+       -170,
+       55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/refinery.sc"
+      },
+      {
+       "type": "material",
+       "id": "#7d8fa3"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "refinery",
+        "hp": 1400,
+        "radius": 12.5
+       }
+      }
+     ],
+     "id": 7
+    },
+    {
+     "name": "Pennant",
+     "parent": 7,
+     "transform": {
+      "translation": [
+       -9.0,
+       -6.0,
+       6.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 8
+    },
+    {
+     "name": "Player power plant",
+     "tags": [
+      "player",
+      "power_plant"
+     ],
+     "transform": {
+      "translation": [
+       -200,
+       -55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/power-plant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#b9b2a5"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "power_plant",
+        "hp": 900,
+        "radius": 15.0,
+        "power_mw": 14.0
+       }
+      }
+     ],
+     "id": 9
+    },
+    {
+     "name": "Pennant",
+     "parent": 9,
+     "transform": {
+      "translation": [
+       -12.0,
+       -8.0,
+       8.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 10
+    },
+    {
+     "name": "Player harvester",
+     "tags": [
+      "player",
+      "harvester"
+     ],
+     "transform": {
+      "translation": [
+       -128,
+       42,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/harvester.sc"
+      },
+      {
+       "type": "material",
+       "id": "#d99a2b"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "harvester",
+        "hp": 400,
+        "radius": 5.0,
+        "speed": 9.0,
+        "capacity_kg": 6000,
+        "load_kg_per_s": 1500
+       }
+      }
+     ],
+     "id": 11
+    },
+    {
+     "name": "Pennant",
+     "parent": 11,
+     "transform": {
+      "translation": [
+       -3.0,
+       1.0,
+       3.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 12
+    },
+    {
+     "name": "Player tank",
+     "tags": [
+      "player",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       -128,
+       -8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 13
+    },
+    {
+     "name": "Pennant",
+     "parent": 13,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 14
+    },
+    {
+     "name": "Player tank",
+     "tags": [
+      "player",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       -128,
+       8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 15
+    },
+    {
+     "name": "Pennant",
+     "parent": 15,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 16
+    },
+    {
+     "name": "Enemy factory",
+     "tags": [
+      "enemy",
+      "factory"
+     ],
+     "transform": {
+      "translation": [
+       165,
+       0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/factory.sc"
+      },
+      {
+       "type": "material",
+       "id": "#8d9096"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "factory",
+        "hp": 2400,
+        "radius": 15.0
+       }
+      }
+     ],
+     "id": 17
+    },
+    {
+     "name": "Pennant",
+     "parent": 17,
+     "transform": {
+      "translation": [
+       -11.0,
+       -7.0,
+       9.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 18
+    },
+    {
+     "name": "Enemy refinery",
+     "tags": [
+      "enemy",
+      "refinery"
+     ],
+     "transform": {
+      "translation": [
+       170,
+       -55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/refinery.sc"
+      },
+      {
+       "type": "material",
+       "id": "#7d8fa3"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "refinery",
+        "hp": 1400,
+        "radius": 12.5
+       }
+      }
+     ],
+     "id": 19
+    },
+    {
+     "name": "Pennant",
+     "parent": 19,
+     "transform": {
+      "translation": [
+       -9.0,
+       -6.0,
+       6.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 20
+    },
+    {
+     "name": "Enemy power plant",
+     "tags": [
+      "enemy",
+      "power_plant"
+     ],
+     "transform": {
+      "translation": [
+       200,
+       55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/power-plant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#b9b2a5"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "power_plant",
+        "hp": 900,
+        "radius": 15.0,
+        "power_mw": 14.0
+       }
+      }
+     ],
+     "id": 21
+    },
+    {
+     "name": "Pennant",
+     "parent": 21,
+     "transform": {
+      "translation": [
+       -12.0,
+       -8.0,
+       8.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 22
+    },
+    {
+     "name": "Enemy harvester",
+     "tags": [
+      "enemy",
+      "harvester"
+     ],
+     "transform": {
+      "translation": [
+       128,
+       -42,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/harvester.sc"
+      },
+      {
+       "type": "material",
+       "id": "#d99a2b"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "harvester",
+        "hp": 400,
+        "radius": 5.0,
+        "speed": 9.0,
+        "capacity_kg": 6000,
+        "load_kg_per_s": 1500
+       }
+      }
+     ],
+     "id": 23
+    },
+    {
+     "name": "Pennant",
+     "parent": 23,
+     "transform": {
+      "translation": [
+       -3.0,
+       1.0,
+       3.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 24
+    },
+    {
+     "name": "Enemy tank",
+     "tags": [
+      "enemy",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       128,
+       -8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 25
+    },
+    {
+     "name": "Pennant",
+     "parent": 25,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 26
+    },
+    {
+     "name": "Enemy tank",
+     "tags": [
+      "enemy",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       128,
+       8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 27
+    },
+    {
+     "name": "Pennant",
+     "parent": 27,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 28
+    },
+    {
+     "name": "Resource node 1",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       -95,
+       -75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.342897807,
+       0.939372713
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 29
+    },
+    {
+     "name": "Resource node 2",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       -95,
+       75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.644217687,
+       0.764842187
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 30
+    },
+    {
+     "name": "Resource node 3",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       0,
+       -100,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.867423226,
+       0.497571048
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 31
+    },
+    {
+     "name": "Resource node 4",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       0,
+       100,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.98544973,
+       0.169967143
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 32
+    },
+    {
+     "name": "Resource node 5",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       95,
+       75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.983985947,
+       -0.178246056
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 33
+    },
+    {
+     "name": "Resource node 6",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       95,
+       -75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.863209367,
+       -0.504846105
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 34
+    }
+   ]
+  },
+  {
+   "name": "demo",
+   "settings": {
+    "fixed_dt": 0.016666666666666666,
+    "ambient": [
+     0.32,
+     0.33,
+     0.36
+    ]
+   },
+   "objects": [
+    {
+     "name": "Command camera",
+     "tags": [
+      "rts_camera"
+     ],
+     "transform": {
+      "translation": [
+       -140.0,
+       -229.4306,
+       327.6608
+      ],
+      "rotation": [
+       0.3007058,
+       0.0,
+       0.0,
+       0.953716951
+      ]
+     },
+     "components": [
+      {
+       "type": "camera",
+       "projection": {
+        "orthographic": {
+         "half_height": 55.0
+        }
+       },
+       "near": 1.0,
+       "far": 1500.0,
+       "priority": 10,
+       "clear_color": [
+        0.42,
+        0.55,
+        0.68,
+        1.0
+       ]
+      },
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "rust",
+       "entry": "foundry_camera",
+       "properties": {
+        "pan_speed": 60.0,
+        "edge": 0.02,
+        "zoom_min": 25.0,
+        "zoom_max": 170.0,
+        "bounds": [
+         -230,
+         -150,
+         230,
+         150
+        ]
+       }
+      }
+     ],
+     "id": 1
+    },
+    {
+     "name": "Sun",
+     "transform": {
+      "rotation": [
+       0.3535534,
+       0.1464466,
+       0.3535534,
+       0.8535534
+      ]
+     },
+     "components": [
+      {
+       "type": "light",
+       "kind": "directional",
+       "intensity": 10000.0,
+       "shadows": false
+      }
+     ],
+     "id": 2
+    },
+    {
+     "name": "Command",
+     "components": [
+      {
+       "type": "behaviour",
+       "source": "script",
+       "language": "rust",
+       "entry": "foundry_front",
+       "properties": {
+        "start_stock_kg": {
+         "mat-aluminum": 3000,
+         "mat-glass": 300,
+         "mat-rubber": 1200,
+         "mat-steel": 12000
+        },
+        "assay_permille": {
+         "mat-aluminum": 180,
+         "mat-glass": 20,
+         "mat-rubber": 80,
+         "mat-steel": 720
+        },
+        "material_cost_per_kg": {
+         "mat-aluminum": 3,
+         "mat-glass": 2,
+         "mat-rubber": 2,
+         "mat-steel": 1
+        },
+        "credits": 100000,
+        "fab_machines": 3,
+        "asm_machines": 2,
+        "fab_mw": 4.0,
+        "asm_mw": 3.0,
+        "fab_ms_per_kg": 1,
+        "fab_setup_ms": 500,
+        "asm_ms_per_component": 600,
+        "asm_setup_ms": 1000,
+        "scrap_permille": 100,
+        "autoplay": true,
+        "attack_wave": 4,
+        "ai_harvesters": 2,
+        "ai_period": 2.0,
+        "hud_every": 6
+       }
+      },
+      {
+       "type": "custom",
+       "kind": "hud",
+       "data": {
+        "text": "Foundry Front",
+        "box": null
+       }
+      }
+     ],
+     "id": 3
+    },
+    {
+     "name": "Ground",
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/ground.sc"
+      },
+      {
+       "type": "material",
+       "id": "#56653f"
+      }
+     ],
+     "id": 4
+    },
+    {
+     "name": "Player factory",
+     "tags": [
+      "player",
+      "factory"
+     ],
+     "transform": {
+      "translation": [
+       -165,
+       0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/factory.sc"
+      },
+      {
+       "type": "material",
+       "id": "#8d9096"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "factory",
+        "hp": 2400,
+        "radius": 15.0
+       }
+      }
+     ],
+     "id": 5
+    },
+    {
+     "name": "Pennant",
+     "parent": 5,
+     "transform": {
+      "translation": [
+       -11.0,
+       -7.0,
+       9.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 6
+    },
+    {
+     "name": "Player refinery",
+     "tags": [
+      "player",
+      "refinery"
+     ],
+     "transform": {
+      "translation": [
+       -170,
+       55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/refinery.sc"
+      },
+      {
+       "type": "material",
+       "id": "#7d8fa3"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "refinery",
+        "hp": 1400,
+        "radius": 12.5
+       }
+      }
+     ],
+     "id": 7
+    },
+    {
+     "name": "Pennant",
+     "parent": 7,
+     "transform": {
+      "translation": [
+       -9.0,
+       -6.0,
+       6.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 8
+    },
+    {
+     "name": "Player power plant",
+     "tags": [
+      "player",
+      "power_plant"
+     ],
+     "transform": {
+      "translation": [
+       -200,
+       -55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/power-plant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#b9b2a5"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "power_plant",
+        "hp": 900,
+        "radius": 15.0,
+        "power_mw": 14.0
+       }
+      }
+     ],
+     "id": 9
+    },
+    {
+     "name": "Pennant",
+     "parent": 9,
+     "transform": {
+      "translation": [
+       -12.0,
+       -8.0,
+       8.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 10
+    },
+    {
+     "name": "Player harvester",
+     "tags": [
+      "player",
+      "harvester"
+     ],
+     "transform": {
+      "translation": [
+       -128,
+       42,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/harvester.sc"
+      },
+      {
+       "type": "material",
+       "id": "#d99a2b"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "harvester",
+        "hp": 400,
+        "radius": 5.0,
+        "speed": 9.0,
+        "capacity_kg": 6000,
+        "load_kg_per_s": 1500
+       }
+      }
+     ],
+     "id": 11
+    },
+    {
+     "name": "Pennant",
+     "parent": 11,
+     "transform": {
+      "translation": [
+       -3.0,
+       1.0,
+       3.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 12
+    },
+    {
+     "name": "Player tank",
+     "tags": [
+      "player",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       -128,
+       -8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 13
+    },
+    {
+     "name": "Pennant",
+     "parent": 13,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 14
+    },
+    {
+     "name": "Player tank",
+     "tags": [
+      "player",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       -128,
+       8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "player",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 15
+    },
+    {
+     "name": "Pennant",
+     "parent": 15,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#2f7bf5"
+      }
+     ],
+     "id": 16
+    },
+    {
+     "name": "Enemy factory",
+     "tags": [
+      "enemy",
+      "factory"
+     ],
+     "transform": {
+      "translation": [
+       165,
+       0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/factory.sc"
+      },
+      {
+       "type": "material",
+       "id": "#8d9096"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "factory",
+        "hp": 2400,
+        "radius": 15.0
+       }
+      }
+     ],
+     "id": 17
+    },
+    {
+     "name": "Pennant",
+     "parent": 17,
+     "transform": {
+      "translation": [
+       -11.0,
+       -7.0,
+       9.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 18
+    },
+    {
+     "name": "Enemy refinery",
+     "tags": [
+      "enemy",
+      "refinery"
+     ],
+     "transform": {
+      "translation": [
+       170,
+       -55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/refinery.sc"
+      },
+      {
+       "type": "material",
+       "id": "#7d8fa3"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "refinery",
+        "hp": 1400,
+        "radius": 12.5
+       }
+      }
+     ],
+     "id": 19
+    },
+    {
+     "name": "Pennant",
+     "parent": 19,
+     "transform": {
+      "translation": [
+       -9.0,
+       -6.0,
+       6.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 20
+    },
+    {
+     "name": "Enemy power plant",
+     "tags": [
+      "enemy",
+      "power_plant"
+     ],
+     "transform": {
+      "translation": [
+       200,
+       55,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/power-plant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#b9b2a5"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "power_plant",
+        "hp": 900,
+        "radius": 15.0,
+        "power_mw": 14.0
+       }
+      }
+     ],
+     "id": 21
+    },
+    {
+     "name": "Pennant",
+     "parent": 21,
+     "transform": {
+      "translation": [
+       -12.0,
+       -8.0,
+       8.0
+      ],
+      "scale": [
+       3.0,
+       3.0,
+       3.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 22
+    },
+    {
+     "name": "Enemy harvester",
+     "tags": [
+      "enemy",
+      "harvester"
+     ],
+     "transform": {
+      "translation": [
+       128,
+       -42,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/harvester.sc"
+      },
+      {
+       "type": "material",
+       "id": "#d99a2b"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "harvester",
+        "hp": 400,
+        "radius": 5.0,
+        "speed": 9.0,
+        "capacity_kg": 6000,
+        "load_kg_per_s": 1500
+       }
+      }
+     ],
+     "id": 23
+    },
+    {
+     "name": "Pennant",
+     "parent": 23,
+     "transform": {
+      "translation": [
+       -3.0,
+       1.0,
+       3.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 24
+    },
+    {
+     "name": "Enemy tank",
+     "tags": [
+      "enemy",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       128,
+       -8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 25
+    },
+    {
+     "name": "Pennant",
+     "parent": 25,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 26
+    },
+    {
+     "name": "Enemy tank",
+     "tags": [
+      "enemy",
+      "tank"
+     ],
+     "transform": {
+      "translation": [
+       128,
+       8,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/light-tank.sc"
+      },
+      {
+       "type": "material",
+       "id": "#6b7a45"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "enemy",
+        "kind": "tank",
+        "hp": 260,
+        "radius": 4.5,
+        "speed": 11.0,
+        "range": 38.0,
+        "damage": 30.0,
+        "reload": 1.6
+       }
+      }
+     ],
+     "id": 27
+    },
+    {
+     "name": "Pennant",
+     "parent": 27,
+     "transform": {
+      "translation": [
+       -2.2,
+       0.9,
+       1.9
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/pennant.sc"
+      },
+      {
+       "type": "material",
+       "id": "#e0453a"
+      }
+     ],
+     "id": 28
+    },
+    {
+     "name": "Resource node 1",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       -95,
+       -75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.342897807,
+       0.939372713
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 29
+    },
+    {
+     "name": "Resource node 2",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       -95,
+       75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.644217687,
+       0.764842187
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 30
+    },
+    {
+     "name": "Resource node 3",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       0,
+       -100,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.867423226,
+       0.497571048
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 31
+    },
+    {
+     "name": "Resource node 4",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       0,
+       100,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.98544973,
+       0.169967143
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 32
+    },
+    {
+     "name": "Resource node 5",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       95,
+       75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.983985947,
+       -0.178246056
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 33
+    },
+    {
+     "name": "Resource node 6",
+     "tags": [
+      "neutral",
+      "node"
+     ],
+     "transform": {
+      "translation": [
+       95,
+       -75,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.863209367,
+       -0.504846105
+      ],
+      "scale": [
+       2.5,
+       2.5,
+       2.5
+      ]
+     },
+     "components": [
+      {
+       "type": "cad_model",
+       "design": "models/resource-node.sc"
+      },
+      {
+       "type": "material",
+       "id": "#38c7a8"
+      },
+      {
+       "type": "custom",
+       "kind": "ff_unit",
+       "data": {
+        "side": "neutral",
+        "kind": "node",
+        "radius": 6.0,
+        "ore_kg": 250000
+       }
+      }
+     ],
+     "id": 34
+    }
+   ]
+  }
+ ]
+}

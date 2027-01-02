@@ -33,8 +33,11 @@ pub const ANIMATION_KIND: &str = "animation";
 /// The custom component kind material tracks write (`{"base_color": [r, g, b, a], ...}`); the
 /// renderer reads it over the object's material.
 pub const MATERIAL_PARAMS_KIND: &str = "material_params";
-/// The message a HUD track sends when its text changes: `{"text", "clip", "object"}`.
+/// The message a HUD track sends when its text changes: `{"slot", "text", "clip", "object"}`
+/// (the player's HUD shows `text` in `slot`).
 pub const HUD_MESSAGE: &str = "hud";
+/// The HUD slot a track without a `name` writes to.
+pub const HUD_SLOT: &str = "animation";
 /// The message sent when a `once` clip reaches its end: `{"clip", "object"}`.
 pub const FINISHED_MESSAGE: &str = "animation_finished";
 
@@ -91,7 +94,7 @@ pub enum TrackProperty {
     Joint,
     /// A material parameter; `name` is the parameter (`base_color`, `emission`, `roughness`, ...).
     Material,
-    /// A HUD message; keys carry `text`.
+    /// A HUD message; keys carry `text`, `name` is the HUD slot (default `animation`).
     Hud,
 }
 
@@ -735,7 +738,8 @@ fn apply_pose(world: &mut World, owner: ObjectId, clip: &str, pose: &Pose, hud_b
         match (ch.property, v) {
             (TrackProperty::Hud, Sample::Text(text)) => {
                 if text != hud_before {
-                    hud = Some(text.clone());
+                    let slot = if ch.name.is_empty() { HUD_SLOT.to_owned() } else { ch.name.clone() };
+                    hud = Some((slot, text.clone()));
                 }
             }
             (TrackProperty::Joint, Sample::Numbers(n)) => {
@@ -782,10 +786,10 @@ fn apply_pose(world: &mut World, owner: ObjectId, clip: &str, pose: &Pose, hud_b
         }
         let _ = write_custom(o, MATERIAL_PARAMS_KIND, Json::Object(params));
     }
-    if let Some(text) = &hud {
-        world.message(HUD_MESSAGE, Some(owner), json!({"text": text, "clip": clip, "object": owner.0}));
+    if let Some((slot, text)) = &hud {
+        world.message(HUD_MESSAGE, Some(owner), json!({"slot": slot, "text": text, "clip": clip, "object": owner.0}));
     }
-    hud
+    hud.map(|(_, text)| text)
 }
 
 /// Shows an object's animation at game time `now`. With `events`, fires the events the playhead

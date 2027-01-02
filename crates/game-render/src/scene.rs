@@ -404,7 +404,7 @@ fn push_with_overrides(
 
 /// Each object's world transform, or `None` when it or a parent is inactive or its parent chain
 /// is broken. Linear in the number of objects (the scene's own lookup is linear per object).
-fn world_transforms(scene: &Scene) -> Vec<Option<Transform>> {
+pub fn world_transforms(scene: &Scene) -> Vec<Option<Transform>> {
     let index: HashMap<ObjectId, usize> = scene.objects.iter().enumerate().map(|(i, o)| (o.id, i)).collect();
     let n = scene.objects.len();
     let mut out: Vec<Option<Option<Transform>>> = vec![None; n];

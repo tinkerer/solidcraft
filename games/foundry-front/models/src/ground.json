@@ -1,0 +1,53 @@
+{
+ "title": "Foundry Front ground",
+ "generator": "games/tools/build_models.py (foundry_front.ground)",
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 480000,
+    "width": 320000,
+    "height": 200,
+    "operation": "new",
+    "corner": [
+     -240000,
+     -160000,
+     -200
+    ],
+    "body_name": "Ground",
+    "name": "Ground"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Concrete",
+    "density_g_cm3": 2.4
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Ground"
+    ],
+    "material": "Concrete"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Ground"
+    ],
+    "color": "#5d6b45",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

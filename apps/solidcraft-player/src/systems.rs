@@ -75,6 +75,8 @@ impl Default for RustBehaviourRegistry {
     fn default() -> Self {
         let mut r = RustBehaviourRegistry { entries: BTreeMap::new() };
         r.register("emit", Emit::create);
+        r.register(game_foundry::system::CAMERA, Foundry::camera);
+        r.register(game_foundry::system::FRONT, Foundry::front);
         r.register("lifetime", Lifetime::create);
         r.register("move", Move::create);
         r.register("spin", Spin::create);
@@ -218,6 +220,31 @@ impl System for RustBehaviours {
             }
         }
         Ok(())
+    }
+}
+
+/// Foundry Front's behaviours (`foundry_camera`, `foundry_front`), from `game-foundry`.
+pub struct Foundry(game_foundry::Behaviour);
+
+impl Foundry {
+    fn make(entry: &str, props: &Map<String, Value>) -> Result<Box<dyn RustBehaviour>, GameError> {
+        game_foundry::Behaviour::make(entry, props)
+            .map(|b| Box::new(Foundry(b)) as Box<dyn RustBehaviour>)
+            .ok_or_else(|| GameError::Invalid(format!("no Foundry Front behaviour {entry:?}")))
+    }
+
+    fn camera(props: &Map<String, Value>) -> Result<Box<dyn RustBehaviour>, GameError> {
+        Foundry::make(game_foundry::system::CAMERA, props)
+    }
+
+    fn front(props: &Map<String, Value>) -> Result<Box<dyn RustBehaviour>, GameError> {
+        Foundry::make(game_foundry::system::FRONT, props)
+    }
+}
+
+impl RustBehaviour for Foundry {
+    fn step(&mut self, world: &mut World, me: ObjectId, dt: f64) -> Result<(), GameError> {
+        self.0.step(world, me, dt)
     }
 }
 
@@ -386,11 +413,23 @@ impl SystemProvider for AnimationProvider {
         "animation"
     }
 
+    /// Only for a game that has clips or joints (an `animation` or `joints` component, or a
+    /// `cad_model` that keeps joints).
     fn systems(&self, bundle: &Bundle) -> Result<Vec<Box<dyn System>>, PlayerError> {
+        let objects = || bundle.game.scenes.iter().flat_map(|s| s.objects.iter()).chain(bundle.game.prefabs.iter().flat_map(|p| p.objects.iter()));
+        let animated = objects().any(|o| {
+            o.components.iter().any(|c| match c {
+                Component::CadModel(cad) => cad.keep_joints,
+                Component::Custom { kind, .. } => kind == game_core::animation::ANIMATION_KIND || kind == game_core::joint::JOINTS_KIND,
+                _ => false,
+            })
+        });
+        if !animated {
+            return Ok(Vec::new());
+        }
         let mut system = AnimationSystem::new();
-        let objects = bundle.game.scenes.iter().flat_map(|s| s.objects.iter()).chain(bundle.game.prefabs.iter().flat_map(|p| p.objects.iter()));
         let mut seen = BTreeSet::new();
-        for o in objects {
+        for o in objects() {
             for c in &o.components {
                 if let Component::CadModel(cad) = c
                     && cad.keep_joints

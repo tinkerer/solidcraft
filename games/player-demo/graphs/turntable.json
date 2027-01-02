@@ -1,0 +1,23 @@
+{
+  "format": "solidcraft-logic/1",
+  "name": "turntable",
+  "nodes": [
+    { "id": 1, "kind": "event.step", "position": [0, 0] },
+    { "id": 2, "kind": "variable.get", "position": [0, 140], "values": { "name": { "text": "speed" } } },
+    { "id": 3, "kind": "input.action", "position": [0, 240], "values": { "action": { "text": "boost" } } },
+    { "id": 4, "kind": "maths.multiply", "position": [220, 240], "values": { "b": { "number": 4 } } },
+    { "id": 5, "kind": "maths.add", "position": [420, 160] },
+    { "id": 6, "kind": "maths.multiply", "position": [620, 60] },
+    { "id": 7, "kind": "object.rotate", "position": [820, 0] }
+  ],
+  "links": [
+    { "from": { "node": 1, "pin": "then" }, "to": { "node": 7, "pin": "in" } },
+    { "from": { "node": 1, "pin": "dt" }, "to": { "node": 6, "pin": "a" } },
+    { "from": { "node": 2, "pin": "value" }, "to": { "node": 5, "pin": "a" } },
+    { "from": { "node": 3, "pin": "value" }, "to": { "node": 4, "pin": "a" } },
+    { "from": { "node": 4, "pin": "result" }, "to": { "node": 5, "pin": "b" } },
+    { "from": { "node": 5, "pin": "result" }, "to": { "node": 6, "pin": "b" } },
+    { "from": { "node": 6, "pin": "result" }, "to": { "node": 7, "pin": "angle" } }
+  ],
+  "variables": [{ "name": "speed", "type": "number", "default": { "number": 0.6 } }]
+}

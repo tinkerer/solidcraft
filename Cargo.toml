@@ -17,6 +17,7 @@ repository = "https://github.com/bherbruck/solidcraft"
 solidcraft-game-core = { path = "crates/game-core" }
 solidcraft-game-material = { path = "crates/game-material" }
 solidcraft-game-erp = { path = "crates/game-erp" }
+solidcraft-game-foundry = { path = "crates/game-foundry" }
 solidcraft-game-logic = { path = "crates/game-logic" }
 solidcraft-game-script = { path = "crates/game-script" }
 solidcraft-game-session = { path = "crates/game-session" }

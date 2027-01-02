@@ -1,0 +1,19 @@
+{
+ "id": "blast-fire",
+ "name": "Blast",
+ "description": "The fireball of a hit: hot orange, glowing, half see-through.",
+ "cad_material": "Default",
+ "surface": {
+  "base_color": "#ff8a1fcc",
+  "alpha_mode": {
+   "mode": "blend"
+  },
+  "emission": [
+   1.0,
+   0.15,
+   0.0
+  ],
+  "emission_strength": 6.0,
+  "roughness": 1.0
+ }
+}

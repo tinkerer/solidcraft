@@ -67,8 +67,16 @@ pub struct Report {
     pub missing_models: Vec<String>,
     pub unhandled_behaviours: Vec<String>,
     pub events: BTreeMap<String, u64>,
+    /// What the HUD shows at the end (see [`crate::hud`]).
+    pub hud: String,
+    /// The last behaviour errors (Logic Graph, TypeScript, Rust), newest last.
+    pub errors: Vec<String>,
     /// The first objects of the scene (at most 32), in scene order.
     pub final_objects: Vec<ObjectReport>,
+    /// The text of the game's published HUD panel at the end (see [`crate::hud::of_world`]), if it
+    /// has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hud_panel: Option<String>,
 }
 
 /// Plays `frames` frames of one fixed step each.
@@ -77,6 +85,8 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         return Err(PlayerError::Usage(format!("--frames {frames}: at most {MAX_FRAMES}")));
     }
     let mut player = Player::new(bundle, scene, &default_providers())?;
+    // A 720p view, so games that pick with the pointer behave as in a window.
+    player.world.input.viewport = [1280.0, 720.0];
     player.start()?;
     let mut steps = 0u64;
     for f in 0..frames {
@@ -115,14 +125,19 @@ pub fn run(bundle: Bundle, scene: Option<&str>, frames: u64, holds: &[Hold]) -> 
         missing_models: frame.missing_models,
         unhandled_behaviours: player.unhandled.clone(),
         events: player.event_counts.clone(),
+        hud: player.hud.slots.values().cloned().collect::<Vec<_>>().join("\n"),
+        errors: player.hud.log.iter().filter(|(e, _)| *e).map(|(_, t)| t.clone()).collect(),
         final_objects,
+        hud_panel: crate::hud::of_world(&player.world).map(|h| h.text),
     })
 }
 
 pub const USAGE: &str = "\
-usage: solidcraft-player [GAME] [--scene NAME] [--headless] [--frames N] [--hold BINDING[@FROM..UNTIL]]...
+usage: solidcraft-player [GAME] [--scene NAME] [--renderer pbr|flat] [--headless] [--frames N] [--hold BINDING[@FROM..UNTIL]]...
 
-  GAME          a game folder, a .scgame bundle or a game.json (default: the built-in demo)
+  GAME          a game folder, a .scgame bundle or a game.json (default: player.json or
+                game.scgame next to the player, else the built-in demo)
+  --renderer R  pbr (the game renderer, the default) or flat (the simple fallback)
   --scene NAME  start in this scene instead of the game's start scene
   --headless    no window: step the game and print a JSON report
   --frames N    fixed steps a headless run takes (default 60)
@@ -141,6 +156,7 @@ pub struct Options {
     pub help: bool,
     /// Write the demo game folder here and exit.
     pub export_demo: Option<String>,
+    pub renderer: crate::renderer::RendererChoice,
 }
 
 impl Options {
@@ -161,6 +177,11 @@ impl Options {
                 }
                 "--hold" => o.holds.push(Hold::parse(&value("--hold")?)?),
                 "--export-demo" => o.export_demo = Some(value("--export-demo")?),
+                "--renderer" => {
+                    let v = value("--renderer")?;
+                    o.renderer =
+                        crate::renderer::RendererChoice::parse(&v).ok_or_else(|| PlayerError::Usage(format!("--renderer {v:?}: pbr or flat")))?;
+                }
                 flag if flag.starts_with("--") => return Err(PlayerError::Usage(format!("unknown option {flag}\n{USAGE}"))),
                 game => {
                     if o.game.is_some() {

@@ -5,12 +5,26 @@
 //!   start from the W3C `code` names (`KeyW`, `Digit7`, `ArrowUp`, `ShiftLeft`), which the web
 //!   gives as `KeyboardEvent.code` and winit's `KeyCode` variants are named after.
 //! - Mouse buttons: `mouse:left`, `mouse:right`, `mouse:middle`, `mouse:back`, `mouse:forward`.
-//! - Pointer: `InputState::pointer`, 0..1 from the top left of the view.
+//! - Mouse wheel: each notch presses and releases `mouse:wheel_up` or `mouse:wheel_down` at once,
+//!   so exactly one step sees it as pressed (`InputState::action_pressed`).
+//! - Pointer: `InputState::pointer`, 0..1 from the top left of the view, also as the axes
+//!   `pointer:x` and `pointer:y` so an input map can bind it (mouse aiming); `InputState::viewport`
+//!   is the view's size in pixels, so a game can turn the pointer into a ray.
 //! - Gamepads (standard layout): buttons `pad:south`, `pad:east`, `pad:west`, `pad:north`,
 //!   `pad:left_shoulder`, …, `pad:dpad_up`; sticks `axis:pad_left_x`, `axis:pad_left_y`,
 //!   `axis:pad_right_x`, `axis:pad_right_y` (+Y is up), triggers `axis:pad_left_trigger`,
 //!   `axis:pad_right_trigger` (0..1).
 use game_core::InputState;
+
+/// Sets the pointer, 0..1 from the top left of the view, as `InputState::pointer` and as the
+/// axes `pointer:x` and `pointer:y`.
+pub fn set_pointer(input: &mut InputState, x: f64, y: f64) {
+    let x = if x.is_finite() { x.clamp(0.0, 1.0) } else { 0.5 };
+    let y = if y.is_finite() { y.clamp(0.0, 1.0) } else { 0.5 };
+    input.pointer = [x, y];
+    input.set_axis("pointer:x", x);
+    input.set_axis("pointer:y", y);
+}
 
 /// The binding for a W3C key `code` (`KeyW` → `key:W`); `None` for an empty or overlong code.
 pub fn key_binding(code: &str) -> Option<String> {

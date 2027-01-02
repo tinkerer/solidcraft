@@ -46,6 +46,10 @@ pub const OBJECT_VARIABLES: &str = "variables";
 /// scene axes. The physics bridge carries them out.
 pub const PHYSICS_IMPULSE: &str = "physics.impulse";
 pub const PHYSICS_SET_VELOCITY: &str = "physics.set_velocity";
+/// The request `physics.joint` sends: `{"object", "joint", "drive": "velocity", "value"}`.
+pub const PHYSICS_JOINT: &str = "physics.joint";
+/// The request `physics.vehicle` sends: `{"object", "drive", "steer"}`.
+pub const PHYSICS_VEHICLE: &str = "physics.vehicle";
 /// The message `Show in log` sends; data is the text.
 pub const PRINT_MESSAGE: &str = "logic.print";
 /// The message sent when a run is cut off (data is the error's text).
@@ -923,6 +927,25 @@ impl Runner<'_> {
                         self.world.emit(GameEvent::Message { name: name.to_owned(), from: Some(self.inst.object), data });
                     }
                     None => self.soft(rt(node, "no object to push".to_owned())),
+                }
+                Ok(then)
+            }
+            Op::DriveJoint | Op::DriveVehicle => {
+                let data = match self.obj(i, 0) {
+                    Some(id) if i.op == Op::DriveJoint => {
+                        let rate = self.num(i, 2);
+                        let rate = if rate.is_finite() { rate } else { 0.0 };
+                        Some((PHYSICS_JOINT, serde_json::json!({ "object": id.0, "joint": self.text(i, 1), "drive": "velocity", "value": rate })))
+                    }
+                    Some(id) => {
+                        let axis = |v: f64| if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 };
+                        Some((PHYSICS_VEHICLE, serde_json::json!({ "object": id.0, "drive": axis(self.num(i, 1)), "steer": axis(self.num(i, 2)) })))
+                    }
+                    None => None,
+                };
+                match data {
+                    Some((name, data)) => self.world.emit(GameEvent::Message { name: name.to_owned(), from: Some(self.inst.object), data }),
+                    None => self.soft(rt(node, "no object to drive".to_owned())),
                 }
                 Ok(then)
             }

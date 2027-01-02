@@ -69,15 +69,16 @@ An object's clips are its `animation` custom component (`game_core::Animation`):
 - **Tracks.** `property` is `position`, `scale` (`[x, y, z]`), `rotation` (quaternion
   `[x, y, z, w]`, blended along the shorter arc), `euler` (radians about X, Y, Z, `qz·qy·qx`, the
   Logic Graph convention), `joint` (one number, `name` is the joint), `material` (1 to 16 numbers,
-  `name` is the parameter) or `hud` (keys carry `text`). `object` is empty for the clip's own
+  `name` is the parameter) or `hud` (keys carry `text`; `name` is the HUD slot, default `animation`). `object` is empty for the clip's own
   object, else a child by name or path (`Turret/Barrel`), else the first object in the scene with
   that name. `interpolation` is `linear` (default), `step` or `smooth` (Catmull-Rom through the
   keys, easing at the first and last key). Keys are in time order.
 - **Material parameters** are written into the target's `material_params` custom component
   (`{"emission": [1, 0.5, 0]}`); the renderer reads it over the object's material. The player's
   flat renderer reads `base_color` today.
-- **HUD tracks** send a `hud` message (`{"text", "clip", "object"}`) when the text changes; the
-  web player shows the latest text above the timeline bar.
+- **HUD tracks** send a `hud` message (`{"slot", "text", "clip", "object"}`) when the text
+  changes; the player's HUD overlay shows it in that slot (the track's `name`, default
+  `animation`).
 - **Wrap.** `once` holds the last pose and sends `animation_finished` (`{"clip", "object"}`);
   `loop` repeats; `ping_pong` goes back and forth. The length is `duration`, or the last key or
   event when `duration` is 0.
@@ -110,16 +111,19 @@ An object's clips are its `animation` custom component (`game_core::Animation`):
 ### Player: timeline bar and keys
 
 When the scene has an object on the timeline, the web player shows a bar under the game: play or
-pause, a slider to scrub (the game pauses while dragging, and resumes if it was playing), the
-time, and the latest HUD text. Keys in both hosts (each only if the game does not bind it):
+pause, a slider to scrub (the game pauses while dragging, and resumes if it was playing) and the
+time; HUD tracks show in the HUD overlay. The native window's title shows the time with F3. Keys
+in both hosts (each only if the game does not bind it; the timeline keys only when the scene has
+a timeline):
 
 | Key | Does |
 |---|---|
 | P | pause or play |
 | `.` | one step forward while paused |
 | `,` | one step back (seeks the timeline back one fixed step and pauses) |
-| `[` / `]` | seek one second back / forward |
+| Page Up / Page Down | seek one second back / forward |
 | Home / End | seek to the start / end |
+| `[` / `]` / `\` | time scale (the player's own keys, unchanged) |
 
 `Player::seek(t)` and `Player::timeline()` are the same for any host.
 
@@ -186,7 +190,7 @@ cargo test -p solidcraft-player timeline        # the player's seek and timeline
 ```
 
 In a built game, add the `animation` component above to an object and open the web player: the
-timeline bar appears under the game; drag it, or use `[`, `]`, Home and End.
+timeline bar appears under the game; drag it, or use `,`, Page Up, Page Down, Home and End.
 
 ## Progress log
 
@@ -203,8 +207,11 @@ timeline bar appears under the game; drag it, or use `[`, `]`, Home and End.
 - **rendering**: read `material_params` over the object's material (`base_color`, `emission`,
   `roughness`, `metallic`, `opacity`), and draw each baked part at
   `Joints::part_transforms(model)` when the object has joints.
-- **physics**: for objects with joints, build the joints from the `joints` component and read
-  `target`/`speed` as motor targets; write the simulated `value` back each step.
+- **physics**: `game-physics` already simulates kept joints of rigid bodies and takes
+  `physics.joint` requests (velocity, position, free). The `joints` component here is the
+  kinematic path (animation, scripted drives, objects without a rigid body). Next: have the
+  physics bridge write its simulated joint values into the `joints` component each step, and
+  turn a `joints` drive on a simulated body into a `physics.joint` position request.
 - **editor**: a clip editor (tracks and keys on a timeline, scrub with `animation::seek`), and the
   `joints` component in the inspector.
 - **session**: seeking in the Game View window sends the time; the host calls

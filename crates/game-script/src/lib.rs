@@ -20,7 +20,10 @@ mod rust;
 mod system;
 mod ts;
 
-pub use api::{BehaviourCtx, ENGINE_MESSAGE_PREFIXES, ERROR_MESSAGE, IMPULSE_MESSAGE, Letter, Rng, is_engine_message};
+pub use api::{
+    BehaviourCtx, ENGINE_MESSAGE_PREFIXES, ERROR_MESSAGE, IMPULSE_MESSAGE, Letter, MAX_PHYSICS_REQUEST_BYTES, PHYSICS_REQUESTS, Rng,
+    is_engine_message,
+};
 pub use module::{BehaviourModule, HOOKS, ModuleError};
 pub use rust::{Behaviour, BehaviourFactory, BehaviourRegistry};
 pub use system::{BehaviourError, MAX_ERRORS, MAX_EVENTS_PER_OBJECT, ScriptSystem};

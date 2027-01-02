@@ -317,6 +317,35 @@ fn messages_collisions_and_physics_requests() {
 }
 
 #[test]
+fn joint_and_vehicle_drives_become_physics_requests() {
+    let mut b = B::new("tank");
+    let start = b.node("event.start");
+    let joint = b.node("physics.joint");
+    let vehicle = b.node("physics.vehicle");
+    b.val(joint, "joint", Value::Text("Turret yaw".into())).val(joint, "rate", Value::Number(0.5));
+    b.val(vehicle, "drive", Value::Number(3.0)).val(vehicle, "steer", Value::Number(-0.25));
+    b.link(start, "then", joint, "in").link(joint, "then", vehicle, "in");
+    let (mut w, mut sys) = world_with(&b.0);
+    steps(&mut w, &mut sys, 1);
+    assert!(sys.errors().is_empty(), "{:?}", sys.errors());
+    let sent: Vec<(String, serde_json::Value)> = w
+        .drain_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            GameEvent::Message { name, data, .. } if name.starts_with("physics.") => Some((name, data)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        sent,
+        vec![
+            (PHYSICS_JOINT.to_owned(), serde_json::json!({"object": 1, "joint": "Turret yaw", "drive": "velocity", "value": 0.5})),
+            (PHYSICS_VEHICLE.to_owned(), serde_json::json!({"object": 1, "drive": 1.0, "steer": -0.25})),
+        ]
+    );
+}
+
+#[test]
 fn transforms_look_at_and_properties() {
     let mut b = B::new("place");
     let start = b.node("event.start");

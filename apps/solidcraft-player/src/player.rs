@@ -3,12 +3,14 @@
 //! and real time, and draw [`Player::frame_scene`].
 use std::collections::BTreeMap;
 
-use game_core::animation::{self, HUD_MESSAGE, Timeline};
+use game_core::animation::{self, Timeline};
 use game_core::{GameEvent, System, World};
 
 use crate::PlayerError;
 use crate::bundle::Bundle;
 use crate::frame::FrameScene;
+use crate::hud::Hud;
+use crate::providers::{LogicProvider, ScriptProvider};
 use crate::systems::{AnimationProvider, RustBehaviourRegistry, SystemProvider, unhandled_behaviours};
 
 /// The most fixed steps one [`Player::advance`] takes (as `game_core::World::advance`).
@@ -16,6 +18,10 @@ pub const MAX_STEPS_PER_ADVANCE: u32 = 8;
 
 /// The most recent events a player keeps for its host to show.
 pub const RECENT_EVENTS: usize = 64;
+
+/// How long the world's event list grows before the player empties it (well under
+/// `game_core::world::MAX_EVENTS`).
+pub const DRAIN_EVENTS_AT: usize = 8192;
 
 pub struct Player {
     pub world: World,
@@ -33,15 +39,18 @@ pub struct Player {
     pub event_counts: BTreeMap<String, u64>,
     /// The last [`RECENT_EVENTS`] events, oldest first.
     pub recent: Vec<GameEvent>,
-    /// The latest HUD text an animation clip showed (empty: none).
-    pub hud: String,
+    /// Text the game shows over the view.
+    pub hud: Hud,
+    /// How many of the world's events the player has read.
+    seen: usize,
 }
 
-/// The providers every player has: the Rust behaviours compiled into it, then animation clips
-/// and joints. Hosts add the Logic Graph, TypeScript and physics providers when those crates are
-/// linked in.
+/// The providers every player has, in step order: the Rust behaviours compiled into it,
+/// TypeScript, Logic Graphs, then animation clips and joint drives (so a drive a behaviour starts
+/// moves in the same step). Physics (`game-physics`) goes between TypeScript and the graphs when
+/// it is linked in, so the graphs see the step's collisions.
 pub fn default_providers() -> Vec<Box<dyn SystemProvider>> {
-    vec![Box::new(RustBehaviourRegistry::default()), Box::new(AnimationProvider)]
+    vec![Box::new(RustBehaviourRegistry::default()), Box::new(ScriptProvider), Box::new(LogicProvider), Box::new(AnimationProvider)]
 }
 
 /// Seconds one `[` or `]` press seeks.
@@ -70,7 +79,8 @@ impl Player {
             started: false,
             event_counts: BTreeMap::new(),
             recent: Vec::new(),
-            hud: String::new(),
+            hud: Hud::default(),
+            seen: 0,
         })
     }
 
@@ -89,6 +99,37 @@ impl Player {
         }
     }
 
+    /// The player's own keys, for a key the game does not bind: P pauses, `.` takes one step
+    /// while paused, `[` and `]` halve and double the time scale, `\\` sets it back to 1, and
+    /// with an animation timeline `,`, Page Up, Page Down, Home and End seek it.
+    /// Returns whether the key was one of them. Errors of a single step are returned.
+    pub fn host_key(&mut self, binding: &str) -> Result<bool, PlayerError> {
+        if self.timeline_key(binding)? {
+            return Ok(true);
+        }
+        match binding {
+            "key:P" => self.paused = !self.paused,
+            "key:Period" if self.paused => self.step_once()?,
+            "key:BracketLeft" => self.set_time_scale(self.time_scale * 0.5),
+            "key:BracketRight" => self.set_time_scale((self.time_scale * 2.0).max(1.0 / 64.0)),
+            "key:Backslash" => self.set_time_scale(1.0),
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// One line about the clock for a host's status display: paused and time scale.
+    pub fn clock_status(&self) -> String {
+        let mut parts = Vec::new();
+        if self.paused {
+            parts.push("paused (P resumes, . steps)".to_owned());
+        }
+        if (self.time_scale - 1.0).abs() > 1e-9 {
+            parts.push(format!("time × {}", self.time_scale));
+        }
+        parts.join(" · ")
+    }
+
     /// The names of the systems, in the order they step.
     pub fn system_names(&self) -> Vec<String> {
         self.systems.iter().map(|s| s.name().to_owned()).collect()
@@ -103,7 +144,7 @@ impl Player {
         for s in &mut self.systems {
             s.start(&mut self.world)?;
         }
-        self.collect_events();
+        self.after_step();
         Ok(())
     }
 
@@ -111,7 +152,7 @@ impl Player {
     pub fn step_once(&mut self) -> Result<(), PlayerError> {
         self.start()?;
         self.step_inner()?;
-        self.collect_events();
+        self.after_step();
         Ok(())
     }
 
@@ -140,8 +181,8 @@ impl Player {
             self.step_inner()?;
             self.accumulator -= dt;
             n += 1;
+            self.after_step();
         }
-        self.collect_events();
         Ok(n)
     }
 
@@ -153,7 +194,10 @@ impl Player {
     }
 
     fn collect_events(&mut self) {
-        for e in self.world.drain_events() {
+        let fresh: Vec<GameEvent> = self.world.events().get(self.seen..).unwrap_or_default().to_vec();
+        self.seen = self.world.events().len();
+        for e in fresh {
+            self.hud.apply(&e);
             let kind = match &e {
                 GameEvent::Spawned { .. } => "spawned".to_owned(),
                 GameEvent::Despawned { .. } => "despawned".to_owned(),
@@ -163,11 +207,6 @@ impl Player {
             };
             if self.event_counts.len() < 1024 || self.event_counts.contains_key(&kind) {
                 *self.event_counts.entry(kind).or_insert(0) += 1;
-            }
-            if let GameEvent::Message { name, data, .. } = &e
-                && name == HUD_MESSAGE
-            {
-                self.hud = data.get("text").and_then(serde_json::Value::as_str).unwrap_or_default().chars().take(512).collect();
             }
             if self.recent.len() >= RECENT_EVENTS {
                 self.recent.remove(0);
@@ -199,25 +238,36 @@ impl Player {
         self.seek(at + by)
     }
 
-    /// The player's own keys, shared by the hosts (each only when the game does not bind it): P
-    /// pauses, `.` steps while paused, `,` steps the timeline back one fixed step (and pauses),
-    /// `[` and `]` seek a second, Home and End seek to the ends. True if the key was the player's.
-    pub fn host_key(&mut self, binding: &str) -> Result<bool, PlayerError> {
+    /// The timeline keys, when the scene has a timeline: `,` steps it back one fixed step (and
+    /// pauses), Page Up and Page Down seek a second, Home and End seek to the ends.
+    fn timeline_key(&mut self, binding: &str) -> Result<bool, PlayerError> {
+        if self.timeline().is_none() {
+            return Ok(false);
+        }
         match binding {
-            "key:P" => self.paused = !self.paused,
-            "key:Period" if self.paused => self.step_once()?,
             "key:Comma" => {
                 self.paused = true;
                 let dt = self.world.scene.settings.fixed_dt;
                 self.seek_by(-dt)?;
             }
-            "key:BracketLeft" => self.seek_by(-SEEK_STEP)?,
-            "key:BracketRight" => self.seek_by(SEEK_STEP)?,
+            "key:PageUp" => self.seek_by(-SEEK_STEP)?,
+            "key:PageDown" => self.seek_by(SEEK_STEP)?,
             "key:Home" => self.seek(0.0)?,
             "key:End" => self.seek(f64::INFINITY)?,
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// Reads the step's events, and empties the world's list once it is long. Systems read the
+    /// list through their own cursors and a message sent after a system ran reaches it next step,
+    /// so the list is kept across steps and frames and emptied only rarely.
+    fn after_step(&mut self) {
+        self.collect_events();
+        if self.world.events().len() >= DRAIN_EVENTS_AT {
+            self.world.drain_events();
+            self.seen = 0;
+        }
     }
 
     /// What to draw now.

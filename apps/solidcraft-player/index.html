@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <meta name="color-scheme" content="dark">
+  <!-- The TypeScript runtime (QuickJS, built for wasm by rquickjs) imports a microsecond clock
+       from its host as env.__rquickjs_host_now_us; the import map supplies it. -->
+  <script type="importmap">{"imports": {"env": "data:text/javascript,export const __rquickjs_host_now_us = () => performance.now() * 1000;"}}</script>
   <title>SolidCraft Player</title>
   <link data-trunk rel="rust" data-bin="solidcraft-player" />
   <style>
@@ -14,6 +17,12 @@
       border-radius: 6px; background: rgba(20, 23, 30, 0.9); max-width: 80vw; text-align: center; }
     #status.hidden { display: none; }
     #status.error { color: #ffb4a8; }
+    /* A game's HUD text and selection box (src/hud.rs); hidden until a game publishes one. */
+    #hud { position: fixed; left: 10px; top: 10px; margin: 0; padding: 8px 10px; max-width: 46vw; max-height: 70vh;
+      overflow: hidden; border-radius: 4px; background: rgba(12, 14, 20, 0.72); color: #e6e9ef;
+      font: 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: pre-wrap; pointer-events: none; }
+    #hud-box { position: fixed; border: 1px solid #f4e04d; background: rgba(244, 224, 77, 0.12); pointer-events: none; }
+    #hud.hidden, #hud-box.hidden { display: none; }
     #timeline { position: fixed; left: 12px; right: 12px; bottom: 12px; padding: 8px 12px; border-radius: 6px;
       background: rgba(20, 23, 30, 0.88); display: flex; flex-direction: column; gap: 6px; }
     #timeline[hidden] { display: none; }
@@ -21,15 +30,14 @@
     #tl-play { width: 34px; height: 28px; border: 0; border-radius: 4px; background: #2b3140; color: #d8dce4; font-size: 14px; cursor: pointer; }
     #tl-scrub { flex: 1; accent-color: #6aa0ff; }
     #tl-time { font-variant-numeric: tabular-nums; min-width: 9em; text-align: right; }
-    #hud { min-height: 1.4em; }
-    #hud:empty { display: none; }
   </style>
 </head>
 <body>
   <canvas id="player" tabindex="0"></canvas>
   <div id="status">Loading…</div>
+  <pre id="hud" class="hidden"></pre>
+  <div id="hud-box" class="hidden"></div>
   <div id="timeline" hidden>
-    <div id="hud"></div>
     <div class="bar">
       <button id="tl-play" type="button" aria-label="Pause">&#10074;&#10074;</button>
       <input id="tl-scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Timeline">

@@ -1,0 +1,16 @@
+{
+ "id": "hud-reload",
+ "name": "Reload gauge",
+ "description": "A driver's gauge bar: flat, glowing.",
+ "cad_material": "ABS Plastic",
+ "surface": {
+  "base_color": "#f2b233",
+  "emission": [
+   0.9,
+   0.45,
+   0.03
+  ],
+  "emission_strength": 1.5,
+  "roughness": 1.0
+ }
+}

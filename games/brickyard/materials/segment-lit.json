@@ -1,0 +1,17 @@
+{
+ "id": "segment-lit",
+ "name": "Display segment, lit",
+ "description": "A glowing amber bar of the score display.",
+ "cad_material": "ABS Plastic",
+ "surface": {
+  "base_color": "#ffb020",
+  "metallic": 0.0,
+  "roughness": 0.4,
+  "emission": [
+   1.0,
+   0.6,
+   0.06
+  ],
+  "emission_strength": 2.0
+ }
+}

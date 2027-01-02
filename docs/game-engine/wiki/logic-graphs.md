@@ -76,8 +76,10 @@ carries `text_key` (`logic.node.<kind>`), which the editor can use to look up tr
   create from prefab (returns the new object), remove, get or set a behaviour property.
 - **Input**: action value (−1..1, and whether it is held).
 - **Messages**: send message (name and data, to everyone listening).
-- **Physics**: push (impulse), set speed (velocity). Both are requests for the physics bridge;
-  see "Needs from others".
+- **Physics**: push (impulse), set speed (velocity), drive joint (a joint the object's design
+  kept, at a rate), drive vehicle (drive and steer, -1..1). Each is a request for the
+  [physics bridge](physics.md#calling-physics-from-behaviours); **Send message** with a
+  `physics.*` name and a data object reaches its other requests (forces, raycasts).
 - **Variables**: get or set a graph variable (typed by the variable's declaration), get or set
   an object variable (shared by every graph and script on the object).
 - **Debug**: show in log.
@@ -241,14 +243,10 @@ The tests in `crates/game-logic/src/tests.rs` are working examples:
 
 ## Needs from others
 
-- **[Physics bridge](physics.md)**: please carry out two messages that Logic Graphs send:
-  - `physics.impulse`, with data `{"object": <id>, "impulse": [x, y, z]}` (newton-seconds, scene
-    axes);
-  - `physics.set_velocity`, with data `{"object": <id>, "velocity": [x, y, z]}` (m/s).
-
-  The names are the constants `PHYSICS_IMPULSE` and `PHYSICS_SET_VELOCITY`. Please also emit
-  `GameEvent::Collision` and `GameEvent::Trigger` for the events When this touches something and
-  When something enters a trigger.
+- **[Physics bridge](physics.md)**: done (2027-01-01). `crates/game-physics` carries out
+  `physics.impulse`, `physics.set_velocity`, `physics.joint` and `physics.vehicle` (the constants
+  `PHYSICS_IMPULSE`, `PHYSICS_SET_VELOCITY`, `PHYSICS_JOINT`, `PHYSICS_VEHICLE`) and emits
+  `GameEvent::Collision` and `GameEvent::Trigger`.
 - **[Core](core.md)**: two small additive requests.
   1. A running event count, or `World::events_since(seq)`. Logic Graphs now detect a drained
      event list by comparing the last event they saw. An exact sequence number would make that

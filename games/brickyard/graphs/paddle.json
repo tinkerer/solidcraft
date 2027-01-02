@@ -1,0 +1,659 @@
+{
+ "format": "solidcraft-logic/1",
+ "name": "paddle",
+ "nodes": [
+  {
+   "id": 1,
+   "kind": "event.step",
+   "position": [
+    0,
+    0
+   ],
+   "comment": "Each step: keys first, then the pointer"
+  },
+  {
+   "id": 2,
+   "kind": "input.action",
+   "position": [
+    0,
+    200
+   ],
+   "values": {
+    "action": {
+     "text": "move"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "kind": "variable.get",
+   "position": [
+    0,
+    300
+   ],
+   "values": {
+    "name": {
+     "text": "speed"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "kind": "maths.multiply",
+   "position": [
+    220,
+    200
+   ]
+  },
+  {
+   "id": 5,
+   "kind": "maths.multiply",
+   "position": [
+    440,
+    200
+   ]
+  },
+  {
+   "id": 6,
+   "kind": "vector.make",
+   "position": [
+    660,
+    200
+   ]
+  },
+  {
+   "id": 7,
+   "kind": "object.move",
+   "position": [
+    220,
+    0
+   ]
+  },
+  {
+   "id": 8,
+   "kind": "variable.get",
+   "position": [
+    440,
+    480
+   ],
+   "values": {
+    "name": {
+     "text": "limit"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "kind": "maths.subtract",
+   "position": [
+    660,
+    480
+   ],
+   "values": {
+    "a": {
+     "number": 0
+    }
+   }
+  },
+  {
+   "id": 10,
+   "kind": "object.get_transform",
+   "position": [
+    440,
+    600
+   ]
+  },
+  {
+   "id": 11,
+   "kind": "vector.split",
+   "position": [
+    660,
+    600
+   ]
+  },
+  {
+   "id": 12,
+   "kind": "maths.clamp",
+   "position": [
+    880,
+    520
+   ]
+  },
+  {
+   "id": 13,
+   "kind": "vector.make",
+   "position": [
+    1100,
+    560
+   ]
+  },
+  {
+   "id": 14,
+   "kind": "object.set_transform",
+   "position": [
+    440,
+    0
+   ],
+   "comment": "Stay between the walls"
+  },
+  {
+   "id": 15,
+   "kind": "input.action",
+   "position": [
+    660,
+    -240
+   ],
+   "values": {
+    "action": {
+     "text": "aim"
+    }
+   }
+  },
+  {
+   "id": 16,
+   "kind": "variable.get",
+   "position": [
+    660,
+    -140
+   ],
+   "values": {
+    "name": {
+     "text": "last_pointer"
+    }
+   }
+  },
+  {
+   "id": 17,
+   "kind": "maths.compare",
+   "position": [
+    880,
+    -200
+   ],
+   "values": {
+    "test": {
+     "text": "!="
+    }
+   }
+  },
+  {
+   "id": 18,
+   "kind": "maths.and",
+   "position": [
+    1100,
+    -200
+   ]
+  },
+  {
+   "id": 19,
+   "kind": "flow.branch",
+   "position": [
+    660,
+    0
+   ]
+  },
+  {
+   "id": 20,
+   "kind": "variable.get",
+   "position": [
+    880,
+    -360
+   ],
+   "values": {
+    "name": {
+     "text": "pointer_span"
+    }
+   }
+  },
+  {
+   "id": 21,
+   "kind": "maths.subtract",
+   "position": [
+    1100,
+    -360
+   ],
+   "values": {
+    "b": {
+     "number": 0.5
+    }
+   }
+  },
+  {
+   "id": 22,
+   "kind": "maths.multiply",
+   "position": [
+    1320,
+    -360
+   ]
+  },
+  {
+   "id": 23,
+   "kind": "maths.clamp",
+   "position": [
+    1540,
+    -360
+   ]
+  },
+  {
+   "id": 24,
+   "kind": "vector.make",
+   "position": [
+    1760,
+    -360
+   ]
+  },
+  {
+   "id": 25,
+   "kind": "object.set_transform",
+   "position": [
+    880,
+    0
+   ],
+   "comment": "Under the pointer"
+  },
+  {
+   "id": 26,
+   "kind": "variable.set",
+   "position": [
+    1100,
+    0
+   ],
+   "values": {
+    "name": {
+     "text": "last_pointer"
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "from": {
+    "node": 2,
+    "pin": "value"
+   },
+   "to": {
+    "node": 4,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 3,
+    "pin": "value"
+   },
+   "to": {
+    "node": 4,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 4,
+    "pin": "result"
+   },
+   "to": {
+    "node": 5,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 1,
+    "pin": "dt"
+   },
+   "to": {
+    "node": 5,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 5,
+    "pin": "result"
+   },
+   "to": {
+    "node": 6,
+    "pin": "x"
+   }
+  },
+  {
+   "from": {
+    "node": 1,
+    "pin": "then"
+   },
+   "to": {
+    "node": 7,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 6,
+    "pin": "vector"
+   },
+   "to": {
+    "node": 7,
+    "pin": "offset"
+   }
+  },
+  {
+   "from": {
+    "node": 8,
+    "pin": "value"
+   },
+   "to": {
+    "node": 9,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 10,
+    "pin": "position"
+   },
+   "to": {
+    "node": 11,
+    "pin": "vector"
+   }
+  },
+  {
+   "from": {
+    "node": 11,
+    "pin": "x"
+   },
+   "to": {
+    "node": 12,
+    "pin": "value"
+   }
+  },
+  {
+   "from": {
+    "node": 9,
+    "pin": "result"
+   },
+   "to": {
+    "node": 12,
+    "pin": "min"
+   }
+  },
+  {
+   "from": {
+    "node": 8,
+    "pin": "value"
+   },
+   "to": {
+    "node": 12,
+    "pin": "max"
+   }
+  },
+  {
+   "from": {
+    "node": 12,
+    "pin": "result"
+   },
+   "to": {
+    "node": 13,
+    "pin": "x"
+   }
+  },
+  {
+   "from": {
+    "node": 11,
+    "pin": "y"
+   },
+   "to": {
+    "node": 13,
+    "pin": "y"
+   }
+  },
+  {
+   "from": {
+    "node": 11,
+    "pin": "z"
+   },
+   "to": {
+    "node": 13,
+    "pin": "z"
+   }
+  },
+  {
+   "from": {
+    "node": 7,
+    "pin": "then"
+   },
+   "to": {
+    "node": 14,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 13,
+    "pin": "vector"
+   },
+   "to": {
+    "node": 14,
+    "pin": "position"
+   }
+  },
+  {
+   "from": {
+    "node": 15,
+    "pin": "value"
+   },
+   "to": {
+    "node": 17,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 16,
+    "pin": "value"
+   },
+   "to": {
+    "node": 17,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 15,
+    "pin": "held"
+   },
+   "to": {
+    "node": 18,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 17,
+    "pin": "result"
+   },
+   "to": {
+    "node": 18,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 14,
+    "pin": "then"
+   },
+   "to": {
+    "node": 19,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 18,
+    "pin": "result"
+   },
+   "to": {
+    "node": 19,
+    "pin": "condition"
+   }
+  },
+  {
+   "from": {
+    "node": 15,
+    "pin": "value"
+   },
+   "to": {
+    "node": 21,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 21,
+    "pin": "result"
+   },
+   "to": {
+    "node": 22,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 20,
+    "pin": "value"
+   },
+   "to": {
+    "node": 22,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 22,
+    "pin": "result"
+   },
+   "to": {
+    "node": 23,
+    "pin": "value"
+   }
+  },
+  {
+   "from": {
+    "node": 9,
+    "pin": "result"
+   },
+   "to": {
+    "node": 23,
+    "pin": "min"
+   }
+  },
+  {
+   "from": {
+    "node": 8,
+    "pin": "value"
+   },
+   "to": {
+    "node": 23,
+    "pin": "max"
+   }
+  },
+  {
+   "from": {
+    "node": 23,
+    "pin": "result"
+   },
+   "to": {
+    "node": 24,
+    "pin": "x"
+   }
+  },
+  {
+   "from": {
+    "node": 11,
+    "pin": "y"
+   },
+   "to": {
+    "node": 24,
+    "pin": "y"
+   }
+  },
+  {
+   "from": {
+    "node": 11,
+    "pin": "z"
+   },
+   "to": {
+    "node": 24,
+    "pin": "z"
+   }
+  },
+  {
+   "from": {
+    "node": 19,
+    "pin": "yes"
+   },
+   "to": {
+    "node": 25,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 24,
+    "pin": "vector"
+   },
+   "to": {
+    "node": 25,
+    "pin": "position"
+   }
+  },
+  {
+   "from": {
+    "node": 25,
+    "pin": "then"
+   },
+   "to": {
+    "node": 26,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 15,
+    "pin": "value"
+   },
+   "to": {
+    "node": 26,
+    "pin": "value"
+   }
+  }
+ ],
+ "variables": [
+  {
+   "name": "speed",
+   "type": "number",
+   "default": {
+    "number": 0.9
+   }
+  },
+  {
+   "name": "limit",
+   "type": "number",
+   "default": {
+    "number": 0.34
+   }
+  },
+  {
+   "name": "pointer_span",
+   "type": "number",
+   "default": {
+    "number": 1.4
+   }
+  },
+  {
+   "name": "last_pointer",
+   "type": "number",
+   "default": {
+    "number": -1
+   }
+  }
+ ]
+}

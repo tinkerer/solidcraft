@@ -1,0 +1,90 @@
+{
+ "title": "Brickyard display segment",
+ "generator": "games/tools/build_models.py (brickyard.segment)",
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "SL",
+    "expression": "36 mm",
+    "comment": "segment length (X)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "SW",
+    "expression": "8 mm",
+    "comment": "segment width (Y)"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "SH",
+    "expression": "4 mm",
+    "comment": "segment height (Z)"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": "SL",
+    "width": "SW",
+    "height": "SH",
+    "operation": "new",
+    "corner": [
+     "-SL/2",
+     "-SW/2",
+     0
+    ],
+    "body_name": "Segment",
+    "name": "Segment"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      18,
+      0,
+      4
+     ],
+     [
+      -18,
+      0,
+      4
+     ]
+    ],
+    "distance": 2,
+    "name": "Segment ends",
+    "body": "Segment"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Segment"
+    ],
+    "material": "ABS Plastic"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Segment"
+    ],
+    "color": "#ffb020",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.4,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

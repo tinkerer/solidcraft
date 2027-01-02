@@ -270,6 +270,12 @@ fn profile(host: &Arc<Mutex<HostState>>, limits: TsLimits) -> TsProfile {
             };
             with_ctx(h, |c| c.apply_impulse(target, impulse, point).map(|()| Json::Null).map_err(failed))
         }),
+        ("__game.physics", |h, a| {
+            sender(h, a, "physics")?;
+            let name = str_arg(a, 1, "physics")?;
+            let data = a.get(2).cloned().unwrap_or(Json::Null);
+            with_ctx(h, |c| c.physics_request(name, data).map(|()| Json::Null).map_err(failed))
+        }),
         ("__game.action", |h, a| {
             let name = str_arg(a, 0, "input.action")?;
             with_ctx(h, |c| Ok(json!(c.action(name))))
