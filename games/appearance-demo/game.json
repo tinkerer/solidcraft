@@ -1,0 +1,231 @@
+{
+  "format": "solidcraft-game/1",
+  "name": "Appearance demo",
+  "version": "0.1.0",
+  "start_scene": "shelf",
+  "scenes": [
+    {
+      "name": "shelf",
+      "settings": {
+        "gravity": [
+          0.0,
+          0.0,
+          -9.81
+        ],
+        "fixed_dt": 0.016666666666666666,
+        "ambient": [
+          0.25,
+          0.26,
+          0.28
+        ],
+        "environment": null
+      },
+      "objects": [
+        {
+          "id": 1,
+          "name": "Camera",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.05,
+              -0.95,
+              0.75
+            ],
+            "rotation": [
+              0.447213595499958,
+              0.0,
+              0.0,
+              0.8944271909999159
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "camera",
+              "projection": {
+                "perspective": {
+                  "fov_y": 0.7
+                }
+              },
+              "near": 0.05,
+              "far": 50.0,
+              "priority": 0,
+              "viewport": [
+                0.0,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "clear_color": [
+                0.16,
+                0.18,
+                0.21,
+                1.0
+              ]
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 2,
+          "name": "Sun",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.6,
+              -0.8,
+              1.2
+            ],
+            "rotation": [
+              0.32295576195692943,
+              0.10765192065230982,
+              0.2973399804598581,
+              0.8920199413795743
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "light",
+              "kind": "directional",
+              "color": [
+                1.0,
+                0.97,
+                0.92
+              ],
+              "intensity": 9000.0,
+              "range": 10.0,
+              "spot_angle": 0.6,
+              "shadows": true
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 3,
+          "name": "Plank",
+          "parent": null,
+          "transform": {
+            "translation": [
+              -0.28,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/plank.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 4,
+          "name": "Cover",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.2,
+              -0.05,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/cover.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        },
+        {
+          "id": 5,
+          "name": "Knob",
+          "parent": null,
+          "transform": {
+            "translation": [
+              0.27,
+              0.3,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "components": [
+            {
+              "type": "cad_model",
+              "design": "models/knob.sc",
+              "part": "",
+              "configuration": null,
+              "keep_joints": false,
+              "tolerance_mm": 0.0
+            }
+          ],
+          "tags": [],
+          "active": true,
+          "prefab": null
+        }
+      ]
+    }
+  ],
+  "prefabs": [],
+  "input": {
+    "actions": []
+  }
+}

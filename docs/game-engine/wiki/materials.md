@@ -149,6 +149,55 @@ The library is in `crates/game-material/materials/`, and `starter_materials()` r
 | `camo` | Steel | shader graph: camouflage paint worn to bare metal by an fbm mask (for Iron Tread) |
 | `energy-field` | none (explicit physical) | hand-written WGSL: Fresnel rim glow and bands that scroll with time |
 
+### Upstream appearances and textures
+
+A CAD part baked into a game keeps the look its design gives it. `game build` resolves each
+baked part's look in the design, records it as `BakedPart::appearance` (game-core), and writes it
+as a game material, `materials/cad-<hash>.json`, with its images under `materials/textures/`.
+The code is in `crates/game-build/src/appearance.rs`.
+
+**What maps over:**
+
+| In the design | In the game material |
+|---|---|
+| The body's assigned appearance (its own, else its component's), or a colour it was imported with | `surface.base_color` (sRGB to linear) |
+| Opacity below 1 | `base_color` alpha and `alpha_mode: blend` |
+| PBR metallic and roughness (looks such as `Steel - Satin PBR`) | `surface.metallic`, `surface.roughness`. A plain colour has none, so metallic is 0 and roughness 0.5. |
+| Glow (emissive colour and strength) | `surface.emission`, `emission_strength` |
+| Base colour map | the `base_color` texture (sRGB); the base colour becomes white, because the map replaces the colour as it does in the design's renderer |
+| OpenGL normal map and its strength | the `normal` texture (linear), `normal_strength` |
+| Roughness and metallic maps | packed into one `metallic_roughness` texture (roughness in green, metallic in blue). The constant of a role that has a map becomes 1. A role without a map gets a white channel, so the look's constant stands alone. |
+| The maps' planar projection (origin, and u and v repeat vectors in mm, in the body's definition frame) | a `planar` UV mapping in the part's frame, in metres, at the same physical repeat. V is negated when the images run the other way (the starter surfaces do). |
+| The part's engineering material | `cad_material`, so `physical()` and the bake's mass use the same material as before |
+
+Rules:
+
+- **Which maps.** The maps come from the render setup named `Game`, the one Play mode's Game View shows. When `Game` does not map a body, they come from the first other setup, by name, that does. Both built-in starter surfaces (`SURF-001` to `SURF-048`) and images embedded in the design work.
+  - A CLI or app built without `bundled-render-library` has no built-in images. Its bake warns and keeps the look without the maps.
+- **Sharing.** The material id is a hash of the material and the look, so identical looks share one material. Two parts share one only when they have the same look, the same maps, the same projection and the same CAD material.
+- **Several bodies in one part.** A part that is several bodies takes one look: that of its heaviest body with maps, else that of its heaviest body with a look. A warning names the look it took.
+- **Limits.** These are the design's own limits:
+  - each image at most 1024 pixels a side and 16 MiB;
+  - PNG or JPEG only;
+  - at most 32 distinct images per bake.
+
+  Every image is decoded with those limits and written again as PNG, because the players read PNG only. An image that breaks a limit, or does not decode, is left out with a warning, and the rest of the look is kept.
+- **Precedence in the player.** The game author's material wins:
+  1. an object's `material` component;
+  2. else the part's baked look (`appearance.material`);
+  3. else the material named as its CAD material, as before.
+
+  The same order picks the UV mapping the player fills into the part's mesh. The flat renderer draws the look's colour.
+- **Files with the same name.** A file in the game's own `materials/` folder with the same name as a baked one wins, and the build warns.
+
+**What does not map over:**
+
+- **A look that comes only from the physical material**, such as a Steel body with no appearance. The part has no `appearance`, and the player goes by `cad_material` as before, for example to the starter `steel` material.
+- **Face appearances.** A part takes its body look, and the bake warns. Per-face materials would need `face_overrides` generated on the object side.
+- **Index of refraction.** It is recorded in `appearance.dielectric_ior`, but game materials have no field for it. Glass recipes, transmission, clear coats set in render setups, and optics bindings are not carried either.
+- **Height maps.** The starter pack's 16-bit height maps are for authoring only upstream as well. There is also no ambient occlusion map, which is the constant 1 upstream too.
+- **Projection shape.** The projection is planar, as it is upstream. Faces running along the projection direction show streaks, as they do in the design's own view. Change the mapping by giving the object a material of your own (box, cylindrical or face-parameter UVs).
+
 ## API
 
 ```rust
@@ -219,6 +268,30 @@ cargo run -p solidcraft-game-material --example material_tool -- starters /tmp/t
 - Hook up to game-build (UVs and textures at bake time) and to game-render (compose the shader, bind slots).
 - A material editor canvas in game-editor.
 - Image-file decoding, once the build pipeline picks an image crate.
+
+### 2027-01-01 (appearance bridge)
+
+**Landed** on `game/appearance-bridge`:
+- Upstream appearances and texture maps become game materials at bake time: [Upstream appearances and textures](#upstream-appearances-and-textures).
+- In the player, a part with no material component is drawn with its baked look. The PBR renderer takes the look's material and its UV mapping; the flat renderer takes its colour.
+
+**Checked:**
+- game-build tests: the scalars, map roles, mapping and packed roughness of a real design; the fallback; hostile images; the cache; and that an author's file wins.
+- game-core tests: old bundles load, and hostile appearance values are refused.
+- player test: material precedence in both renderers.
+- All of these pass with `cargo test -p solidcraft-game-core -p solidcraft-game-build -p solidcraft-player -p solidcraft-game-render`.
+- `games/appearance-demo` (written by `games/tools/appearance_demo.py`) holds three parts: a walnut-mapped plank, a carbon-twill cover and a copper knob. Built with the pre-bridge CLI and player, they show only palette colours.
+
+**Not checked yet:** the disk filled up before these could run:
+- clippy with `-D warnings`;
+- the wasm check;
+- `cargo xtask layers` and `lists`;
+- a CLI and web player built with the bridge, and so the "after" screenshot.
+
+**Next:**
+- Face appearances, as `face_overrides`.
+- Box or tri-planar UVs when a look has maps but the body's faces run along the projection.
+- An IOR and transmission field, if game materials grow glass.
 
 ## Needs from others
 

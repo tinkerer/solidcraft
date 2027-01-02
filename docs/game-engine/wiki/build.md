@@ -19,8 +19,9 @@ A game folder (layout in [GameEngine.md](../../../GameEngine.md#architecture)) b
    - **Mass.** Each body's mass comes from `assembly.mass_properties` at its material's density. Its centre comes from the exact B-rep measurement (`ModelBody::measure`). These combine per part into a mass in kg and a centre in the part's frame. A closed body that cannot be measured leaves its part without a mass and adds a warning. `cad_material` is the material of the heaviest body.
    - **Colliders.** `convex_hulls` come from [`hull.rs`](../../../crates/game-build/src/hull.rs). Each body's hull has at most 256 points. With `pieces` (the default), a body is split across the longest side of its box while the two halves' hulls hold at most 85% of the whole hull's volume, up to three times. An L-bracket becomes two boxes; a box stays one. The idea matches Play mode's pieces that follow a part's hollows, but the code is new here.
    - **Joints.** `joint.inspect` gives each unsuppressed, active joint whose two sides lie in different parts. It is baked as `BakedJoint {kind: the engine's type name, parent: side a's part, child: side b's part, frame: side a's frame in the parent's frame, limits: the first value's, in radians or metres}`.
-   - **Cache.** The cache key is the sha-256 of (baker version, design digest, tolerance, part, configuration, keep_joints, hull mode). Bakes are kept in `<game>/.scbuild/cache/<key>.json`, and a cached bake is used only when its `source_digest` matches and it validates.
-3. **Pack.** `manifest.json`, `game.json`, `baked/<stem>-<key12>.json` and every file under `graphs/ materials/ scripts/ sounds/ textures/` are zipped, deflated, with fixed times, so the same game gives the same bytes. Links and hidden files are skipped.
+   - **Looks.** Each part's look in its design becomes `BakedPart::appearance` and a game material. The look is the assigned appearance, its PBR values and glow, and the image maps of the `Game` render setup (else of another setup) with their planar projection. The material is written as `materials/cad-<hash>.json`, with its images in `materials/textures/`. See [materials](materials.md#upstream-appearances-and-textures). A part whose only look is its physical material's has no `appearance` and is drawn as before.
+   - **Cache.** The cache key is the sha-256 of (baker version, design digest, tolerance, part, configuration, keep_joints, hull mode). Bakes are kept in `<game>/.scbuild/cache/<key>.json`, and the materials and images they made are kept under `<game>/.scbuild/cache/assets/`. A cached bake is used only when its `source_digest` matches, it validates, and the files its looks need are still there. `BAKER_VERSION` 2 (with looks) bakes again what version 1 cached.
+3. **Pack.** `manifest.json`, `game.json`, `baked/<stem>-<key12>.json` and every file under `graphs/ materials/ scripts/ sounds/ textures/` are zipped, deflated, with fixed times, so the same game gives the same bytes. Links and hidden files are skipped. The materials and images the bakes made of the parts' looks are added next. A file of the game's own with the same name wins, with a warning.
 
 Output folder (`--out`):
 
@@ -50,14 +51,15 @@ Rust (`solidcraft-game-build`):
 |---|---|
 | `bundle::{Bundle, BundleManifest, BakedEntry, PlayerManifest}` | The `.scgame` format. `Bundle::from_bytes` / `to_bytes`, `Bundle::baked_for(&CadModel)`, `PlayerManifest::from_json`. Needs no kernel: the player uses `default-features = false`. |
 | `hull::{convex_hull, convex_pieces, Hull}` | Convex hulls and pieces, pure maths. |
-| `bake_design_bytes(design, bytes, path, &BakeOptions) -> Baked` | Bakes one design file (feature `bake`, the default). |
+| `bake_design_bytes(design, bytes, path, &BakeOptions) -> Baked` | Bakes one design file (feature `bake`, the default). `Baked::files` holds the materials and images made of its parts' looks. |
+| `appearance::{SurfaceIndex, body_look, make_material, decode_map}` | A part's look in its design made a game material (feature `bake`). |
 | `bake_session(&mut Session, design, digest, &BakeOptions)` | Bakes an open session. |
 | `build_game(folder, &BuildOptions) -> BuildReport`, `bundle_game`, `cad_models` | Builds a folder. |
 | `COMMANDS` | `game.bake`, `game.build`. engine-app installs them as the `game` family. |
 
 Engine commands (input and output schemas through `TypedContract` and `output_schema_for`):
 
-- `game.bake {tolerance_mm?, part?, keep_joints?, hulls?: none|single|pieces, include_model?}` → `{design, parts: [{path, vertices, triangles, faces, mass_kg?, center_of_mass_m?, convex_pieces, material?}], joints, warnings, model?}`. It bakes the open design as it is now and only reads.
+- `game.bake {tolerance_mm?, part?, keep_joints?, hulls?: none|single|pieces, include_model?}` → `{design, parts: [{path, vertices, triangles, faces, mass_kg?, center_of_mass_m?, convex_pieces, material?, appearance?, game_material?, texture_maps?}], joints, warnings, model?}`. It bakes the open design as it is now and only reads.
 - `game.build {folder, out, target?: bundle|web|native, player?, default_tolerance_mm?, hulls?, rebake?}` → `BuildReport {name, target, bundle, bundle_bytes, models: [{design, part, file, cached, parts, joints, triangles, mass_kg}], assets, written, warnings}`. It works on desktop and in the CLI; the browser build refuses it.
 
 For the player ([player](player.md)): read `player.json` with `PlayerManifest::from_json`, fetch or read `bundle`, and call `Bundle::from_bytes`. For each object's `CadModel`, call `bundle.baked_for(model)`, which matches design, part, configuration, joints and tolerance. A zero tolerance means `manifest.default_tolerance_mm`.
@@ -84,11 +86,19 @@ cargo test -p solidcraft-game-build
 
   Tests cover the `examples/material-card.json` box (exact 0.8 g, 12 triangles, 6 named faces, one 8-point hull), a plate and knob on a revolute joint kept as two parts and a joint, building web and native folders, cache hits and misses, a bundle round trip, and hostile bundles and game folders.
 
+- **2027-01-01**: Design looks bake into games (branch `game/appearance-bridge`):
+  - each part's appearance, PBR values, glow and render-setup image maps become `BakedPart::appearance` and a game material with its textures in the bundle;
+  - the player draws a part with it unless the game gives the object a material;
+  - the cache keeps the generated files, and `BAKER_VERSION` is 2;
+  - `Session::surface_plans(setup)` (engine) gives a setup's maps with their bytes.
+
+  Tests: a board with `Steel - Satin PBR` and colour, normal and roughness maps bakes to the right scalars, roles, planar mapping and packed roughness; a design with no look of its own bakes as before; hostile and oversized images are left out without panics; a built game carries the files through the cache; an author's file of the same name wins.
+
 ## Needs from others
 
 - **player**: build the web player as `solidcraft_player.js` and `solidcraft_player_bg.wasm` (wasm-bindgen `--target web`, default export starts it) plus an optional `index.html`. Read `player.json`, then the bundle, through `solidcraft-game-build` with `default-features = false`. The native executable is `solidcraft-player[.exe]`, and it reads `player.json` next to itself.
 - **physics**: `BakedPart.convex_hulls` are point clouds in the part frame, in metres; hull them again with rapier's `ConvexPolyline`/`convex_hull`. `mass` and `center_of_mass` are exact; the inertia tensor is not baked yet (see open questions).
-- **materials / rendering**: `BakedMesh.uvs` is empty for now, so project UVs from the material (box, planar and so on) or ask for B-rep face-parameter UVs at bake time. `triangle_faces` and `face_names` carry the persistent face names for `MaterialRef.face_overrides`.
+- **materials / rendering**: `BakedMesh.uvs` is empty for now, so project UVs from the material (box, planar and so on) or ask for B-rep face-parameter UVs at bake time. A part's baked look (`BakedPart::appearance.material`) names a material in the bundle; draw it when the object has no material component. `triangle_faces` and `face_names` carry the persistent face names for `MaterialRef.face_overrides`.
 - **integration**: this branch adds a `game` command family. It touches `crates/engine/src/cmd/mod.rs` (`FAMILY_KEYS`), `crates/engine-app` (install, dependency) and `xtask/src/layers.rs` (intra-layer order `engine → engine-cam → game-build → engine-app`).
 
 ## Open questions
