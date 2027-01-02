@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Component, GameError, InputMap, MAX_COMPONENTS, MAX_DEPTH, MAX_OBJECTS, Transform, Vec3};
+use crate::{Component, GameError, InputMap, MAX_COMPONENTS, MAX_DEPTH, MAX_OBJECTS, PlayMode, SceneView, Transform, Vec3};
 
 /// An object's id, unique within its scene and stable across saves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -80,11 +80,14 @@ pub struct SceneSettings {
     pub ambient: [f32; 3],
     /// An environment map in the game's `textures/` folder, if any.
     pub environment: Option<String>,
+    /// How the player shows the scene: camera bookmarks, the free camera, the timeline.
+    #[serde(skip_serializing_if = "SceneView::is_default")]
+    pub view: SceneView,
 }
 
 impl Default for SceneSettings {
     fn default() -> Self {
-        SceneSettings { gravity: [0.0, 0.0, -9.81], fixed_dt: 1.0 / 60.0, ambient: [0.2, 0.2, 0.22], environment: None }
+        SceneSettings { gravity: [0.0, 0.0, -9.81], fixed_dt: 1.0 / 60.0, ambient: [0.2, 0.2, 0.22], environment: None, view: SceneView::default() }
     }
 }
 
@@ -221,6 +224,7 @@ impl Scene {
         if self.objects.len() > MAX_OBJECTS {
             return Err(GameError::TooManyObjects { max: MAX_OBJECTS });
         }
+        self.settings.view.validate()?;
         validate_objects(&self.objects)
     }
 }
@@ -287,6 +291,9 @@ pub struct Game {
     pub scenes: Vec<Scene>,
     pub prefabs: Vec<Prefab>,
     pub input: InputMap,
+    /// The ways to play the game the player's mode menu lists (empty: every scene).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<PlayMode>,
 }
 
 impl Default for Game {
@@ -299,6 +306,7 @@ impl Default for Game {
             scenes: Vec::new(),
             prefabs: Vec::new(),
             input: InputMap::default(),
+            modes: Vec::new(),
         }
     }
 }
@@ -340,7 +348,7 @@ impl Game {
         if !self.start_scene.is_empty() && self.scene(&self.start_scene).is_none() {
             return Err(GameError::NoScene(self.start_scene.clone()));
         }
-        Ok(())
+        crate::play::validate_modes(&self.modes, |s| self.scene(s).is_some())
     }
 
     pub fn to_json(&self) -> Result<String, GameError> {

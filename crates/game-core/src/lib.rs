@@ -23,11 +23,13 @@ mod error;
 pub mod format;
 mod input;
 mod math;
+pub mod play;
 mod prefab;
 mod query;
 mod rng;
 mod scene;
 mod timer;
+pub mod usable;
 mod world;
 
 pub use baked::{BakedJoint, BakedMesh, BakedModel, BakedPart};
@@ -40,11 +42,13 @@ pub use edit::{EditHistory, EditOp, GameOp};
 pub use error::GameError;
 pub use input::{InputAction, InputBinding, InputMap, InputState};
 pub use math::{Quat, Transform, Vec3};
+pub use play::{CameraBookmark, PlayMode, SceneView, SeekMode, TimelineMarker, TimelineSpec};
 pub use prefab::{MAX_PREFAB_NESTING, MAX_PREFAB_OBJECTS, PREFAB_INSTANCE_KIND, PrefabChange, PrefabInstance, PrefabObject, PrefabOverride};
 pub use query::{SceneIndex, TransformCache};
 pub use rng::Rng;
 pub use scene::{Game, GameObject, ObjectId, Prefab, Scene, SceneSettings};
 pub use timer::{FiredTimer, Timer, TimerId, Timers};
+pub use usable::{Control, ControlKind, ControlTone, Drive, DriveMotion, InfoField, USABLE_KIND, USE_MESSAGE, Usable, UseEvent};
 pub use world::{GameEvent, LoadedScene, MAX_EVENTS, SCENE_LOADED, SCENE_UNLOADED, SceneRequest, System, World};
 
 /// Millimetres in a metre: a CAD design's lengths are divided by this when placed in a scene.
