@@ -1,0 +1,36 @@
+[package]
+name = "solidcraft-game-build"
+description = "Builds a game: bakes CAD designs to meshes and colliders, packs scenes, materials and scripts into a bundle for the native and web players"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["bake"]
+# Baking designs through the engine: the `game.bake` and `game.build` commands, the folder build.
+# Off, the crate is only the `.scgame` bundle reader and writer, for the standalone player, which
+# has no CAD kernel (`default-features = false`).
+bake = ["dep:solidcraft-engine", "dep:schemars"]
+
+[dependencies]
+# det: the same sines and cosines on every platform, so a bundle bakes the same everywhere (#13866)
+cad-geom = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The design digest a baked model is cached by.
+sha2 = { workspace = true }
+solidcraft-engine = { workspace = true, optional = true }
+solidcraft-game-core = { workspace = true }
+thiserror = { workspace = true }
+# The `.scgame` bundle is a zip of the game folder.
+zip = { workspace = true }
+
+[dev-dependencies]
+# The real kernel and every command family, so tests bake real designs.
+solidcraft-engine = { workspace = true, features = ["solidcore"] }
+solidcraft-engine-app = { workspace = true, features = ["test-support", "solidcore"] }
+tempfile = { workspace = true }

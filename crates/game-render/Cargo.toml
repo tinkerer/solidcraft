@@ -1,0 +1,31 @@
+[package]
+name = "solidcraft-game-render"
+description = "The game renderer on wgpu: meshes, PBR and custom WGSL materials, lights, shadows and cameras, native and WebGL2/WebGPU"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# det: the platform-independent transcendentals the workspace uses (clippy disallows libm's)
+cad-geom = { workspace = true }
+log = { workspace = true }
+solidcraft-game-core = { workspace = true }
+thiserror = { workspace = true }
+wgpu = { workspace = true }
+# Custom material WGSL is hostile input: it is parsed and validated here before wgpu sees it.
+naga = { workspace = true, features = ["wgsl-in"] }
+
+[dev-dependencies]
+# Every built-in pipeline's WGSL is checked, and translated to the GLSL ES 3.0 WebGL2 compiles.
+naga = { workspace = true, features = ["wgsl-in", "glsl-out"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+pollster = { workspace = true }
+# Native backends, so the tests can open a device without a window (lavapipe or llvmpipe on CI).
+wgpu = { workspace = true, features = ["metal", "vulkan", "dx12"] }
+
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "windows")))'.dev-dependencies]
+wgpu = { workspace = true, features = ["gles"] }

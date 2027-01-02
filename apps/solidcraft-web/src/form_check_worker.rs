@@ -45,7 +45,7 @@ impl Port {
 
     /// Start the compute worker: `compute-worker.js` runs this page's own wasm-bindgen script and
     /// compiled wasm (`compute_worker.rs`), so the app is downloaded and compiled once.
-    pub(crate) fn open(ctx: &egui::Context) -> Result<Self, String> {
+    pub(crate) fn open(ctx: &egui::Context, persist_play: bool) -> Result<Self, String> {
         let document = web_sys::window().and_then(|w| w.document()).ok_or("Form CAD worker: no page")?;
         // The links `pattern_preload` (Trunk.toml) puts in the page name the files it runs.
         let link = |selector: &str| document.query_selector(selector).ok().flatten().and_then(|element| element.get_attribute("href"));
@@ -54,6 +54,9 @@ impl Port {
         let (Some(glue), Some(wasm)) = (glue, wasm) else { return Err("Form CAD worker: the app's files aren't named on this page".into()) };
         let options = WorkerOptions::new();
         options.set_type(WorkerType::Module);
+        if persist_play {
+            options.set_name(&format!("solidcraft-play-cache-{}", crate::channel::current()));
+        }
         let worker = Worker::new_with_options("compute-worker.js", &options).map_err(|e| format!("could not start Form CAD worker: {e:?}"))?;
         let start = js_sys::Object::new();
         let set = |key: &str, value: &wasm_bindgen::JsValue| js_sys::Reflect::set(&start, &key.into(), value).is_ok();
@@ -109,6 +112,7 @@ struct Job {
 }
 
 enum Finished {
+    Physics(Kind, std::sync::Weak<()>, crate::play_pack::browser::RequestKeys, Sender<Result<Vec<u8>, String>>),
     Check(Sender<BrowserCheckOutcome>),
     Preview(Sender<BrowserPreviewOutcome>),
     Transform(Sender<BrowserTransformOutcome>),
@@ -118,6 +122,7 @@ enum Finished {
 impl Finished {
     fn response(&self) -> Kind {
         match self {
+            Self::Physics(reply, ..) => *reply,
             Self::Check(_) => Kind::Checked,
             Self::Preview(_) => Kind::Previewed,
             Self::Transform(_) => Kind::Transformed,
@@ -132,6 +137,14 @@ impl Finished {
             }
             Self::Preview(done) => {
                 let _ = done.send(result.and_then(BrowserPreview::decode_reply));
+            }
+            Self::Physics(_, live, keys, done) => {
+                if live.strong_count() > 0
+                    && let Ok(bytes) = result.as_ref()
+                {
+                    keys.record(bytes);
+                }
+                let _ = done.send(result.map(<[u8]>::to_vec));
             }
             Self::Transform(done) => {
                 let _ = done.send(result.map(<[u8]>::to_vec));
@@ -150,6 +163,7 @@ struct State {
     deadline: Option<f64>,
     job: Option<Job>,
     last_id: u64,
+    persist_play: bool,
 }
 
 #[derive(Default)]
@@ -208,8 +222,34 @@ impl BrowserTransformHost for FormCheckWorker {
 }
 
 impl FormCheckWorker {
+    pub(super) fn colliders(self: &Rc<Self>, ctx: &egui::Context, persist: bool) {
+        self.0.borrow_mut().persist_play = persist;
+        crate::play_pack::browser::install_contacts();
+        let mass = self.clone();
+        let repaint = ctx.clone();
+        solidcraft_engine::cmd::mass_properties::play_worker::browser::install(Rc::new(move |bytes, live, done| {
+            if let Some(saved) = crate::play_pack::browser::mass(&bytes) {
+                let _ = done.send(Ok(saved));
+                return Ok(());
+            }
+            let keys = crate::play_pack::browser::RequestKeys::mass(&bytes);
+            mass.submit_job(Kind::Mass, bytes, Rc::default(), Finished::Physics(Kind::MassReady, live, keys, done), &repaint)
+        }));
+        let worker = self.clone();
+        let ctx = ctx.clone();
+        solidcraft_engine::shape_worker::browser::install(Rc::new(move |bytes, live, done| {
+            if let Some(saved) = crate::play_pack::browser::collider(&bytes) {
+                let _ = done.send(Ok(saved));
+                return Ok(());
+            }
+            let keys = crate::play_pack::browser::RequestKeys::collider(&bytes);
+            worker.submit_job(Kind::Collider, bytes, Rc::default(), Finished::Physics(Kind::ColliderReady, live, keys, done), &ctx)
+        }));
+    }
+
     fn submit_job(&self, kind: Kind, request: Vec<u8>, cancelled: Rc<Cell<bool>>, done: Finished, ctx: &egui::Context) -> Result<(), String> {
         let mut state = self.0.borrow_mut();
+        state.cancel_abandoned();
         if state.job.is_some() {
             return Err("another Form CAD computation is running".into());
         }
@@ -217,17 +257,20 @@ impl FormCheckWorker {
         let request = frame(kind, id, &request)?;
         if state.port.is_none() {
             let clock = now()?;
-            state.port = Some(Port::open(ctx)?);
+            state.port = Some(Port::open(ctx, state.persist_play)?);
             state.deadline = Some(clock + TIMEOUT_MS);
         }
         state.last_id = id;
         state.job = Some(Job { id, request: Some(request), cancelled, done });
+        drop(state);
+        self.poll(ctx);
         ctx.request_repaint();
         Ok(())
     }
 
     pub(super) fn poll(&self, ctx: &egui::Context) {
         let mut state = self.0.borrow_mut();
+        state.cancel_abandoned();
         if state.port.is_none() {
             return;
         }
@@ -249,6 +292,15 @@ impl FormCheckWorker {
 }
 
 impl State {
+    fn cancel_abandoned(&mut self) {
+        if self.job.as_ref().is_some_and(|job| matches!(&job.done, Finished::Physics(_, live, _, _) if live.strong_count() == 0)) {
+            self.job = None;
+            self.port = None;
+            self.ready = false;
+            self.deadline = None;
+        }
+    }
+
     fn progress(&mut self) -> Result<(), String> {
         let clock = now()?;
         let port = self.port.as_ref().ok_or("Form CAD worker disconnected")?;
@@ -257,7 +309,11 @@ impl State {
             let message = message?;
             match read(&message)? {
                 (Kind::Ready, _, _) if !self.ready => self.ready = true,
-                (kind @ (Kind::Checked | Kind::Previewed | Kind::Transformed | Kind::GearPreviewed), id, payload) if self.ready => {
+                (
+                    kind @ (Kind::Checked | Kind::Previewed | Kind::Transformed | Kind::GearPreviewed | Kind::ColliderReady | Kind::MassReady),
+                    id,
+                    payload,
+                ) if self.ready => {
                     if !self.job.as_ref().is_some_and(|job| job.id == id && job.request.is_none() && job.done.response() == kind) {
                         return Err("unexpected Form CAD worker job reply".into());
                     }

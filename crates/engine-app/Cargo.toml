@@ -34,6 +34,8 @@ test-support = []
 [dependencies]
 solidcraft-engine = { workspace = true }
 solidcraft-engine-cam = { workspace = true }
+# The game commands (game.bake, game.build; GameEngine.md)
+solidcraft-game-build = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

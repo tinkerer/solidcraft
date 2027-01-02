@@ -6528,7 +6528,7 @@ pub fn drawn_joints(app: &SolveApp) -> Vec<(u64, bool)> {
 }
 
 struct ProvisionalOccurrenceSizes {
-    rev: u64,
+    rev: (u64, u64),
     world: std::sync::Weak<solidcraft_engine::doc::ModelState>,
     cold_indices: Vec<usize>,
     sizes: std::collections::HashMap<u64, f64>,
@@ -6536,7 +6536,7 @@ struct ProvisionalOccurrenceSizes {
 
 thread_local! {
     /// The size (box diagonal) of each occurrence's bodies, for the design revision it was found in.
-    static OCCURRENCE_SIZES: std::cell::RefCell<Option<(u64, std::collections::HashMap<u64, f64>)>> = const { std::cell::RefCell::new(None) };
+    static OCCURRENCE_SIZES: std::cell::RefCell<Option<((u64, u64), std::collections::HashMap<u64, f64>)>> = const { std::cell::RefCell::new(None) };
     /// Provisional outline-backed occurrence sizes for a revision that still has cold bodies,
     /// reused across frames at the same revision as long as none of those cold bodies became meshed.
     static PROVISIONAL_OCCURRENCE_SIZES: std::cell::RefCell<Option<ProvisionalOccurrenceSizes>> = const { std::cell::RefCell::new(None) };
@@ -6552,11 +6552,19 @@ fn body_is_meshed(b: &solidcraft_engine::doc::ModelBody) -> bool {
 /// inside it; occurrence 0 is the root's own bodies. Found once per design revision, in one
 /// pass over the bodies, as [`occurrence_bounds`] would find it for each occurrence.
 fn occurrence_sizes(s: &Session) -> std::collections::HashMap<u64, f64> {
-    let rev = s.revision;
+    let rev = (s.uid, s.revision);
     if let Some(v) = OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().filter(|(k, _)| *k == rev).map(|(_, v)| v.clone())) {
         return v;
     }
-    let Ok(world) = s.world_state() else { return std::collections::HashMap::new() };
+    // During Play the marker moves with its joint, but its size comes from the
+    // rest geometry. Placing animated B-reps here can block the browser for minutes.
+    let world = match s.play_preview.as_ref().filter(|_| s.playing()) {
+        Some(preview) => preview.world.clone(),
+        None => match s.world_state() {
+            Ok(world) => world,
+            Err(_) => return std::collections::HashMap::new(),
+        },
+    };
     if let Some(v) = PROVISIONAL_OCCURRENCE_SIZES.with(|p| {
         let borrow = p.borrow();
         let cached = borrow.as_ref()?;
@@ -6647,7 +6655,7 @@ fn joint_glyph_plan_at(app: &SolveApp, proj: &Proj, frames: &std::sync::Arc<Worl
     // Sizing joint markers needs the bounds of every occurrence. Wait until
     // the editable design lands and background open meshing finishes so this
     // draw never tessellates pending parts on the window thread.
-    if crate::file_load::browser_preview(app) || crate::open_meshing::framing(app) {
+    if app.session.play_view().game || crate::file_load::browser_preview(app) || crate::open_meshing::framing(app) {
         return Vec::new();
     }
     let drawn = drawn_joints(app);
@@ -7028,7 +7036,7 @@ mod provisional_occurrence_tests {
         let _ = world.bodies[0].mesh_bounds();
         let exact = occurrence_sizes(&cold);
         assert_eq!(OCCURRENCE_SIZES_COMPUTES.with(|c| c.get()), 2);
-        assert!(OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().is_some_and(|(r, _)| *r == cold.revision)));
+        assert!(OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().is_some_and(|(r, _)| *r == (cold.uid, cold.revision))));
         let exact_cached = occurrence_sizes(&cold);
         assert_eq!(exact, exact_cached);
         assert_eq!(OCCURRENCE_SIZES_COMPUTES.with(|c| c.get()), 2);

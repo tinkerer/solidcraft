@@ -153,7 +153,7 @@ impl AheadWorker {
         let Some(id) = state.last_id.checked_add(1) else { return false };
         let Ok(request) = frame(Kind::Ahead, id, &request) else { return false };
         if state.port.is_none() {
-            match Port::open(&self.ctx) {
+            match Port::open(&self.ctx, false) {
                 Ok(port) => state.port = Some(port),
                 Err(error) => {
                     log::warn!("history worker: {error}");

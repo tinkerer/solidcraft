@@ -1,0 +1,600 @@
+{
+ "format": "solidcraft-logic/1",
+ "name": "brick",
+ "nodes": [
+  {
+   "id": 1,
+   "kind": "event.step",
+   "position": [
+    0,
+    0
+   ],
+   "comment": "Each step: has the ball reported a hit?"
+  },
+  {
+   "id": 2,
+   "kind": "object.get_property",
+   "position": [
+    0,
+    160
+   ],
+   "values": {
+    "name": {
+     "text": "struck"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "kind": "maths.compare",
+   "position": [
+    220,
+    160
+   ],
+   "values": {
+    "test": {
+     "text": ">"
+    },
+    "b": {
+     "number": 0
+    }
+   }
+  },
+  {
+   "id": 4,
+   "kind": "flow.branch",
+   "position": [
+    220,
+    0
+   ]
+  },
+  {
+   "id": 5,
+   "kind": "variable.get",
+   "position": [
+    440,
+    160
+   ],
+   "values": {
+    "name": {
+     "text": "hits"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "kind": "maths.subtract",
+   "position": [
+    640,
+    160
+   ]
+  },
+  {
+   "id": 7,
+   "kind": "variable.set",
+   "position": [
+    440,
+    0
+   ],
+   "values": {
+    "name": {
+     "text": "hits"
+    }
+   },
+   "comment": "Take the hits off"
+  },
+  {
+   "id": 8,
+   "kind": "object.set_property",
+   "position": [
+    660,
+    0
+   ],
+   "values": {
+    "name": {
+     "text": "struck"
+    },
+    "value": {
+     "number": 0
+    }
+   },
+   "comment": "The hits are counted"
+  },
+  {
+   "id": 9,
+   "kind": "maths.compare",
+   "position": [
+    880,
+    160
+   ],
+   "values": {
+    "test": {
+     "text": "<="
+    },
+    "b": {
+     "number": 0
+    }
+   }
+  },
+  {
+   "id": 10,
+   "kind": "flow.branch",
+   "position": [
+    880,
+    0
+   ]
+  },
+  {
+   "id": 11,
+   "kind": "message.send",
+   "position": [
+    1100,
+    200
+   ],
+   "values": {
+    "name": {
+     "text": "brick_dented"
+    }
+   },
+   "comment": "Still standing: tell the rules"
+  },
+  {
+   "id": 12,
+   "kind": "flow.do_once",
+   "position": [
+    1100,
+    0
+   ]
+  },
+  {
+   "id": 13,
+   "kind": "variable.get",
+   "position": [
+    1100,
+    -200
+   ],
+   "values": {
+    "name": {
+     "text": "shards"
+    }
+   }
+  },
+  {
+   "id": 14,
+   "kind": "flow.repeat",
+   "position": [
+    1320,
+    0
+   ],
+   "comment": "Glass shatters into pieces"
+  },
+  {
+   "id": 15,
+   "kind": "object.get_transform",
+   "position": [
+    1320,
+    -360
+   ]
+  },
+  {
+   "id": 16,
+   "kind": "maths.random",
+   "position": [
+    1320,
+    -200
+   ],
+   "values": {
+    "min": {
+     "number": -0.025
+    },
+    "max": {
+     "number": 0.025
+    }
+   }
+  },
+  {
+   "id": 17,
+   "kind": "maths.random",
+   "position": [
+    1320,
+    -120
+   ],
+   "values": {
+    "min": {
+     "number": -0.01
+    },
+    "max": {
+     "number": 0.01
+    }
+   }
+  },
+  {
+   "id": 18,
+   "kind": "vector.make",
+   "position": [
+    1540,
+    -200
+   ],
+   "values": {
+    "z": {
+     "number": 0.012
+    }
+   }
+  },
+  {
+   "id": 19,
+   "kind": "vector.add",
+   "position": [
+    1760,
+    -280
+   ]
+  },
+  {
+   "id": 20,
+   "kind": "maths.random",
+   "position": [
+    1540,
+    -60
+   ],
+   "values": {
+    "min": {
+     "number": 0
+    },
+    "max": {
+     "number": 6.283
+    }
+   }
+  },
+  {
+   "id": 21,
+   "kind": "vector.make",
+   "position": [
+    1760,
+    -60
+   ]
+  },
+  {
+   "id": 22,
+   "kind": "object.spawn",
+   "position": [
+    1980,
+    0
+   ],
+   "values": {
+    "prefab": {
+     "text": "Glass shard"
+    }
+   }
+  },
+  {
+   "id": 23,
+   "kind": "variable.get",
+   "position": [
+    1980,
+    200
+   ],
+   "values": {
+    "name": {
+     "text": "points"
+    }
+   }
+  },
+  {
+   "id": 24,
+   "kind": "message.send",
+   "position": [
+    2200,
+    0
+   ],
+   "values": {
+    "name": {
+     "text": "brick_broken"
+    }
+   },
+   "comment": "Score it"
+  },
+  {
+   "id": 25,
+   "kind": "object.despawn",
+   "position": [
+    2420,
+    0
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": {
+    "node": 2,
+    "pin": "value"
+   },
+   "to": {
+    "node": 3,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 1,
+    "pin": "then"
+   },
+   "to": {
+    "node": 4,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 3,
+    "pin": "result"
+   },
+   "to": {
+    "node": 4,
+    "pin": "condition"
+   }
+  },
+  {
+   "from": {
+    "node": 5,
+    "pin": "value"
+   },
+   "to": {
+    "node": 6,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 2,
+    "pin": "value"
+   },
+   "to": {
+    "node": 6,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 4,
+    "pin": "yes"
+   },
+   "to": {
+    "node": 7,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 6,
+    "pin": "result"
+   },
+   "to": {
+    "node": 7,
+    "pin": "value"
+   }
+  },
+  {
+   "from": {
+    "node": 7,
+    "pin": "then"
+   },
+   "to": {
+    "node": 8,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 7,
+    "pin": "value"
+   },
+   "to": {
+    "node": 9,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 8,
+    "pin": "then"
+   },
+   "to": {
+    "node": 10,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 9,
+    "pin": "result"
+   },
+   "to": {
+    "node": 10,
+    "pin": "condition"
+   }
+  },
+  {
+   "from": {
+    "node": 10,
+    "pin": "no"
+   },
+   "to": {
+    "node": 11,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 7,
+    "pin": "value"
+   },
+   "to": {
+    "node": 11,
+    "pin": "data"
+   }
+  },
+  {
+   "from": {
+    "node": 10,
+    "pin": "yes"
+   },
+   "to": {
+    "node": 12,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 12,
+    "pin": "then"
+   },
+   "to": {
+    "node": 14,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 13,
+    "pin": "value"
+   },
+   "to": {
+    "node": 14,
+    "pin": "count"
+   }
+  },
+  {
+   "from": {
+    "node": 16,
+    "pin": "result"
+   },
+   "to": {
+    "node": 18,
+    "pin": "x"
+   }
+  },
+  {
+   "from": {
+    "node": 17,
+    "pin": "result"
+   },
+   "to": {
+    "node": 18,
+    "pin": "y"
+   }
+  },
+  {
+   "from": {
+    "node": 15,
+    "pin": "world_position"
+   },
+   "to": {
+    "node": 19,
+    "pin": "a"
+   }
+  },
+  {
+   "from": {
+    "node": 18,
+    "pin": "vector"
+   },
+   "to": {
+    "node": 19,
+    "pin": "b"
+   }
+  },
+  {
+   "from": {
+    "node": 20,
+    "pin": "result"
+   },
+   "to": {
+    "node": 21,
+    "pin": "z"
+   }
+  },
+  {
+   "from": {
+    "node": 14,
+    "pin": "each"
+   },
+   "to": {
+    "node": 22,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 19,
+    "pin": "result"
+   },
+   "to": {
+    "node": 22,
+    "pin": "position"
+   }
+  },
+  {
+   "from": {
+    "node": 21,
+    "pin": "vector"
+   },
+   "to": {
+    "node": 22,
+    "pin": "rotation"
+   }
+  },
+  {
+   "from": {
+    "node": 14,
+    "pin": "done"
+   },
+   "to": {
+    "node": 24,
+    "pin": "in"
+   }
+  },
+  {
+   "from": {
+    "node": 23,
+    "pin": "value"
+   },
+   "to": {
+    "node": 24,
+    "pin": "data"
+   }
+  },
+  {
+   "from": {
+    "node": 24,
+    "pin": "then"
+   },
+   "to": {
+    "node": 25,
+    "pin": "in"
+   }
+  }
+ ],
+ "variables": [
+  {
+   "name": "hits",
+   "type": "number",
+   "default": {
+    "number": 1
+   }
+  },
+  {
+   "name": "points",
+   "type": "number",
+   "default": {
+    "number": 10
+   }
+  },
+  {
+   "name": "shards",
+   "type": "number",
+   "default": {
+    "number": 0
+   }
+  }
+ ]
+}

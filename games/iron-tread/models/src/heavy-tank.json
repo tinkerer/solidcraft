@@ -1,0 +1,3530 @@
+{
+ "title": "Iron Tread heavy tank",
+ "generator": "games/tools/build_models.py (iron_tread.heavy_tank)",
+ "commands": [
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1150.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Hull sketch"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -3400,
+      820
+     ],
+     [
+      -3050,
+      520
+     ],
+     [
+      2700,
+      520
+     ],
+     [
+      3400,
+      970
+     ],
+     [
+      1700,
+      1620
+     ],
+     [
+      -3400,
+      1620
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 2300,
+    "operation": "new",
+    "sketch": "Hull sketch",
+    "body_name": "Hull",
+    "name": "Hull"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      0,
+      0,
+      520
+     ]
+    ],
+    "thickness": 50,
+    "name": "Hull armour",
+    "body": "Hull"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 5650,
+    "width": 2200,
+    "height": 50,
+    "operation": "join",
+    "corner": [
+     -3000,
+     -1100,
+     520
+    ],
+    "targets": [
+     "Hull"
+    ],
+    "name": "Belly plate"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 6500,
+    "width": 680,
+    "height": 12,
+    "operation": "new",
+    "corner": [
+     -3300,
+     1150,
+     1111.248
+    ],
+    "body_name": "Track guard L",
+    "name": "Track guard L"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 6500,
+    "width": 680,
+    "height": 12,
+    "operation": "new",
+    "corner": [
+     -3300,
+     -1830,
+     1111.248
+    ],
+    "body_name": "Track guard R",
+    "name": "Track guard R"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1790.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Track L sketch"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -3627.452,
+      667.797
+     ],
+     [
+      -3613.704,
+      563.376
+     ],
+     [
+      -3573.399,
+      466.071
+     ],
+     [
+      -3509.283,
+      382.513
+     ],
+     [
+      -3425.726,
+      318.397
+     ],
+     [
+      -3328.421,
+      278.092
+     ],
+     [
+      -2514.863,
+      15.122
+     ],
+     [
+      -2400,
+      0
+     ],
+     [
+      2400,
+      0
+     ],
+     [
+      2514.863,
+      15.122
+     ],
+     [
+      3334.2,
+      253.578
+     ],
+     [
+      3426.64,
+      291.867
+     ],
+     [
+      3506.019,
+      352.778
+     ],
+     [
+      3566.929,
+      432.157
+     ],
+     [
+      3605.219,
+      524.597
+     ],
+     [
+      3618.279,
+      623.797
+     ],
+     [
+      3605.219,
+      722.997
+     ],
+     [
+      3566.929,
+      815.436
+     ],
+     [
+      3506.019,
+      894.816
+     ],
+     [
+      3426.64,
+      955.726
+     ],
+     [
+      3334.2,
+      994.016
+     ],
+     [
+      3235,
+      1007.076
+     ],
+     [
+      -3224,
+      1071.248
+     ],
+     [
+      -3328.421,
+      1057.501
+     ],
+     [
+      -3425.726,
+      1017.196
+     ],
+     [
+      -3509.283,
+      953.08
+     ],
+     [
+      -3573.399,
+      869.523
+     ],
+     [
+      -3613.704,
+      772.218
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -3546.761,
+      667.797
+     ],
+     [
+      -3535.763,
+      584.26
+     ],
+     [
+      -3503.519,
+      506.416
+     ],
+     [
+      -3452.227,
+      439.57
+     ],
+     [
+      -3385.381,
+      388.277
+     ],
+     [
+      -3307.537,
+      356.033
+     ],
+     [
+      -2493.979,
+      93.063
+     ],
+     [
+      -2400,
+      80.69
+     ],
+     [
+      2400,
+      80.69
+     ],
+     [
+      2493.979,
+      93.063
+     ],
+     [
+      3313.316,
+      331.519
+     ],
+     [
+      3386.294,
+      361.747
+     ],
+     [
+      3448.963,
+      409.834
+     ],
+     [
+      3497.049,
+      472.502
+     ],
+     [
+      3527.278,
+      545.481
+     ],
+     [
+      3537.589,
+      623.797
+     ],
+     [
+      3527.278,
+      702.112
+     ],
+     [
+      3497.049,
+      775.091
+     ],
+     [
+      3448.963,
+      837.759
+     ],
+     [
+      3386.294,
+      885.846
+     ],
+     [
+      3313.316,
+      916.075
+     ],
+     [
+      3235,
+      926.385
+     ],
+     [
+      -3224,
+      990.558
+     ],
+     [
+      -3307.537,
+      979.56
+     ],
+     [
+      -3385.381,
+      947.316
+     ],
+     [
+      -3452.227,
+      896.023
+     ],
+     [
+      -3503.519,
+      829.177
+     ],
+     [
+      -3535.763,
+      751.334
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 600,
+    "operation": "new",
+    "sketch": "Track L sketch",
+    "body_name": "Track L",
+    "name": "Track L"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1190.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Track R sketch"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -3627.452,
+      667.797
+     ],
+     [
+      -3613.704,
+      563.376
+     ],
+     [
+      -3573.399,
+      466.071
+     ],
+     [
+      -3509.283,
+      382.513
+     ],
+     [
+      -3425.726,
+      318.397
+     ],
+     [
+      -3328.421,
+      278.092
+     ],
+     [
+      -2514.863,
+      15.122
+     ],
+     [
+      -2400,
+      0
+     ],
+     [
+      2400,
+      0
+     ],
+     [
+      2514.863,
+      15.122
+     ],
+     [
+      3334.2,
+      253.578
+     ],
+     [
+      3426.64,
+      291.867
+     ],
+     [
+      3506.019,
+      352.778
+     ],
+     [
+      3566.929,
+      432.157
+     ],
+     [
+      3605.219,
+      524.597
+     ],
+     [
+      3618.279,
+      623.797
+     ],
+     [
+      3605.219,
+      722.997
+     ],
+     [
+      3566.929,
+      815.436
+     ],
+     [
+      3506.019,
+      894.816
+     ],
+     [
+      3426.64,
+      955.726
+     ],
+     [
+      3334.2,
+      994.016
+     ],
+     [
+      3235,
+      1007.076
+     ],
+     [
+      -3224,
+      1071.248
+     ],
+     [
+      -3328.421,
+      1057.501
+     ],
+     [
+      -3425.726,
+      1017.196
+     ],
+     [
+      -3509.283,
+      953.08
+     ],
+     [
+      -3573.399,
+      869.523
+     ],
+     [
+      -3613.704,
+      772.218
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -3546.761,
+      667.797
+     ],
+     [
+      -3535.763,
+      584.26
+     ],
+     [
+      -3503.519,
+      506.416
+     ],
+     [
+      -3452.227,
+      439.57
+     ],
+     [
+      -3385.381,
+      388.277
+     ],
+     [
+      -3307.537,
+      356.033
+     ],
+     [
+      -2493.979,
+      93.063
+     ],
+     [
+      -2400,
+      80.69
+     ],
+     [
+      2400,
+      80.69
+     ],
+     [
+      2493.979,
+      93.063
+     ],
+     [
+      3313.316,
+      331.519
+     ],
+     [
+      3386.294,
+      361.747
+     ],
+     [
+      3448.963,
+      409.834
+     ],
+     [
+      3497.049,
+      472.502
+     ],
+     [
+      3527.278,
+      545.481
+     ],
+     [
+      3537.589,
+      623.797
+     ],
+     [
+      3527.278,
+      702.112
+     ],
+     [
+      3497.049,
+      775.091
+     ],
+     [
+      3448.963,
+      837.759
+     ],
+     [
+      3386.294,
+      885.846
+     ],
+     [
+      3313.316,
+      916.075
+     ],
+     [
+      3235,
+      926.385
+     ],
+     [
+      -3224,
+      990.558
+     ],
+     [
+      -3307.537,
+      979.56
+     ],
+     [
+      -3385.381,
+      947.316
+     ],
+     [
+      -3452.227,
+      896.023
+     ],
+     [
+      -3503.519,
+      829.177
+     ],
+     [
+      -3535.763,
+      751.334
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 600,
+    "operation": "new",
+    "sketch": "Track R sketch",
+    "body_name": "Track R",
+    "name": "Track R"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     -2400,
+     1390,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel L1",
+    "name": "Wheel L1"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1590.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L1 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2400,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2400,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre L1 sketch",
+    "body_name": "Tyre L1",
+    "name": "Tyre L1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     -1440,
+     1390,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel L2",
+    "name": "Wheel L2"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1590.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L2 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -1440,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -1440,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre L2 sketch",
+    "body_name": "Tyre L2",
+    "name": "Tyre L2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     -480,
+     1390,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel L3",
+    "name": "Wheel L3"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1590.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L3 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -480,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -480,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre L3 sketch",
+    "body_name": "Tyre L3",
+    "name": "Tyre L3"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     480,
+     1390,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel L4",
+    "name": "Wheel L4"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1590.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L4 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     480,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     480,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre L4 sketch",
+    "body_name": "Tyre L4",
+    "name": "Tyre L4"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     1440,
+     1390,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel L5",
+    "name": "Wheel L5"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1590.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L5 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     1440,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     1440,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre L5 sketch",
+    "body_name": "Tyre L5",
+    "name": "Tyre L5"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     2400,
+     1390,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel L6",
+    "name": "Wheel L6"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1590.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre L6 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2400,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2400,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre L6 sketch",
+    "body_name": "Tyre L6",
+    "name": "Tyre L6"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     -2400,
+     -1590,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel R1",
+    "name": "Wheel R1"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1390.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R1 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2400,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -2400,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre R1 sketch",
+    "body_name": "Tyre R1",
+    "name": "Tyre R1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     -1440,
+     -1590,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel R2",
+    "name": "Wheel R2"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1390.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R2 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -1440,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -1440,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre R2 sketch",
+    "body_name": "Tyre R2",
+    "name": "Tyre R2"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     -480,
+     -1590,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel R3",
+    "name": "Wheel R3"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1390.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R3 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -480,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     -480,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre R3 sketch",
+    "body_name": "Tyre R3",
+    "name": "Tyre R3"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     480,
+     -1590,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel R4",
+    "name": "Wheel R4"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1390.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R4 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     480,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     480,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre R4 sketch",
+    "body_name": "Tyre R4",
+    "name": "Tyre R4"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     1440,
+     -1590,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel R5",
+    "name": "Wheel R5"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1390.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R5 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     1440,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     1440,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre R5 sketch",
+    "body_name": "Tyre R5",
+    "name": "Tyre R5"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     2400,
+     -1590,
+     443.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Wheel R6",
+    "name": "Wheel R6"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1390.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Tyre R6 sketch"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2400,
+     443.797
+    ],
+    "radius": 360
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     2400,
+     443.797
+    ],
+    "radius": 300
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Tyre R6 sketch",
+    "body_name": "Tyre R6",
+    "name": "Tyre R6"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      1590.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Sprocket L sketch"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -2904,
+      667.797
+     ],
+     [
+      -2956.991,
+      733.609
+     ],
+     [
+      -2940.654,
+      816.508
+     ],
+     [
+      -3018.16,
+      850.155
+     ],
+     [
+      -3042.219,
+      931.152
+     ],
+     [
+      -3126.484,
+      924.926
+     ],
+     [
+      -3185.428,
+      985.464
+     ],
+     [
+      -3257.148,
+      940.792
+     ],
+     [
+      -3337.474,
+      967.002
+     ],
+     [
+      -3380.218,
+      894.117
+     ],
+     [
+      -3463.523,
+      879.996
+     ],
+     [
+      -3467.5,
+      795.596
+     ],
+     [
+      -3534.701,
+      744.378
+     ],
+     [
+      -3499,
+      667.797
+     ],
+     [
+      -3534.701,
+      591.216
+     ],
+     [
+      -3467.5,
+      539.998
+     ],
+     [
+      -3463.523,
+      455.597
+     ],
+     [
+      -3380.218,
+      441.476
+     ],
+     [
+      -3337.474,
+      368.592
+     ],
+     [
+      -3257.148,
+      394.802
+     ],
+     [
+      -3185.428,
+      350.13
+     ],
+     [
+      -3126.484,
+      410.667
+     ],
+     [
+      -3042.219,
+      404.442
+     ],
+     [
+      -3018.16,
+      485.438
+     ],
+     [
+      -2940.654,
+      519.085
+     ],
+     [
+      -2956.991,
+      601.985
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Sprocket L sketch",
+    "body_name": "Sprocket L",
+    "name": "Sprocket L"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     3235,
+     1390,
+     623.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Idler L",
+    "name": "Idler L"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      -1390.0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "Sprocket R sketch"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -2904,
+      667.797
+     ],
+     [
+      -2956.991,
+      733.609
+     ],
+     [
+      -2940.654,
+      816.508
+     ],
+     [
+      -3018.16,
+      850.155
+     ],
+     [
+      -3042.219,
+      931.152
+     ],
+     [
+      -3126.484,
+      924.926
+     ],
+     [
+      -3185.428,
+      985.464
+     ],
+     [
+      -3257.148,
+      940.792
+     ],
+     [
+      -3337.474,
+      967.002
+     ],
+     [
+      -3380.218,
+      894.117
+     ],
+     [
+      -3463.523,
+      879.996
+     ],
+     [
+      -3467.5,
+      795.596
+     ],
+     [
+      -3534.701,
+      744.378
+     ],
+     [
+      -3499,
+      667.797
+     ],
+     [
+      -3534.701,
+      591.216
+     ],
+     [
+      -3467.5,
+      539.998
+     ],
+     [
+      -3463.523,
+      455.597
+     ],
+     [
+      -3380.218,
+      441.476
+     ],
+     [
+      -3337.474,
+      368.592
+     ],
+     [
+      -3257.148,
+      394.802
+     ],
+     [
+      -3185.428,
+      350.13
+     ],
+     [
+      -3126.484,
+      410.667
+     ],
+     [
+      -3042.219,
+      404.442
+     ],
+     [
+      -3018.16,
+      485.438
+     ],
+     [
+      -2940.654,
+      519.085
+     ],
+     [
+      -2956.991,
+      601.985
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 200,
+    "operation": "new",
+    "sketch": "Sprocket R sketch",
+    "body_name": "Sprocket R",
+    "name": "Sprocket R"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 200,
+    "base": [
+     3235,
+     -1590,
+     623.797
+    ],
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Idler R",
+    "name": "Idler R"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      1620
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      1,
+      0
+     ]
+    },
+    "name": "Turret sketch"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      1050,
+      650
+     ],
+     [
+      650,
+      1050
+     ],
+     [
+      -1150,
+      1050
+     ],
+     [
+      -1750,
+      750
+     ],
+     [
+      -1750,
+      -750
+     ],
+     [
+      -1150,
+      -1050
+     ],
+     [
+      650,
+      -1050
+     ],
+     [
+      1050,
+      -650
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": 650,
+    "operation": "new",
+    "sketch": "Turret sketch",
+    "body_name": "Turret",
+    "name": "Turret"
+   }
+  },
+  {
+   "command": "solid.chamfer",
+   "params": {
+    "edges": [
+     [
+      850,
+      850,
+      2270
+     ],
+     [
+      -250,
+      1050,
+      2270
+     ],
+     [
+      -1450,
+      900,
+      2270
+     ],
+     [
+      -1750,
+      0,
+      2270
+     ],
+     [
+      -1450,
+      -900,
+      2270
+     ],
+     [
+      -250,
+      -1050,
+      2270
+     ],
+     [
+      850,
+      -850,
+      2270
+     ],
+     [
+      1050,
+      0,
+      2270
+     ]
+    ],
+    "distance": 60,
+    "name": "Turret roof chamfer",
+    "body": "Turret"
+   }
+  },
+  {
+   "command": "solid.shell",
+   "params": {
+    "faces": [
+     [
+      -250,
+      0,
+      1620
+     ]
+    ],
+    "thickness": 80,
+    "name": "Turret armour",
+    "body": "Turret"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 600,
+    "height": 250,
+    "base": [
+     -750,
+     450,
+     2270
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "join",
+    "targets": [
+     "Turret"
+    ],
+    "name": "Cupola"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 400,
+    "width": 700,
+    "height": 450,
+    "operation": "new",
+    "corner": [
+     1130,
+     -350,
+     1725
+    ],
+    "body_name": "Mantlet",
+    "name": "Mantlet"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 220,
+    "height": 5000,
+    "base": [
+     1530,
+     0,
+     1950
+    ],
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "operation": "new",
+    "body_name": "Barrel",
+    "name": "Barrel"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 330,
+    "height": 500,
+    "base": [
+     3780,
+     0,
+     1950
+    ],
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "operation": "join",
+    "targets": [
+     "Barrel"
+    ],
+    "name": "Evacuator"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 297,
+    "height": 350,
+    "base": [
+     6180,
+     0,
+     1950
+    ],
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "operation": "join",
+    "targets": [
+     "Barrel"
+    ],
+    "name": "Muzzle brake"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 120,
+    "height": 5020,
+    "base": [
+     1520,
+     0,
+     1950
+    ],
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "operation": "cut",
+    "targets": [
+     "Barrel"
+    ],
+    "name": "Bore"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Hull"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Turret"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Track guard L",
+     "Track guard R",
+     "Track L",
+     "Track R",
+     "Sprocket L",
+     "Sprocket R",
+     "Idler L",
+     "Idler R",
+     "Mantlet",
+     "Barrel",
+     "Wheel L1",
+     "Wheel L2",
+     "Wheel L3",
+     "Wheel L4",
+     "Wheel L5",
+     "Wheel L6",
+     "Wheel R1",
+     "Wheel R2",
+     "Wheel R3",
+     "Wheel R4",
+     "Wheel R5",
+     "Wheel R6"
+    ],
+    "material": "Steel"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Rubber",
+    "density_g_cm3": 1.15
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Tyre L1",
+     "Tyre L2",
+     "Tyre L3",
+     "Tyre L4",
+     "Tyre L5",
+     "Tyre L6",
+     "Tyre R1",
+     "Tyre R2",
+     "Tyre R3",
+     "Tyre R4",
+     "Tyre R5",
+     "Tyre R6"
+    ],
+    "material": "Rubber"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Hull",
+     "Turret",
+     "Mantlet",
+     "Track guard L",
+     "Track guard R"
+    ],
+    "color": "#4b5a3c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.2,
+     "roughness": 0.7,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Barrel"
+    ],
+    "color": "#4b5a3c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.3,
+     "roughness": 0.6,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Track L",
+     "Track R",
+     "Sprocket L",
+     "Sprocket R"
+    ],
+    "color": "#3b3b3b",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.8,
+     "roughness": 0.6,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Wheel L1",
+     "Wheel L2",
+     "Wheel L3",
+     "Wheel L4",
+     "Wheel L5",
+     "Wheel L6",
+     "Wheel R1",
+     "Wheel R2",
+     "Wheel R3",
+     "Wheel R4",
+     "Wheel R5",
+     "Wheel R6",
+     "Idler L",
+     "Idler R"
+    ],
+    "color": "#5a5f55",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.6,
+     "roughness": 0.5,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Tyre L1",
+     "Tyre L2",
+     "Tyre L3",
+     "Tyre L4",
+     "Tyre L5",
+     "Tyre L6",
+     "Tyre R1",
+     "Tyre R2",
+     "Tyre R3",
+     "Tyre R4",
+     "Tyre R5",
+     "Tyre R6"
+    ],
+    "color": "#1c1c1c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Hull",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Hull",
+     "Track guard L",
+     "Track guard R"
+    ],
+    "component": "Hull"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Turret",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Turret"
+    ],
+    "component": "Turret"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Gun",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Mantlet",
+     "Barrel"
+    ],
+    "component": "Gun"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Track L",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Track L"
+    ],
+    "component": "Track L"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Sprocket L",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Sprocket L"
+    ],
+    "component": "Sprocket L"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Idler L",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Idler L"
+    ],
+    "component": "Idler L"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel L1",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel L1",
+     "Tyre L1"
+    ],
+    "component": "Road wheel L1"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel L2",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel L2",
+     "Tyre L2"
+    ],
+    "component": "Road wheel L2"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel L3",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel L3",
+     "Tyre L3"
+    ],
+    "component": "Road wheel L3"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel L4",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel L4",
+     "Tyre L4"
+    ],
+    "component": "Road wheel L4"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel L5",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel L5",
+     "Tyre L5"
+    ],
+    "component": "Road wheel L5"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel L6",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel L6",
+     "Tyre L6"
+    ],
+    "component": "Road wheel L6"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Track R",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Track R"
+    ],
+    "component": "Track R"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Sprocket R",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Sprocket R"
+    ],
+    "component": "Sprocket R"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Idler R",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Idler R"
+    ],
+    "component": "Idler R"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel R1",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel R1",
+     "Tyre R1"
+    ],
+    "component": "Road wheel R1"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel R2",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel R2",
+     "Tyre R2"
+    ],
+    "component": "Road wheel R2"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel R3",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel R3",
+     "Tyre R3"
+    ],
+    "component": "Road wheel R3"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel R4",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel R4",
+     "Tyre R4"
+    ],
+    "component": "Road wheel R4"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel R5",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel R5",
+     "Tyre R5"
+    ],
+    "component": "Road wheel R5"
+   }
+  },
+  {
+   "command": "component.create",
+   "params": {
+    "name": "Road wheel R6",
+    "parent": "root",
+    "activate": false
+   }
+  },
+  {
+   "command": "component.move_bodies",
+   "params": {
+    "bodies": [
+     "Wheel R6",
+     "Tyre R6"
+    ],
+    "component": "Road wheel R6"
+   }
+  },
+  {
+   "command": "occurrence.ground",
+   "params": {
+    "occurrence": "Hull:1",
+    "grounded": true
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Turret yaw",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -250,
+      0,
+      1620
+     ],
+     "z": [
+      0,
+      0,
+      1
+     ]
+    },
+    "b": {
+     "occurrence": "Turret",
+     "point": [
+      -250,
+      0,
+      1620
+     ],
+     "z": [
+      0,
+      0,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Gun pitch",
+    "flip": true,
+    "a": {
+     "occurrence": "Turret",
+     "point": [
+      1230.0,
+      0,
+      1950.0
+     ],
+     "z": [
+      0,
+      -1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Gun",
+     "point": [
+      1230.0,
+      0,
+      1950.0
+     ],
+     "z": [
+      0,
+      -1,
+      0
+     ]
+    },
+    "limits": [
+     [
+      -8,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "command": "joint.as_built",
+   "params": {
+    "type": "rigid",
+    "a": "Hull",
+    "b": "Track L",
+    "name": "Track L mount"
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Sprocket L",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -3224.0,
+      1490.0,
+      667.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Sprocket L",
+     "point": [
+      -3224.0,
+      1490.0,
+      667.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Idler L",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      3235.0,
+      1490.0,
+      623.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Idler L",
+     "point": [
+      3235.0,
+      1490.0,
+      623.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel L1",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -2400.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel L1",
+     "point": [
+      -2400.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel L2",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -1440.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel L2",
+     "point": [
+      -1440.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel L3",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -480.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel L3",
+     "point": [
+      -480.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel L4",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      480.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel L4",
+     "point": [
+      480.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel L5",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      1440.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel L5",
+     "point": [
+      1440.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel L6",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      2400.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel L6",
+     "point": [
+      2400.0,
+      1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.as_built",
+   "params": {
+    "type": "rigid",
+    "a": "Hull",
+    "b": "Track R",
+    "name": "Track R mount"
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Sprocket R",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -3224.0,
+      -1490.0,
+      667.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Sprocket R",
+     "point": [
+      -3224.0,
+      -1490.0,
+      667.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Idler R",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      3235.0,
+      -1490.0,
+      623.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Idler R",
+     "point": [
+      3235.0,
+      -1490.0,
+      623.7967426552673
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel R1",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -2400.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel R1",
+     "point": [
+      -2400.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel R2",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -1440.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel R2",
+     "point": [
+      -1440.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel R3",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      -480.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel R3",
+     "point": [
+      -480.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel R4",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      480.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel R4",
+     "point": [
+      480.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel R5",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      1440.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel R5",
+     "point": [
+      1440.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.create",
+   "params": {
+    "type": "revolute",
+    "name": "Road wheel R6",
+    "flip": true,
+    "a": {
+     "occurrence": "Hull",
+     "point": [
+      2400.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    },
+    "b": {
+     "occurrence": "Road wheel R6",
+     "point": [
+      2400.0,
+      -1490.0,
+      443.7967426552672
+     ],
+     "z": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket L",
+    "b": "Idler L",
+    "ratio": 1.066667
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket L",
+    "b": "Road wheel L1",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket L",
+    "b": "Road wheel L2",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket L",
+    "b": "Road wheel L3",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket L",
+    "b": "Road wheel L4",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket L",
+    "b": "Road wheel L5",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket L",
+    "b": "Road wheel L6",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket R",
+    "b": "Idler R",
+    "ratio": 1.066667
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket R",
+    "b": "Road wheel R1",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket R",
+    "b": "Road wheel R2",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket R",
+    "b": "Road wheel R3",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket R",
+    "b": "Road wheel R4",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket R",
+    "b": "Road wheel R5",
+    "ratio": 0.888889
+   }
+  },
+  {
+   "command": "joint.motion_link",
+   "params": {
+    "a": "Sprocket R",
+    "b": "Road wheel R6",
+    "ratio": 0.888889
+   }
+  }
+ ]
+}

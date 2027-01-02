@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <!-- The TypeScript runtime (QuickJS, built for wasm by rquickjs) imports a microsecond clock
+       from its host as env.__rquickjs_host_now_us; the import map supplies it. -->
+  <script type="importmap">{"imports": {"env": "data:text/javascript,export const __rquickjs_host_now_us = () => performance.now() * 1000;"}}</script>
+  <title>SolidCraft Player</title>
+  <link data-trunk rel="rust" data-bin="solidcraft-player" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d0f14; color: #d8dce4; overflow: hidden;
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #player { display: block; width: 100vw; height: 100vh; touch-action: none; outline: none; }
+    #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 18px;
+      border-radius: 6px; background: rgba(20, 23, 30, 0.9); max-width: 80vw; text-align: center; }
+    #status.hidden { display: none; }
+    #status.error { color: #ffb4a8; }
+    /* A game's HUD text and selection box (src/hud.rs); hidden until a game publishes one. */
+    #hud { position: fixed; left: 10px; top: 10px; margin: 0; padding: 8px 10px; max-width: 46vw; max-height: 70vh;
+      overflow: hidden; border-radius: 4px; background: rgba(12, 14, 20, 0.72); color: #e6e9ef;
+      font: 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: pre-wrap; pointer-events: none; }
+    #hud-box { position: fixed; border: 1px solid #f4e04d; background: rgba(244, 224, 77, 0.12); pointer-events: none; }
+    #hud.hidden, #hud-box.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="player" tabindex="0"></canvas>
+  <div id="status">Loading…</div>
+  <pre id="hud" class="hidden"></pre>
+  <div id="hud-box" class="hidden"></div>
+  <noscript>The SolidCraft Player needs JavaScript and WebAssembly.</noscript>
+</body>
+</html>

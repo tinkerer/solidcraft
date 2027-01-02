@@ -1,0 +1,294 @@
+{
+ "units": "mm, kg",
+ "axes": "+X forward, +Y left, +Z up, ground at Z 0",
+ "designs": {
+  "arena": {
+   "title": "Brickyard arena",
+   "file": "models/arena.sc",
+   "source": "models/src/arena.json",
+   "thumbnail": "models/thumbs/arena.png",
+   "mass_kg": 29.479,
+   "center_of_mass_mm": [
+    0.0,
+    53.8,
+    2.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -430.0,
+     -500.0,
+     -10.0
+    ],
+    "max": [
+     430.0,
+     530.0,
+     40.0
+    ]
+   },
+   "size_mm": [
+    860.0,
+    1030.0,
+    50.0
+   ],
+   "bodies": 4,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Concrete": 29.5
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "ball": {
+   "title": "Brickyard ball",
+   "file": "models/ball.sc",
+   "source": "models/src/ball.json",
+   "thumbnail": "models/thumbs/ball.png",
+   "mass_kg": 0.017,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -8.0,
+     -8.0,
+     -8.0
+    ],
+    "max": [
+     8.0,
+     8.0,
+     8.0
+    ]
+   },
+   "size_mm": [
+    16.0,
+    16.0,
+    16.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Steel": 0.0
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "brick": {
+   "title": "Brickyard brick",
+   "file": "models/brick.sc",
+   "source": "models/src/brick.json",
+   "thumbnail": "models/thumbs/brick.png",
+   "mass_kg": 0.068,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    9.9
+   ],
+   "bbox_mm": {
+    "min": [
+     -30.0,
+     -12.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     12.0,
+     20.0
+    ]
+   },
+   "size_mm": [
+    60.0,
+    24.0,
+    20.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Concrete": 0.1
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "brick-glass": {
+   "title": "Brickyard glass brick",
+   "file": "models/brick-glass.sc",
+   "source": "models/src/brick-glass.json",
+   "thumbnail": "models/thumbs/brick-glass.png",
+   "mass_kg": 0.071,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    9.9
+   ],
+   "bbox_mm": {
+    "min": [
+     -30.0,
+     -12.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     12.0,
+     20.0
+    ]
+   },
+   "size_mm": [
+    60.0,
+    24.0,
+    20.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Glass": 0.1
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "brick-steel": {
+   "title": "Brickyard steel brick",
+   "file": "models/brick-steel.sc",
+   "source": "models/src/brick-steel.json",
+   "thumbnail": "models/thumbs/brick-steel.png",
+   "mass_kg": 0.222,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    9.9
+   ],
+   "bbox_mm": {
+    "min": [
+     -30.0,
+     -12.0,
+     0.0
+    ],
+    "max": [
+     30.0,
+     12.0,
+     20.0
+    ]
+   },
+   "size_mm": [
+    60.0,
+    24.0,
+    20.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Steel": 0.2
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "glass-shard": {
+   "title": "Brickyard glass shard",
+   "file": "models/glass-shard.sc",
+   "source": "models/src/glass-shard.json",
+   "thumbnail": "models/thumbs/glass-shard.png",
+   "mass_kg": 0.001,
+   "center_of_mass_mm": [
+    -0.7,
+    0.0,
+    2.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -9.0,
+     -5.0,
+     0.0
+    ],
+    "max": [
+     10.0,
+     7.0,
+     4.0
+    ]
+   },
+   "size_mm": [
+    19.0,
+    12.0,
+    4.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Glass": 0.0
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "paddle": {
+   "title": "Brickyard paddle",
+   "file": "models/paddle.sc",
+   "source": "models/src/paddle.json",
+   "thumbnail": "models/thumbs/paddle.png",
+   "mass_kg": 0.119,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    7.9
+   ],
+   "bbox_mm": {
+    "min": [
+     -60.0,
+     -12.0,
+     0.0
+    ],
+    "max": [
+     60.0,
+     12.0,
+     16.0
+    ]
+   },
+   "size_mm": [
+    120.0,
+    24.0,
+    16.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Aluminum": 0.1
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "segment": {
+   "title": "Brickyard display segment",
+   "file": "models/segment.sc",
+   "source": "models/src/segment.json",
+   "thumbnail": "models/thumbs/segment.png",
+   "mass_kg": 0.001,
+   "center_of_mass_mm": [
+    0.0,
+    -0.0,
+    2.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -18.0,
+     -4.0,
+     0.0
+    ],
+    "max": [
+     18.0,
+     4.0,
+     4.0
+    ]
+   },
+   "size_mm": [
+    36.0,
+    8.0,
+    4.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "ABS Plastic": 0.0
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  }
+ }
+}

@@ -71,6 +71,15 @@ solidcraft-ui-text = { workspace = true }
 solidcraft-ui-text-macros = { workspace = true }
 # The token contract every component draws with; the theme system here resolves and sets it.
 solidcraft-theme = { workspace = true }
+# The Game workspace (GameEngine.md): the game's data, the session its windows share, the editor's
+# panels, the game renderer, the behaviours a Game View runs, and baking the open design to show.
+solidcraft-game-build = { workspace = true }
+solidcraft-game-core = { workspace = true }
+solidcraft-game-editor = { workspace = true }
+solidcraft-game-logic = { workspace = true }
+solidcraft-game-render = { workspace = true }
+solidcraft-game-script = { workspace = true }
+solidcraft-game-session = { workspace = true }
 egui = { workspace = true }
 egui-wgpu = { workspace = true }
 solidcraft-gpu = { workspace = true }
@@ -148,6 +157,10 @@ fontdb = { workspace = true }
 pollster = { workspace = true }
 # Whether the Start page still holds the file at a path (MIT; already in the tree).
 same-file = { workspace = true }
+
+# A Game workspace view opens a browser window of its own on the same session.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { workspace = true, features = ["Location", "Window"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "wayland", "x11"] }

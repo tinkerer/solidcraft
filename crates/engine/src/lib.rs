@@ -122,6 +122,7 @@ pub use cmd::drawing_export::{PrintedPdf, print_pdf};
 pub use cmd::extrude_reach;
 pub use cmd::feature_to_object_target;
 pub use cmd::find_command;
+pub use cmd::game::{GameWork, STARTER_ROLL_GRAPH, STARTER_SPIN_TS};
 pub use cmd::gusset_largest_sizes;
 pub use cmd::joinable_body;
 pub use cmd::marked_body;
@@ -154,6 +155,7 @@ pub use solidcraft_geom as geom;
 pub use solidcraft_geom::note;
 pub use solidcraft_io as io;
 pub use solidcraft_kernel as kernel;
+pub use solidcraft_physics::shape_worker;
 pub use solidcraft_profile as profile;
 pub use solidcraft_render as render;
 pub use solidcraft_sketch as sketch;
@@ -2050,6 +2052,14 @@ pub struct Session {
     pub(crate) sketch_entry: Option<SketchEntry>,
     /// Annotate or Assemble mode, while one is open (`cmd/mode.rs`).
     pub(crate) mode: Option<cmd::mode::Entry>,
+    /// Play mode, while the design is being played (`play.start`): the running world. No part
+    /// of the design, its history or a save.
+    pub(crate) play: Option<Box<cmd::play::Running>>,
+    /// Play being prepared a little a call (`play.prepare`), for the `play.start` that follows.
+    pub(crate) play_setup: Option<Box<cmd::play::Setup>>,
+    /// The game edited next to the design (`game.*`, `cmd/game.rs`): no part of the design, its
+    /// history or its file.
+    pub(crate) game: Option<Box<cmd::game::GameWork>>,
     /// Sketch temporarily shown while editing a feature that consumes it. View state only.
     pub feature_edit_sketch: Option<u64>,
     pub selection: Vec<Sel>,
@@ -3676,6 +3686,9 @@ impl Session {
             model_focus: false,
             sketch_entry: None,
             mode: None,
+            play: None,
+            play_setup: None,
+            game: None,
             feature_edit_sketch: None,
             selection: Vec::new(),
             selection_all_bodies: false,
@@ -8720,6 +8733,9 @@ impl Session {
             model_focus: self.model_focus,
             sketch_entry: self.sketch_entry.clone(),
             mode: self.mode.clone(),
+            play: None,
+            play_setup: None,
+            game: None,
             feature_edit_sketch: self.feature_edit_sketch,
             selection: self.selection.clone(),
             selection_all_bodies: self.selection_all_bodies,
@@ -9044,6 +9060,9 @@ impl Session {
             model_focus: false,
             sketch_entry: None,
             mode: None,
+            play: None,
+            play_setup: None,
+            game: None,
             feature_edit_sketch: None,
             selection: Vec::new(),
             selection_all_bodies: false,
@@ -11232,6 +11251,9 @@ fn same_but_features(a: &Document, b: &Document) -> bool {
         view_frame,
         plugin_data,
         plugin_data_omissions,
+        play_preparation: _,
+        play_mass_table: _,
+        play_world: _,
         markup_images,
         linked_bodies_left_out,
         container_generator,

@@ -1,0 +1,98 @@
+{
+  "id": "camo",
+  "name": "Camouflage armour",
+  "description": "Four-colour camouflage paint on armour steel, worn to bare metal in patches. A shader graph mixes paint and metal by a noise mask.",
+  "cad_material": "Steel",
+  "surface": {
+    "roughness": 0.7
+  },
+  "textures": {
+    "camo": {
+      "source": {
+        "kind": "procedural",
+        "pattern": {
+          "type": "camo",
+          "scale": 3,
+          "seed": 42,
+          "colors": [
+            "#4b5320",
+            "#7a6a45",
+            "#2e2b22",
+            "#8f8a5c"
+          ]
+        },
+        "size": 1024
+      }
+    }
+  },
+  "shader": {
+    "kind": "graph",
+    "graph": {
+      "nodes": [
+        {
+          "id": "paint",
+          "op": "texture",
+          "texture": "camo"
+        },
+        {
+          "id": "wear_noise",
+          "op": "fbm",
+          "inputs": {
+            "scale": 12.0
+          }
+        },
+        {
+          "id": "wear",
+          "op": "smoothstep",
+          "inputs": {
+            "lo": 0.68,
+            "hi": 0.74,
+            "x": "wear_noise"
+          }
+        },
+        {
+          "id": "colour",
+          "op": "mix",
+          "inputs": {
+            "a": "paint.rgb",
+            "b": [
+              0.55,
+              0.56,
+              0.58
+            ],
+            "t": "wear"
+          }
+        },
+        {
+          "id": "rough",
+          "op": "mix",
+          "inputs": {
+            "a": 0.75,
+            "b": 0.35,
+            "t": "wear"
+          }
+        },
+        {
+          "id": "out",
+          "op": "output",
+          "inputs": {
+            "base_color": "colour",
+            "metallic": "wear",
+            "roughness": "rough"
+          }
+        }
+      ]
+    }
+  },
+  "uv": {
+    "projection": {
+      "type": "box",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": 3.0
+    }
+  }
+}

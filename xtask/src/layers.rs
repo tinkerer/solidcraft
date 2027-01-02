@@ -106,6 +106,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("render", Class::Layer(1)),
     // multibody dynamics (rigid bodies, joints, forces, time integration; geom only)
     ("dynamics", Class::Layer(1)),
+    // Play mode's rigid-body world: contact and gravity by Rapier, over a dynamics model
+    ("physics", Class::Layer(1)),
     ("doc", Class::Layer(2)),
     ("io", Class::Layer(3)),
     // the stable snapshot analysis tools read designs through (reads designs with io)
@@ -117,6 +119,23 @@ pub const TABLE: &[(&str, Class)] = &[
     // every family to the engine for each program (solidcraft_engine_app::install)
     ("engine-cam", Class::Layer(4)),
     ("engine-app", Class::Layer(4)),
+    // the game engine (GameEngine.md): the data model and world (L0, so materials at L1 can use
+    // its baked meshes), materials, and the ERP economy
+    ("game-core", Class::Layer(0)),
+    ("game-material", Class::Layer(1)),
+    ("game-erp", Class::Standalone),
+    // behaviours, the shared editor session and physics on the game world
+    ("game-logic", Class::Layer(2)),
+    ("game-script", Class::Layer(2)),
+    ("game-session", Class::Layer(2)),
+    ("game-physics", Class::Layer(2)),
+    // Foundry Front, the sample RTS: behaviours on the game world driving the ERP economy
+    ("game-foundry", Class::Layer(2)),
+    // baking CAD designs into a game bundle goes through the engine
+    ("game-build", Class::Layer(4)),
+    // the game renderer and the editor's panels, used by the UI
+    ("game-render", Class::Layer(5)),
+    ("game-editor", Class::Layer(5)),
     ("ui-egui", Class::Layer(5)),
     ("gpu", Class::Layer(5)),
     ("mcp", Class::Layer(5)),
@@ -171,6 +190,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("cli", Class::Exempt),
     ("quicklook", Class::Exempt),
     ("web", Class::Exempt),
+    // the standalone game player, native and web (GameEngine.md)
+    ("player", Class::Exempt),
     // the UI kit's component gallery (docs.solidcraft.io/kit/), desktop and browser
     ("ui-kit-gallery", Class::Exempt),
     ("xtask", Class::Exempt),
@@ -181,6 +202,8 @@ pub const TABLE: &[(&str, Class)] = &[
 /// kernel adapter uses `step` and is used by sketch and by every feature crate. io is used by the
 /// exchange snapshot and uses cadmpeg. holes is used by fabrication, and sheet metal by plastic and welds.
 pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
+    // the play world is built from a dynamics model
+    &["dynamics", "physics"],
     &["math", "geom"],
     &["kernel-services", "geom"],
     &["math", "kernel-services"],
@@ -188,6 +211,8 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     &["kernel-api", "geom"],
     &["kernel-api", "kernel-services"],
     &["gpu", "ui-egui"],
+    // the game editor draws with the game renderer; the UI hosts both
+    &["game-render", "game-editor", "ui-egui"],
     &["gpu", "mcp"],
     // the adapter uses smlib and step; the router uses only the adapter
     &["smlib", "kernel-solidcore"],
@@ -217,9 +242,11 @@ pub const INTRA_LAYER_ORDER: &[&[&str]] = &[
     // a stake weld crosses its path's corners the way sheet metal routes them
     &["feature-sheet-metal", "feature-weld"],
     // a command family builds on the engine; engine-app installs every family
-    &["engine", "engine-cam", "engine-app"],
+    &["engine", "engine-cam", "game-build", "engine-app"],
     // the engine's integration tests install every family first (dev only: cargo refuses a normal cycle)
     &["engine-app", "engine"],
+    // game-build's tests bake with every family installed (dev only)
+    &["engine-app", "game-build"],
 ];
 
 fn intra_layer_allowed(from: &str, to: &str) -> bool {

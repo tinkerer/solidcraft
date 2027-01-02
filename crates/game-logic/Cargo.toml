@@ -1,0 +1,17 @@
+[package]
+name = "solidcraft-game-logic"
+description = "Logic Graphs: visual behaviour graphs (events, flow, maths, objects, physics) checked and run on a game world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# det: the same transcendental bits on every platform, so lockstep games agree
+cad-geom = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+solidcraft-game-core = { workspace = true }
+thiserror = { workspace = true }

@@ -1,0 +1,1457 @@
+{
+ "units": "mm, kg",
+ "axes": "+X forward, +Y left, +Z up, ground at Z 0",
+ "designs": {
+  "arena": {
+   "title": "Iron Tread arena",
+   "file": "models/arena.sc",
+   "source": "models/src/arena.json",
+   "thumbnail": "models/thumbs/arena.png",
+   "mass_kg": 33811200.0,
+   "center_of_mass_mm": [
+    0.0,
+    -0.0,
+    -135.7
+   ],
+   "bbox_mm": {
+    "min": [
+     -81000.0,
+     -81000.0,
+     -500.0
+    ],
+    "max": [
+     81000.0,
+     81000.0,
+     2000.0
+    ]
+   },
+   "size_mm": [
+    162000.0,
+    162000.0,
+    2500.0
+   ],
+   "bodies": 5,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Concrete": 33811200.0
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "bar": {
+   "title": "Iron Tread gauge bar",
+   "file": "models/bar.sc",
+   "source": "models/src/bar.json",
+   "thumbnail": "models/thumbs/bar.png",
+   "mass_kg": 10.6,
+   "center_of_mass_mm": [
+    500.0,
+    0.0,
+    0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     0.0,
+     -50.0,
+     -50.0
+    ],
+    "max": [
+     1000.0,
+     50.0,
+     50.0
+    ]
+   },
+   "size_mm": [
+    1000.0,
+    100.0,
+    100.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "ABS Plastic": 10.6
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "blast": {
+   "title": "Iron Tread blast",
+   "file": "models/blast.sc",
+   "source": "models/src/blast.json",
+   "thumbnail": "models/thumbs/blast.png",
+   "mass_kg": 675.442,
+   "center_of_mass_mm": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     -500.0,
+     -500.0,
+     -500.0
+    ],
+    "max": [
+     500.0,
+     500.0,
+     500.0
+    ]
+   },
+   "size_mm": [
+    1000.0,
+    1000.0,
+    1000.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Default": 675.4
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "boulder": {
+   "title": "Iron Tread boulder",
+   "file": "models/boulder.sc",
+   "source": "models/src/boulder.json",
+   "thumbnail": "models/thumbs/boulder.png",
+   "mass_kg": 10808.877,
+   "center_of_mass_mm": [
+    1.4,
+    -0.5,
+    593.1
+   ],
+   "bbox_mm": {
+    "min": [
+     -1124.2,
+     -998.1,
+     0.0
+    ],
+    "max": [
+     1400.2,
+     1149.4,
+     1500.0
+    ]
+   },
+   "size_mm": [
+    2524.4,
+    2147.6,
+    1500.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Granite": 10808.9
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "bunker": {
+   "title": "Iron Tread bunker",
+   "file": "models/bunker.sc",
+   "source": "models/src/bunker.json",
+   "thumbnail": "models/thumbs/bunker.png",
+   "mass_kg": 45651.18,
+   "center_of_mass_mm": [
+    52.8,
+    0.0,
+    1155.5
+   ],
+   "bbox_mm": {
+    "min": [
+     -2500.0,
+     -2000.0,
+     0.0
+    ],
+    "max": [
+     2500.0,
+     2000.0,
+     2200.0
+    ]
+   },
+   "size_mm": [
+    5000.0,
+    4000.0,
+    2200.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Concrete": 45651.2
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "heavy-tank": {
+   "title": "Iron Tread heavy tank",
+   "file": "models/heavy-tank.sc",
+   "source": "models/src/heavy-tank.json",
+   "thumbnail": "models/thumbs/heavy-tank.png",
+   "mass_kg": 46920.136,
+   "center_of_mass_mm": [
+    10.6,
+    5.3,
+    1041.2
+   ],
+   "bbox_mm": {
+    "min": [
+     -3627.5,
+     -1830.0,
+     0.0
+    ],
+    "max": [
+     6530.0,
+     1830.0,
+     2520.0
+    ]
+   },
+   "size_mm": [
+    10157.5,
+    3660.0,
+    2520.0
+   ],
+   "bodies": 36,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Rubber": 343.4,
+    "Steel": 46576.8
+   },
+   "interferences": 0,
+   "interference_check_complete": true,
+   "components": [
+    {
+     "name": "Hull:1",
+     "mass_kg": 18654.7,
+     "bodies": [
+      "Hull",
+      "Track guard L",
+      "Track guard R"
+     ]
+    },
+    {
+     "name": "Turret:1",
+     "mass_kg": 6996.0,
+     "bodies": [
+      "Turret"
+     ]
+    },
+    {
+     "name": "Gun:1",
+     "mass_kg": 2309.6,
+     "bodies": [
+      "Mantlet",
+      "Barrel"
+     ]
+    },
+    {
+     "name": "Track L:1",
+     "mass_kg": 5771.1,
+     "bodies": [
+      "Track L"
+     ]
+    },
+    {
+     "name": "Sprocket L:1",
+     "mass_kg": 429.8,
+     "bodies": [
+      "Sprocket L"
+     ]
+    },
+    {
+     "name": "Idler L:1",
+     "mass_kg": 443.9,
+     "bodies": [
+      "Idler L"
+     ]
+    },
+    {
+     "name": "Road wheel L1:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel L1",
+      "Tyre L1"
+     ]
+    },
+    {
+     "name": "Road wheel L2:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel L2",
+      "Tyre L2"
+     ]
+    },
+    {
+     "name": "Road wheel L3:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel L3",
+      "Tyre L3"
+     ]
+    },
+    {
+     "name": "Road wheel L4:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel L4",
+      "Tyre L4"
+     ]
+    },
+    {
+     "name": "Road wheel L5:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel L5",
+      "Tyre L5"
+     ]
+    },
+    {
+     "name": "Road wheel L6:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel L6",
+      "Tyre L6"
+     ]
+    },
+    {
+     "name": "Track R:1",
+     "mass_kg": 5771.1,
+     "bodies": [
+      "Track R"
+     ]
+    },
+    {
+     "name": "Sprocket R:1",
+     "mass_kg": 429.8,
+     "bodies": [
+      "Sprocket R"
+     ]
+    },
+    {
+     "name": "Idler R:1",
+     "mass_kg": 443.9,
+     "bodies": [
+      "Idler R"
+     ]
+    },
+    {
+     "name": "Road wheel R1:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel R1",
+      "Tyre R1"
+     ]
+    },
+    {
+     "name": "Road wheel R2:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel R2",
+      "Tyre R2"
+     ]
+    },
+    {
+     "name": "Road wheel R3:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel R3",
+      "Tyre R3"
+     ]
+    },
+    {
+     "name": "Road wheel R4:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel R4",
+      "Tyre R4"
+     ]
+    },
+    {
+     "name": "Road wheel R5:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel R5",
+      "Tyre R5"
+     ]
+    },
+    {
+     "name": "Road wheel R6:1",
+     "mass_kg": 472.5,
+     "bodies": [
+      "Wheel R6",
+      "Tyre R6"
+     ]
+    }
+   ],
+   "joints": [
+    {
+     "name": "Turret yaw",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Turret:1",
+     "origin_mm": [
+      -250.0,
+      0.0,
+      1620.0
+     ],
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "name": "Gun pitch",
+     "type": "revolute",
+     "a": "Turret:1",
+     "b": "Gun:1",
+     "origin_mm": [
+      1230.0,
+      0.0,
+      1950.0
+     ],
+     "axis": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "limits": [
+      -8.0,
+      20.0
+     ],
+     "unit": "deg"
+    },
+    {
+     "name": "Track L mount",
+     "type": "rigid",
+     "a": "Hull:1",
+     "b": "Track L:1"
+    },
+    {
+     "name": "Sprocket L",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Sprocket L:1",
+     "origin_mm": [
+      -3224.0,
+      1490.0,
+      667.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Idler L",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Idler L:1",
+     "origin_mm": [
+      3235.0,
+      1490.0,
+      623.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L1",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L1:1",
+     "origin_mm": [
+      -2400.0,
+      1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L2",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L2:1",
+     "origin_mm": [
+      -1440.0,
+      1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L3",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L3:1",
+     "origin_mm": [
+      -480.0,
+      1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L4",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L4:1",
+     "origin_mm": [
+      480.0,
+      1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L5",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L5:1",
+     "origin_mm": [
+      1440.0,
+      1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L6",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L6:1",
+     "origin_mm": [
+      2400.0,
+      1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Track R mount",
+     "type": "rigid",
+     "a": "Hull:1",
+     "b": "Track R:1"
+    },
+    {
+     "name": "Sprocket R",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Sprocket R:1",
+     "origin_mm": [
+      -3224.0,
+      -1490.0,
+      667.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Idler R",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Idler R:1",
+     "origin_mm": [
+      3235.0,
+      -1490.0,
+      623.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R1",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R1:1",
+     "origin_mm": [
+      -2400.0,
+      -1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R2",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R2:1",
+     "origin_mm": [
+      -1440.0,
+      -1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R3",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R3:1",
+     "origin_mm": [
+      -480.0,
+      -1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R4",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R4:1",
+     "origin_mm": [
+      480.0,
+      -1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R5",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R5:1",
+     "origin_mm": [
+      1440.0,
+      -1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R6",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R6:1",
+     "origin_mm": [
+      2400.0,
+      -1490.0,
+      443.8
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "motion_links": [
+    {
+     "driver": "Sprocket L",
+     "driven": "Idler L",
+     "ratio": 1.066667
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L1",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L2",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L3",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L4",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L5",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L6",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Idler R",
+     "ratio": 1.066667
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R1",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R2",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R3",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R4",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R5",
+     "ratio": 0.888889
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R6",
+     "ratio": 0.888889
+    }
+   ],
+   "fixed": [
+    "Hull:1"
+   ],
+   "conflicts": [],
+   "free_travel": {
+    "Gun pitch": {
+     "min": -21.7,
+     "min_by": "Hull:1",
+     "max": 23.01,
+     "max_by": "Turret:1"
+    }
+   },
+   "drive_test": {
+    "drive": [
+     {
+      "joint": "Sprocket L",
+      "value": 90
+     },
+     {
+      "joint": "Turret yaw",
+      "value": 45
+     },
+     {
+      "joint": "Gun pitch",
+      "value": 10
+     }
+    ],
+    "moved": true,
+    "values": {
+     "Turret yaw": 45.0,
+     "Gun pitch": 10.0,
+     "Sprocket L": 90.0,
+     "Idler L": 96.0,
+     "Road wheel L1": 80.0,
+     "Road wheel L2": 80.0,
+     "Road wheel L3": 80.0,
+     "Road wheel L4": 80.0,
+     "Road wheel L5": 80.0,
+     "Road wheel L6": 80.0,
+     "Sprocket R": 0.0,
+     "Idler R": 0.0,
+     "Road wheel R1": 0.0,
+     "Road wheel R2": 0.0,
+     "Road wheel R3": 0.0,
+     "Road wheel R4": 0.0,
+     "Road wheel R5": 0.0,
+     "Road wheel R6": 0.0
+    }
+   }
+  },
+  "light-tank": {
+   "title": "Iron Tread light tank",
+   "file": "models/light-tank.sc",
+   "source": "models/src/light-tank.json",
+   "thumbnail": "models/thumbs/light-tank.png",
+   "mass_kg": 11984.848,
+   "center_of_mass_mm": [
+    92.4,
+    0.0,
+    670.4
+   ],
+   "bbox_mm": {
+    "min": [
+     -2684.3,
+     -1400.0,
+     0.0
+    ],
+    "max": [
+     4681.6,
+     1400.0,
+     1920.0
+    ]
+   },
+   "size_mm": [
+    7365.9,
+    2800.0,
+    1920.0
+   ],
+   "bodies": 32,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Aluminum": 2678.7,
+    "Rubber": 159.0,
+    "Steel": 9147.2
+   },
+   "interferences": 0,
+   "interference_check_complete": true,
+   "components": [
+    {
+     "name": "Hull:1",
+     "mass_kg": 2649.6,
+     "bodies": [
+      "Hull",
+      "Track guard L",
+      "Track guard R"
+     ]
+    },
+    {
+     "name": "Turret:1",
+     "mass_kg": 471.8,
+     "bodies": [
+      "Turret"
+     ]
+    },
+    {
+     "name": "Gun:1",
+     "mass_kg": 758.0,
+     "bodies": [
+      "Mantlet",
+      "Barrel"
+     ]
+    },
+    {
+     "name": "Track L:1",
+     "mass_kg": 2257.1,
+     "bodies": [
+      "Track L"
+     ]
+    },
+    {
+     "name": "Sprocket L:1",
+     "mass_kg": 236.5,
+     "bodies": [
+      "Sprocket L"
+     ]
+    },
+    {
+     "name": "Idler L:1",
+     "mass_kg": 246.6,
+     "bodies": [
+      "Idler L"
+     ]
+    },
+    {
+     "name": "Road wheel L1:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel L1",
+      "Tyre L1"
+     ]
+    },
+    {
+     "name": "Road wheel L2:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel L2",
+      "Tyre L2"
+     ]
+    },
+    {
+     "name": "Road wheel L3:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel L3",
+      "Tyre L3"
+     ]
+    },
+    {
+     "name": "Road wheel L4:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel L4",
+      "Tyre L4"
+     ]
+    },
+    {
+     "name": "Road wheel L5:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel L5",
+      "Tyre L5"
+     ]
+    },
+    {
+     "name": "Track R:1",
+     "mass_kg": 2257.1,
+     "bodies": [
+      "Track R"
+     ]
+    },
+    {
+     "name": "Sprocket R:1",
+     "mass_kg": 236.5,
+     "bodies": [
+      "Sprocket R"
+     ]
+    },
+    {
+     "name": "Idler R:1",
+     "mass_kg": 246.6,
+     "bodies": [
+      "Idler R"
+     ]
+    },
+    {
+     "name": "Road wheel R1:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel R1",
+      "Tyre R1"
+     ]
+    },
+    {
+     "name": "Road wheel R2:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel R2",
+      "Tyre R2"
+     ]
+    },
+    {
+     "name": "Road wheel R3:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel R3",
+      "Tyre R3"
+     ]
+    },
+    {
+     "name": "Road wheel R4:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel R4",
+      "Tyre R4"
+     ]
+    },
+    {
+     "name": "Road wheel R5:1",
+     "mass_kg": 262.5,
+     "bodies": [
+      "Wheel R5",
+      "Tyre R5"
+     ]
+    }
+   ],
+   "joints": [
+    {
+     "name": "Turret yaw",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Turret:1",
+     "origin_mm": [
+      -100.0,
+      0.0,
+      1400.0
+     ],
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "name": "Gun pitch",
+     "type": "revolute",
+     "a": "Turret:1",
+     "b": "Gun:1",
+     "origin_mm": [
+      965.6,
+      0.0,
+      1665.0
+     ],
+     "axis": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "limits": [
+      -10.0,
+      20.0
+     ],
+     "unit": "deg"
+    },
+    {
+     "name": "Track L mount",
+     "type": "rigid",
+     "a": "Hull:1",
+     "b": "Track L:1"
+    },
+    {
+     "name": "Sprocket L",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Sprocket L:1",
+     "origin_mm": [
+      -2351.5,
+      1150.0,
+      552.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Idler L",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Idler L:1",
+     "origin_mm": [
+      2362.5,
+      1150.0,
+      513.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L1",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L1:1",
+     "origin_mm": [
+      -1750.0,
+      1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L2",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L2:1",
+     "origin_mm": [
+      -875.0,
+      1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L3",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L3:1",
+     "origin_mm": [
+      0.0,
+      1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L4",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L4:1",
+     "origin_mm": [
+      875.0,
+      1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel L5",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel L5:1",
+     "origin_mm": [
+      1750.0,
+      1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Track R mount",
+     "type": "rigid",
+     "a": "Hull:1",
+     "b": "Track R:1"
+    },
+    {
+     "name": "Sprocket R",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Sprocket R:1",
+     "origin_mm": [
+      -2351.5,
+      -1150.0,
+      552.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Idler R",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Idler R:1",
+     "origin_mm": [
+      2362.5,
+      -1150.0,
+      513.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R1",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R1:1",
+     "origin_mm": [
+      -1750.0,
+      -1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R2",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R2:1",
+     "origin_mm": [
+      -875.0,
+      -1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R3",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R3:1",
+     "origin_mm": [
+      0.0,
+      -1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R4",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R4:1",
+     "origin_mm": [
+      875.0,
+      -1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "name": "Road wheel R5",
+     "type": "revolute",
+     "a": "Hull:1",
+     "b": "Road wheel R5:1",
+     "origin_mm": [
+      1750.0,
+      -1150.0,
+      363.1
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    }
+   ],
+   "motion_links": [
+    {
+     "driver": "Sprocket L",
+     "driven": "Idler L",
+     "ratio": 1.08
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L1",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L2",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L3",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L4",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket L",
+     "driven": "Road wheel L5",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Idler R",
+     "ratio": 1.08
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R1",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R2",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R3",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R4",
+     "ratio": 0.9
+    },
+    {
+     "driver": "Sprocket R",
+     "driven": "Road wheel R5",
+     "ratio": 0.9
+    }
+   ],
+   "fixed": [
+    "Hull:1"
+   ],
+   "conflicts": [],
+   "free_travel": {
+    "Gun pitch": {
+     "min": -23.01,
+     "min_by": "Turret:1",
+     "max": 23.01,
+     "max_by": "Turret:1"
+    }
+   },
+   "drive_test": {
+    "drive": [
+     {
+      "joint": "Sprocket L",
+      "value": 90
+     },
+     {
+      "joint": "Turret yaw",
+      "value": 45
+     },
+     {
+      "joint": "Gun pitch",
+      "value": 10
+     }
+    ],
+    "moved": true,
+    "values": {
+     "Turret yaw": 45.0,
+     "Gun pitch": 10.0,
+     "Sprocket L": 90.0,
+     "Idler L": 97.2,
+     "Road wheel L1": 81.0,
+     "Road wheel L2": 81.0,
+     "Road wheel L3": 81.0,
+     "Road wheel L4": 81.0,
+     "Road wheel L5": 81.0,
+     "Sprocket R": 0.0,
+     "Idler R": 0.0,
+     "Road wheel R1": 0.0,
+     "Road wheel R2": 0.0,
+     "Road wheel R3": 0.0,
+     "Road wheel R4": 0.0,
+     "Road wheel R5": 0.0
+    }
+   }
+  },
+  "shell": {
+   "title": "Iron Tread shell",
+   "file": "models/shell.sc",
+   "source": "models/src/shell.json",
+   "thumbnail": "models/thumbs/shell.png",
+   "mass_kg": 41.694,
+   "center_of_mass_mm": [
+    234.0,
+    -0.0,
+    -0.0
+   ],
+   "bbox_mm": {
+    "min": [
+     0.0,
+     -65.0,
+     -65.0
+    ],
+    "max": [
+     600.0,
+     65.0,
+     65.0
+    ]
+   },
+   "size_mm": [
+    600.0,
+    130.0,
+    130.0
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Steel": 41.7
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  },
+  "tank-trap": {
+   "title": "Iron Tread tank trap",
+   "file": "models/tank-trap.sc",
+   "source": "models/src/tank-trap.json",
+   "thumbnail": "models/thumbs/tank-trap.png",
+   "mass_kg": 1281.874,
+   "center_of_mass_mm": [
+    -0.0,
+    0.0,
+    623.5
+   ],
+   "bbox_mm": {
+    "min": [
+     -780.8,
+     -780.8,
+     -0.0
+    ],
+    "max": [
+     780.8,
+     780.8,
+     1247.1
+    ]
+   },
+   "size_mm": [
+    1561.6,
+    1561.6,
+    1247.1
+   ],
+   "bodies": 1,
+   "all_closed": true,
+   "mass_by_material_kg": {
+    "Steel": 1281.9
+   },
+   "interferences": 0,
+   "interference_check_complete": true
+  }
+ }
+}

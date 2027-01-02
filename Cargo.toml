@@ -14,6 +14,17 @@ authors = ["SolidCraft contributors"]
 repository = "https://github.com/bherbruck/solidcraft"
 
 [workspace.dependencies]
+solidcraft-game-core = { path = "crates/game-core" }
+solidcraft-game-material = { path = "crates/game-material" }
+solidcraft-game-erp = { path = "crates/game-erp" }
+solidcraft-game-foundry = { path = "crates/game-foundry" }
+solidcraft-game-logic = { path = "crates/game-logic" }
+solidcraft-game-script = { path = "crates/game-script" }
+solidcraft-game-session = { path = "crates/game-session" }
+solidcraft-game-physics = { path = "crates/game-physics" }
+solidcraft-game-build = { path = "crates/game-build" }
+solidcraft-game-render = { path = "crates/game-render" }
+solidcraft-game-editor = { path = "crates/game-editor" }
 robust = "1.2"
 # internal
 craft-plugin = { path = "crates/craft-plugin" }
@@ -74,6 +85,7 @@ solidcraft-kernel-probe = { path = "crates/kernel-probe" }
 solidcraft-kernel-scx = { path = "crates/kernel-scx" }
 solidcraft-render = { path = "crates/render" }
 solidcraft-dynamics = { path = "crates/dynamics" }
+solidcraft-physics = { path = "crates/physics" }
 solidcraft-gpu = { path = "crates/gpu" }
 # Without its default `mesh-convert`: only the app roots (and tests) turn it on, so the kernel stub
 # build (`cargo xtask kernel-stub`) can leave it out.
@@ -169,6 +181,8 @@ solidcraft-testkit = { path = "crates/testkit" }
 
 # foundation
 thiserror = "2"
+# play mode's rigid-body solver and collision detection (crates/physics): pure Rust, builds for wasm
+rapier3d = { version = "0.36", default-features = false, features = ["dim3", "f32", "std"] }
 unicode-general-category = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 # derive macros (crates/derive); already in the tree through serde_derive
@@ -254,7 +268,8 @@ toml = "1"
 # Modules stay on for command namespaces (the engine installs no module resolver and disables
 # `import`), closures for `list.filter(|x| ...)`. Never `unchecked`: the limits need it off.
 rhai = { version = "1.27", default-features = false, features = ["std", "sync", "no_time", "no_custom_syntax"] }
-# TypeScript code mode (RFC #32260), used only by crates/script: QuickJS-NG through rquickjs (MIT;
+# TypeScript code mode (RFC #32260), used only by crates/script (oxc also by crates/game-script, to find a
+# behaviour module's exports): QuickJS-NG through rquickjs (MIT;
 # the C engine is compiled with the crate's own wasm libc for the web build, which needs clang), and
 # oxc's TypeScript parser (MIT), which the stripper uses to blank types in place. Only `std` (eval
 # file names): no module loader, no quickjs-libc (no file, network or process), no `parallel`.

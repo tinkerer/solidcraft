@@ -42,6 +42,18 @@ fn glyph(plan: &[JointGlyph], id: u64) -> &JointGlyph {
 }
 
 #[test]
+fn switching_game_view_toggles_editor_joint_markers_during_play() {
+    let mut h = harness();
+    h.app.run("play.start", json!({"gravity":[0,0,0],"floor":false})).unwrap();
+    assert_eq!(plan_at(&mut h, 120.0).len(), 2);
+    h.app.run("play.view", json!({"game":true})).unwrap();
+    assert!(plan_at(&mut h, 120.0).is_empty());
+    assert!(h.app.viewport.quiet_motion.is_none());
+    h.app.run("play.view", json!({"game":false})).unwrap();
+    assert_eq!(plan_at(&mut h, 120.0).len(), 2);
+}
+
+#[test]
 fn a_rigid_joint_draws_a_square_and_a_moving_joint_its_axis() {
     let mut h = harness();
     let (hinge, glue) = (id(&h, "Hinge"), id(&h, "Glue"));
@@ -393,7 +405,7 @@ fn occurrence_sizes_uses_outline_bounds_for_cold_bodies_and_refreshes_once_meshe
 
     // Cache is now populated for this revision with exact mesh-bounds diagonals.
     let cached = super::OCCURRENCE_SIZES
-        .with(|o| o.borrow().as_ref().filter(|(k, _)| *k == app.session.revision).map(|(_, v)| v.clone()))
+        .with(|o| o.borrow().as_ref().filter(|(k, _)| *k == (app.session.uid, app.session.revision)).map(|(_, v)| v.clone()))
         .expect("OCCURRENCE_SIZES should be cached once every body is meshed");
     let model = app.session.model.state();
     let by_name = crate::preview::by_name(&world);
@@ -453,7 +465,7 @@ fn occurrence_sizes_caches_provisional_sizes_for_cold_masked_body_and_refreshes_
     let _ = world.bodies[0].mesh_bounds();
     let refreshed = super::occurrence_sizes(&app.session);
     assert_eq!(app.session.revision, rev_before);
-    assert!(super::OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().is_some_and(|(k, _)| *k == rev_before)));
+    assert!(super::OCCURRENCE_SIZES.with(|o| o.borrow().as_ref().is_some_and(|(k, _)| *k == (app.session.uid, rev_before))));
     assert_eq!(super::occurrence_sizes(&app.session), refreshed);
 }
 

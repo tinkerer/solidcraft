@@ -1,0 +1,24 @@
+[package]
+name = "solidcraft-game-physics"
+description = "Game physics: rigid bodies, colliders from CAD, joints and vehicles stepped for a game world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Bit-identical stepping on every platform (libm maths in the solver), for lockstep multiplayer
+# and replays that cross from native to the web. Off by default: it is slower, and it would also
+# change Play mode's numbers in a binary that links both.
+deterministic = ["rapier3d/enhanced-determinism"]
+
+[dependencies]
+rapier3d = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+solidcraft-game-core = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true, features = ["std"] }

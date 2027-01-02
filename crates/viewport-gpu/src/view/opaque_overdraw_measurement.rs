@@ -305,6 +305,7 @@ fn overdraw_frame(scene: GpuScene, cam: &Camera, width: u32, height: u32, finish
         ground: None,
         occlusion: false,
         coarse_lod_px: None,
+        game_lod_px: None,
         edge_px: EDGE_PX,
     }
 }

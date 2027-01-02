@@ -1,0 +1,548 @@
+{
+ "title": "Foundry Front resource node",
+ "generator": "games/tools/build_models.py (foundry_front.resource_node)",
+ "commands": [
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      1,
+      0
+     ]
+    },
+    "name": "Outcrop section 1"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      2341.953,
+      0
+     ],
+     [
+      1575.687,
+      973.083
+     ],
+     [
+      557.361,
+      1458.075
+     ],
+     [
+      -658.338,
+      1722.232
+     ],
+     [
+      -1676.664,
+      1035.442
+     ],
+     [
+      -1938.047,
+      0
+     ],
+     [
+      -1477.118,
+      -912.211
+     ],
+     [
+      -705.444,
+      -1845.464
+     ],
+     [
+      604.468,
+      -1581.306
+     ],
+     [
+      1376.142,
+      -849.852
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      500
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      1,
+      0
+     ]
+    },
+    "name": "Outcrop section 2"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      1711.894,
+      436.101
+     ],
+     [
+      836.732,
+      920.726
+     ],
+     [
+      26.842,
+      1561.049
+     ],
+     [
+      -1016.4,
+      1187.069
+     ],
+     [
+      -1473.842,
+      413.461
+     ],
+     [
+      -1618.64,
+      -412.344
+     ],
+     [
+      -1080.554,
+      -1189.024
+     ],
+     [
+      -24.663,
+      -1434.337
+     ],
+     [
+      836.706,
+      -977.201
+     ],
+     [
+      1801.927,
+      -505.5
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      900
+     ],
+     "x_dir": [
+      1,
+      0,
+      0
+     ],
+     "y_dir": [
+      0,
+      1,
+      0
+     ]
+    },
+    "name": "Outcrop section 3"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      615.666,
+      374.4
+     ],
+     [
+      320.644,
+      799.426
+     ],
+     [
+      -284.107,
+      859.304
+     ],
+     [
+      -596.08,
+      408.371
+     ],
+     [
+      -937.962,
+      23.617
+     ],
+     [
+      -793.255,
+      -482.395
+     ],
+     [
+      -292.279,
+      -728.705
+     ],
+     [
+      238.156,
+      -720.321
+     ],
+     [
+      742.757,
+      -508.858
+     ],
+     [
+      986.459,
+      -24.838
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.loft",
+   "params": {
+    "sections": [
+     {
+      "sketch": "Outcrop section 1"
+     },
+     {
+      "sketch": "Outcrop section 2"
+     },
+     {
+      "sketch": "Outcrop section 3"
+     }
+    ],
+    "operation": "new",
+    "body_name": "Outcrop",
+    "name": "Outcrop"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 260,
+    "top_radius": 40,
+    "height": 1500,
+    "base": [
+     828.955,
+     350.477,
+     500
+    ],
+    "axis": [
+     0.507,
+     0.214,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Crystal 1",
+    "name": "Crystal 1"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 240,
+    "top_radius": 40,
+    "height": 1750,
+    "base": [
+     73.971,
+     595.423,
+     500
+    ],
+    "axis": [
+     0.043,
+     0.347,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Crystal 2",
+    "name": "Crystal 2"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 220,
+    "top_radius": 40,
+    "height": 2000,
+    "base": [
+     -717.999,
+     542.658,
+     500
+    ],
+    "axis": [
+     -0.439,
+     0.332,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Crystal 3",
+    "name": "Crystal 3"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 260,
+    "top_radius": 40,
+    "height": 1500,
+    "base": [
+     -552.637,
+     -233.651,
+     500
+    ],
+    "axis": [
+     -0.322,
+     -0.136,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Crystal 4",
+    "name": "Crystal 4"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 240,
+    "top_radius": 40,
+    "height": 1750,
+    "base": [
+     -110.956,
+     -893.134,
+     500
+    ],
+    "axis": [
+     -0.068,
+     -0.546,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Crystal 5",
+    "name": "Crystal 5"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 220,
+    "top_radius": 40,
+    "height": 2000,
+    "base": [
+     478.666,
+     -361.772,
+     500
+    ],
+    "axis": [
+     0.279,
+     -0.211,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Crystal 6",
+    "name": "Crystal 6"
+   }
+  },
+  {
+   "command": "solid.cone",
+   "params": {
+    "radius": 380,
+    "top_radius": 60,
+    "height": 2600,
+    "base": [
+     0,
+     0,
+     700
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "body_name": "Crystal core",
+    "name": "Crystal core"
+   }
+  },
+  {
+   "command": "solid.combine",
+   "params": {
+    "target": "Crystal 1",
+    "tools": [
+     "Outcrop"
+    ],
+    "operation": "cut",
+    "keep_tools": true,
+    "name": "Crystal 1 seat"
+   }
+  },
+  {
+   "command": "solid.combine",
+   "params": {
+    "target": "Crystal 2",
+    "tools": [
+     "Outcrop"
+    ],
+    "operation": "cut",
+    "keep_tools": true,
+    "name": "Crystal 2 seat"
+   }
+  },
+  {
+   "command": "solid.combine",
+   "params": {
+    "target": "Crystal 3",
+    "tools": [
+     "Outcrop"
+    ],
+    "operation": "cut",
+    "keep_tools": true,
+    "name": "Crystal 3 seat"
+   }
+  },
+  {
+   "command": "solid.combine",
+   "params": {
+    "target": "Crystal 4",
+    "tools": [
+     "Outcrop"
+    ],
+    "operation": "cut",
+    "keep_tools": true,
+    "name": "Crystal 4 seat"
+   }
+  },
+  {
+   "command": "solid.combine",
+   "params": {
+    "target": "Crystal 5",
+    "tools": [
+     "Outcrop"
+    ],
+    "operation": "cut",
+    "keep_tools": true,
+    "name": "Crystal 5 seat"
+   }
+  },
+  {
+   "command": "solid.combine",
+   "params": {
+    "target": "Crystal 6",
+    "tools": [
+     "Outcrop"
+    ],
+    "operation": "cut",
+    "keep_tools": true,
+    "name": "Crystal 6 seat"
+   }
+  },
+  {
+   "command": "solid.combine",
+   "params": {
+    "target": "Crystal core",
+    "tools": [
+     "Outcrop"
+    ],
+    "operation": "cut",
+    "keep_tools": true,
+    "name": "Crystal core seat"
+   }
+  },
+  {
+   "command": "material.create",
+   "params": {
+    "name": "Granite",
+    "density_g_cm3": 2.7
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Outcrop"
+    ],
+    "material": "Granite"
+   }
+  },
+  {
+   "command": "material.assign",
+   "params": {
+    "bodies": [
+     "Crystal 1",
+     "Crystal 2",
+     "Crystal 3",
+     "Crystal 4",
+     "Crystal 5",
+     "Crystal 6",
+     "Crystal core"
+    ],
+    "material": "Glass"
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Outcrop"
+    ],
+    "color": "#6b655c",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "dielectric_ior": 1.5
+    }
+   }
+  },
+  {
+   "command": "appearance.assign",
+   "params": {
+    "bodies": [
+     "Crystal 1",
+     "Crystal 2",
+     "Crystal 3",
+     "Crystal 4",
+     "Crystal 5",
+     "Crystal 6",
+     "Crystal core"
+    ],
+    "color": "#38c7a8",
+    "opacity": 1,
+    "pbr": {
+     "metallic": 0.1,
+     "roughness": 0.15,
+     "dielectric_ior": 1.5
+    }
+   }
+  }
+ ]
+}

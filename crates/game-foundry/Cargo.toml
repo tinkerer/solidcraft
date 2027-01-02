@@ -1,0 +1,18 @@
+[package]
+name = "solidcraft-game-foundry"
+description = "Foundry Front, SolidCraft's sample RTS: camera, selection and orders, harvesting, combat, an enemy AI, and factories whose production runs the game-erp economy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+solidcraft-game-core = { workspace = true }
+solidcraft-game-erp = { workspace = true }
+# det: the same transcendental bits on every platform, so lockstep games agree (clippy.toml)
+cad-geom = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,19 @@
+[package]
+name = "solidcraft-game-material"
+description = "Game materials: physical materials tied to CAD material data, PBR surfaces, UV mapping, textures and shader graphs compiled to WGSL"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# det: the same transcendental bits on every platform, so baked UVs and textures agree
+cad-geom = { workspace = true }
+# parse and validate generated and hand-written WGSL
+naga = { workspace = true, features = ["wgsl-in"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+solidcraft-game-core = { workspace = true }
+thiserror = { workspace = true }

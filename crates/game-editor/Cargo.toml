@@ -1,0 +1,23 @@
+[package]
+name = "solidcraft-game-editor"
+description = "The game editor's egui panels: hierarchy, inspector, Logic Graph canvas, material editor, Scene Editor gizmos and Game View"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The same rotation maths on every platform (Euler angles in the inspector, #13866).
+cad-geom = { workspace = true }
+egui = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+solidcraft-game-core = { workspace = true }
+# Colours, sizes and spacing come from the theme's tokens.
+solidcraft-theme = { workspace = true }
+# Widgets publish their handles, so tests, scenarios and the control channel find them by name.
+solidcraft-ui-registry = { workspace = true }
+# Every label goes through the message catalogs.
+solidcraft-ui-text = { workspace = true }

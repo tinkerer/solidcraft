@@ -1,0 +1,23 @@
+[package]
+name = "solidcraft-game-script"
+description = "Game behaviours in TypeScript (the embedded script runtime) and Rust, with the typed game API they call"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the one embedded script runtime: TypeScript on QuickJS-NG, limits, Stop, typed errors
+craft-script = { workspace = true }
+# det: the host's deterministic Math.sin and friends, the same bits on every platform
+cad-geom = { workspace = true }
+solidcraft-game-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# finding a behaviour module's `export`s in place (craft-script's stripper uses the same parser)
+oxc_allocator = { workspace = true }
+oxc_ast = { workspace = true }
+oxc_parser = { workspace = true }
+oxc_span = { workspace = true }

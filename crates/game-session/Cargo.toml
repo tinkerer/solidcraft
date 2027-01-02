@@ -1,0 +1,23 @@
+[package]
+name = "solidcraft-game-session"
+description = "One game session shared by the Scene Editor, GameObject Editor and Game View windows: edits, selection and play state as messages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# det: the same trigonometry on every platform (scene cameras agree across windows)
+cad-geom = { workspace = true }
+solidcraft-game-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+# The BroadcastChannel transport: browser windows of one origin share a session.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = ["BroadcastChannel", "EventTarget", "Location", "MessageEvent", "Window"] }

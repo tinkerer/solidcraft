@@ -715,6 +715,8 @@ script_fields! {
         copied_bodies, next_component_color_index, linked_bodies_left_out, plugin_data_omissions,
         // Additional weld and review records.
         weld_bodies, weld_sequence, markup_images,
+        // Play's derived collision and mass caches: rebuilt from the design, never scripted.
+        play_preparation, play_mass_table, play_world,
     ],
 }
 script_fields! {

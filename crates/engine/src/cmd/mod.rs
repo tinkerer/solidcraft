@@ -390,6 +390,7 @@ mod frame_joint_plate;
 pub mod frame_profile_file;
 mod frame_rotate_member;
 mod free_occurrences;
+pub(crate) mod game;
 mod gear_profile;
 mod gears;
 mod generator;
@@ -482,6 +483,7 @@ mod panels;
 mod parameter_sweep;
 mod parameters;
 mod plastic;
+pub(crate) mod play;
 mod print_face;
 mod remove_history;
 mod render;
@@ -1060,7 +1062,7 @@ static FAMILIES: std::sync::OnceLock<Vec<(&'static str, &'static [CommandSpec])>
 
 /// The keys of the families [`gather_command_specs`] reads, in toolbar order. `install` must
 /// hand over exactly these.
-const FAMILY_KEYS: &[&str] = &["cam"];
+const FAMILY_KEYS: &[&str] = &["cam", "game"];
 
 /// Hands the engine the commands of the families that live in crates of their own. Call it
 /// through `solidcraft_engine_app::install()`, first thing in every program: the engine can't
@@ -1138,6 +1140,7 @@ fn gather_command_specs() -> Vec<&'static CommandSpec> {
     v.extend(vertex_chamfer::COMMANDS.iter());
     v.extend(features_more::COMMANDS.iter());
     v.extend(family("cam"));
+    v.extend(family("game"));
     v.extend(cell_grid::COMMANDS.iter());
     v.extend(living_hinge::COMMANDS.iter());
     v.extend(solid_sweep::COMMANDS.iter());
@@ -1187,6 +1190,8 @@ fn gather_command_specs() -> Vec<&'static CommandSpec> {
     v.extend(tolerance_study::COMMANDS.iter());
     v.extend(motion::COMMANDS.iter());
     v.extend(motion_simulate::COMMANDS.iter());
+    v.extend(play::COMMANDS.iter());
+    v.extend(game::COMMANDS.iter());
     v.extend(motion_simulate::load_case::COMMANDS.iter());
     v.extend(motion_simulate::motor_check::COMMANDS.iter());
     v.extend(panels::COMMANDS.iter());

@@ -29,6 +29,10 @@ pub enum Kind {
     Aheaded,
     Gear,
     GearPreviewed,
+    Collider,
+    ColliderReady,
+    Mass,
+    MassReady,
 }
 impl Kind {
     fn byte(self) -> u8 {
@@ -47,6 +51,10 @@ impl Kind {
             Self::Aheaded => 11,
             Self::Gear => 12,
             Self::GearPreviewed => 13,
+            Self::Collider => 14,
+            Self::ColliderReady => 15,
+            Self::Mass => 16,
+            Self::MassReady => 17,
         }
     }
 
@@ -56,6 +64,8 @@ impl Kind {
             Self::Mesh | Self::Meshed => mesh_wire::LIMIT,
             Self::Ahead => solidcraft_engine::browser_ahead::MAX_REQUEST,
             Self::Aheaded => solidcraft_engine::browser_ahead::MAX_REPLY,
+            Self::Mass | Self::MassReady => 32 * 1024 * 1024,
+            Self::Collider | Self::ColliderReady => solidcraft_engine::shape_worker::MAX_BYTES,
             Self::Check | Self::Checked => BrowserCheck::MAX_PAYLOAD,
             Self::Transform => BrowserTransform::MAX_REQUEST,
             Self::Transformed => BrowserTransform::MAX_REPLY,
@@ -104,6 +114,10 @@ pub fn read(bytes: &[u8]) -> Result<(Kind, u64, &[u8]), &'static str> {
         (Some(11), 1.., false) => Kind::Aheaded,
         (Some(12), 1.., false) => Kind::Gear,
         (Some(13), 1.., false) => Kind::GearPreviewed,
+        (Some(14), 1.., false) => Kind::Collider,
+        (Some(15), 1.., false) => Kind::ColliderReady,
+        (Some(16), 1.., false) => Kind::Mass,
+        (Some(17), 1.., false) => Kind::MassReady,
         _ => return Err("invalid Form CAD worker frame"),
     };
     if payload.len() > kind.max_payload() {
@@ -123,7 +137,8 @@ pub fn frame_bytes(value: wasm_bindgen::JsValue) -> Result<Vec<u8>, &'static str
         .max(BrowserGearPreview::MAX_REPLY)
         .max(BrowserCheck::MAX_PAYLOAD)
         .max(mesh_wire::LIMIT)
-        .max(solidcraft_engine::browser_ahead::MAX_REPLY);
+        .max(solidcraft_engine::browser_ahead::MAX_REPLY)
+        .max(solidcraft_engine::shape_worker::MAX_BYTES);
     if bytes.length() as usize > HEADER + maximum {
         return Err("Form CAD worker frame exceeds its transfer limit");
     }

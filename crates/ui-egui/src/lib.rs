@@ -160,6 +160,7 @@ mod paste_job;
 pub use solidcraft_ui_kit::frame;
 pub mod frame_rate;
 pub mod frame_section_picker;
+pub mod game_workspace;
 pub mod gizmo;
 pub mod gpu;
 pub mod help;
@@ -398,6 +399,7 @@ pub(crate) mod pick_index;
 pub(crate) mod pick_policy;
 pub(crate) mod place_gizmo;
 mod plane_resize;
+pub(crate) mod play_mode;
 mod plugin_events;
 mod plugin_images;
 pub mod plugin_install;
@@ -1191,6 +1193,8 @@ pub struct SolveApp {
     pub(crate) insert_remeasure: Option<dialogs_insert_drawing::Remeasure>,
     pub viewport: viewport::ViewportState,
     pub render_workspace: render_workspace::State,
+    /// The Game workspace's views, windows and Game View run (`game_workspace.rs`).
+    pub game_ws: game_workspace::State,
     pub drawing_workspace: drawing_workspace::State,
     pub tool: Option<tools::Tool>,
     pub(crate) ink_color: Option<[u8; 3]>,
@@ -1838,6 +1842,7 @@ impl SolveApp {
             insert_remeasure: None,
             viewport: viewport::ViewportState::default(),
             render_workspace,
+            game_ws: game_workspace::State::default(),
             drawing_workspace: Default::default(),
             tool: None,
             ink_color: None,
@@ -2213,6 +2218,7 @@ impl SolveApp {
         if safe_graphics::blur(self) {
             self.blur.install(rs, built.blur);
         }
+        self.game_ws.adopt(rs);
         #[cfg(not(target_arch = "wasm32"))]
         self.plugin_shaders.install(rs);
         #[cfg(not(target_arch = "wasm32"))]
@@ -3947,6 +3953,12 @@ impl SolveApp {
     }
 
     fn start_with_variant_memory(&mut self, id: &str, remember_variant: bool, opener: Option<egui::Rect>, section_edit: bool) {
+        // Play from the ribbon, a key or command search is prepared a little a frame, so a large
+        // design's shapes never hold the window; `play.start` run by an agent does it in one call.
+        if id == "play.start" {
+            play_mode::begin(self);
+            return;
+        }
         // A tool can be started outside the frame's scope (a direct `start`, a shortcut in
         // `logic`): build its hint in the user's language, not the thread default.
         let _language = solidcraft_ui_text::scope(&self.preferences.language);
@@ -6940,6 +6952,9 @@ impl SolveApp {
         let _language = solidcraft_ui_text::scope(&self.preferences.language);
         panel_runtime::tick_app(self, ctx);
         // A plugin screen with the keys takes them before any shortcut sees them.
+        if fresh_input {
+            play_mode::reserve_loader_keys(self, ctx);
+        }
         plugin_screens::tick(self, ctx, fresh_input);
         if fresh_input {
             render_ui::focus_shortcut(self, ctx);
@@ -6953,7 +6968,9 @@ impl SolveApp {
         }
         frame_watch::step(self, "before the ticks");
         refused_part::next_frame(self, ctx);
-        gpu::tick_tessellation(self);
+        if !play_mode::is_preparing(self) {
+            gpu::tick_tessellation(self);
+        }
         file_picker::tick(self, ctx);
         forms_prototype::background_tick(self, ctx);
         dialogs_save_mesh::tick_wait(self, ctx);
@@ -6990,9 +7007,14 @@ impl SolveApp {
         if self.saving.is_some() || self.verifying.is_some() || self.edit_in_place.refreshing() || self.insert_read.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
         }
-        open_meshing::tick(self, ctx);
+        if !play_mode::is_preparing(self) {
+            open_meshing::tick(self, ctx);
+        }
         stand_up::tick(self, ctx);
-        open_meshing::refresh(self, ctx.input(|i| i.time));
+        play_mode::tick(self, ctx, fresh_input);
+        if !play_mode::is_preparing(self) {
+            open_meshing::refresh(self, ctx.input(|i| i.time));
+        }
         // weld beads being built off the window thread: look again soon, to draw them when ready
         if self.session.weld_beads_building() {
             ctx.request_repaint_after(std::time::Duration::from_millis(60));
@@ -7474,6 +7496,7 @@ impl SolveApp {
         let host = self.view_windows.current_window();
         let opening_host = self.view_windows.opening_host(Some(host));
         plugins::tick(self, ui.ctx(), false);
+        game_workspace::tick(self, ui.ctx());
         // The folders the user allowed linked files to be read from (Preferences, General): an importer
         // plugin's link outside its design's folder is read only from one of them. The user's own
         // setting, never the design's.
@@ -7577,6 +7600,11 @@ impl SolveApp {
         self.poll_deferred(ui.ctx());
         self.poll_delete_check(ui.ctx());
         timeline::tick_playback(self, ui.ctx());
+        if self.session.play_view().game && !self.home.open {
+            self.shell.ribbon_overlay = None;
+            view_windows::show_clean(self, ui);
+            return;
+        }
         if !self.home.open && view_windows::is_clean(self) {
             view_windows::show_clean(self, ui);
             if matches!(self.dialog.as_ref().map(|dialog| &dialog.kind), Some(dialogs::Kind::InsertDesign(_))) {
@@ -7778,6 +7806,15 @@ impl SolveApp {
     }
 
     fn show_workspace(&mut self, ui: &mut egui::Ui) {
+        if self.session.play_view().game {
+            viewport::show(self, ui);
+            return;
+        }
+        if game_workspace::active(self) {
+            dim_view::set_model_drawn(Vec::new());
+            game_workspace::show(self, ui);
+            return;
+        }
         // Form mode's jobs run first, whichever views draw the cage: a Finish or preview started
         // from the card in a tiled window lands there too. The view then draws the cage with the
         // design, as it draws an open sketch (`viewport::show_view`).
