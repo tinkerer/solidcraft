@@ -9,7 +9,11 @@ native backends, WebGPU and WebGL2.
 
 In progress. v0 is on branch `game/render`: PBR, textures, custom WGSL surfaces, sun shadows,
 point and spot lights, sky, fog, instancing, several cameras, offscreen read-back. It is tested
-headless on lavapipe under WebGL2 limits. It is not yet wired into the editor or the player.
+headless on lavapipe under WebGL2 limits. The player draws with it (branch `game/runtime`).
+
+Branch `game/render-ibl-bloom` adds image-based lighting from HDR environment maps, bloom, glass
+refraction and anti-aliasing (MSAA and FXAA): see [Environment maps](#environment-maps-ibl),
+[Bloom](#bloom), [Glass](#glass) and [Anti-aliasing](#anti-aliasing).
 
 ## Design
 
@@ -44,7 +48,17 @@ headless on lavapipe under WebGL2 limits. It is not yet wired into the editor or
      `textureSampleCompareLevel`, with a normal offset and a depth bias of 1.5 texels.
   2. **One pass per camera**, lowest priority first, each in its viewport rectangle. The sky (or
      the camera's clear colour) goes first, then opaque batches sorted by pipeline, material and
-     mesh, then blended batches from the farthest first.
+     mesh, then blended batches from the farthest first. A camera that sees glass ends its pass
+     after the opaque batches, copies the frame (with blurred mips), and draws the glass and then
+     the blended batches in a second pass.
+  3. **Post**, only when the frame needs it: bloom and the composite (tone mapping, sRGB) on an
+     HDR frame, then FXAA. A frame without bloom, glass or FXAA has no post pass and draws
+     straight into the target, as before.
+- **Frame targets**: the camera passes draw into the target itself (the default), into an
+  RGBA16F HDR frame (bloom or glass, where the device renders to RGBA16F), or into an RGBA8
+  intermediate (FXAA without HDR). With 4× MSAA the multisampled colour is resolved into that
+  frame at the end of each camera pass, so bloom, the scene copy and tone mapping see resolved
+  pixels. The shadow map is never multisampled.
 - **Lighting**: metal-roughness PBR, with GGX distribution, height-correlated Smith visibility and
   Schlick Fresnel. Up to 16 lights per camera: directional lights first, then the nearest point
   and spot lights. Point and spot lights fade smoothly to zero at their range. A spot light's cone
@@ -60,8 +74,10 @@ headless on lavapipe under WebGL2 limits. It is not yet wired into the editor or
   and an RGBA tint. Instances that share the mesh `Arc`, the material `Arc` and the index range
   make one `draw_indexed`. Each camera culls every instance by its bounding sphere against the
   frustum before batching.
-- **WebGL2**: no compute, no storage buffers or textures, two bind groups (frame: uniform, shadow
-  map and comparison sampler; material: uniform, 4 textures and a sampler), 11 vertex
+- **WebGL2**: no compute (the environment prefilter, scene copy, bloom and FXAA are render
+  passes), no storage buffers or textures, two bind groups (frame: uniform, shadow map and
+  comparison sampler, environment cube, BRDF table, scene copy and a linear sampler; material:
+  uniform, 4 textures and a sampler: 8 textures of the 16 guaranteed), 11 vertex
   attributes of the 16 guaranteed, u32 indices, `Depth32Float`, RGBA8 textures with CPU mipmaps
   (box-filtered in linear light for sRGB images). The tests open their device with
   `Limits::downlevel_webgl2_defaults()`. The tests also translate every built-in pipeline to
@@ -73,17 +89,136 @@ headless on lavapipe under WebGL2 limits. It is not yet wired into the editor or
   texture too big or mis-sized. A custom shader that fails its checks draws the magenta error
   surface and its error is reported every frame.
 
+## Environment maps (IBL)
+
+`Environment::map: Option<Arc<EnvironmentMap>>` lights the scene from an HDR image instead of
+the ambient hemisphere. Without one nothing changes: the hemisphere and its rough specular term
+are the default.
+
+- **Input**: an equirectangular Radiance `.hdr` (`EnvironmentMap::from_hdr`), or pixels
+  (`from_rgb`, `from_fn`). Orientation as the starter environments' manifest states it: +Z up,
+  `u` with the azimuth from −X through −Y, +X, +Y; the top row is +Z. Values are display-linear
+  radiance, like ambient light (not lux): `map_intensity` scales them. The decoder is ours
+  (RGBE, new-style run-length, flat and old-style repeats, `-Y h +X w` only) and bounded: at most
+  64 MiB and 8192 × 4096; non-finite or negative radiance becomes 0, above 60 000 is clamped (it
+  must fit a half float). Wider maps are box-filtered to 1024 × 512 before upload.
+- **Prefilter (once per map, on the GPU, render passes only)**: the map is uploaded as RGBA16F
+  with a CPU mip chain. A cube of `RendererSettings::environment_size` texels a side (256 by
+  default, 16 to 512) gets up to 6 mips, roughness `mip / (mips − 1)`. Each face and mip is one
+  full-target pass that importance-samples GGX (64 Hammersley samples; mip 0 is a plain lookup)
+  and picks the source mip from each sample's solid angle, so rough mips have no fireflies. The
+  cube is RGBA16F where the device renders to it, otherwise RGBM in RGBA8 (range 0..16), decoded
+  when sampled.
+- **Diffuse**: nine spherical-harmonic coefficients of irradiance ÷ π, computed on the CPU from a
+  ≤ 128 × 64 level of the map (cosine-lobe convolved), in the frame uniform.
+- **Specular**: split sum. The cube at mip `roughness × last mip` times `F0 · A + B` from a
+  32 × 32 BRDF table (GGX, Smith k = α/2 with α = roughness², 128 samples per texel) computed once on the CPU and
+  uploaded as RGBA16F the first time a map is used.
+- **Controls**: `map_intensity`, `map_rotation` (radians about +Z), `map_as_sky` (draw the map as
+  the sky, tone mapped with the scene; otherwise the sky gradient or clear colour stays) and
+  `sky_blur` (0 sharp to 1 as blurred as the roughest mip).
+- **Failure never panics**: a file that does not decode is an `Err` (the player logs it); a map
+  the GPU refuses is reported in `FrameStats::warnings` every frame it is asked for, and the
+  frame is lit by the hemisphere. `FrameStats::environment` says whether a map lit the frame.
+- **Costs**: loading a 1024 × 512 map is one upload and 36 small passes (6 faces × 6 mips).
+  Per pixel, IBL replaces the hemisphere maths with one cube and one table lookup. The GPU copy
+  is dropped after 300 frames unused.
+
+## Bloom
+
+`Environment::bloom: Bloom { enabled, threshold, knee, intensity, radius }`, off by default.
+
+- The camera passes draw linear HDR into an RGBA16F frame (the sky and fog write the values that
+  tone map back to their display colours, so they look as before).
+- Downsample chain: the first step applies a threshold with a soft knee (full above
+  `threshold + knee`, a quadratic ramp below) to a 13-tap filtered half-size image; each next
+  level is a 13-tap downsample of the last, into its own texture. `radius` 0..1 picks how many
+  levels of the most the frame allows (up to 7).
+- Upsample chain: smallest first, each level adds a 3 × 3 tent-filtered copy of the level below
+  (additive blending).
+- Composite: HDR + bloom × `intensity` ÷ levels, then the scene's tone mapping and sRGB, into
+  the target. Emissive surfaces are added before tone mapping, so a bright emissive blooms.
+- **Off costs nothing**: no HDR frame, no extra pass (`FrameStats::post_passes` is 0), the
+  pixels are the same as before. Where RGBA16F is not renderable (or
+  `RendererSettings::hdr` is false) the frame is drawn without bloom and a warning says so.
+
+## Glass
+
+`RenderMaterial` has `transmission` (0..1), `ior` (1..3), `thickness` (m, 0..10),
+`thin_walled`, `attenuation_color` and `attenuation_distance` (Beer–Lambert: white light takes
+that colour after that many metres inside; 0: none). Every value is clamped in the uniform, and
+NaN falls back to the default. `RenderMaterial::glass()` is clear glass (IOR 1.5, 0.1 m,
+slightly green-blue); parts whose CAD material or appearance names glass (`Glass`,
+`Glass - Clear`, `tempered glass`) and that have no material of their own draw with it
+(`build_render_scene`; the player maps them to the starter `glass` material, which now
+refracts). game-material's `PbrSurface` has the same six fields (serde defaults).
+
+- **With float targets**: after a camera's opaque batches the HDR frame is copied into a
+  mip-chained RGBA16F texture (a copy pass and one 2 × 2 downsample pass per mip, up to 6). Glass
+  is then drawn without blending: the view ray is refracted by the surface normal and the IOR
+  (`refract`), followed `thickness` metres, projected to the screen, and the copy is sampled
+  there at mip `roughness × last mip` (rough glass blurs). Thin walls sample straight behind.
+  The sample is tinted by the base colour and the absorption and weighted by
+  `transmission × (1 − Fresnel)`; Fresnel (F0 from the IOR) mixes in the reflection from the
+  environment map (or the hemisphere). Diffuse is scaled by `1 − transmission`.
+- **Order**: opaque, then the copy, then glass farthest first (writing depth), then the blended
+  surfaces farthest first. So blended surfaces in front of glass show, but glass does not show
+  blended surfaces or other glass behind it (they are not in the copy).
+- **Fallback**: without float render targets (or with `RendererSettings::hdr` false) there is no
+  copy: glass is alpha-blended with the same reflection and an opacity of
+  `1 − transmission × (1 − Fresnel) × tint`, drawn with the blended surfaces.
+
+## Anti-aliasing
+
+`RendererSettings::antialiasing`: `Off`, `Msaa`, `Fxaa`, `MsaaFxaa` or `Auto` (the default;
+`AntiAliasing::parse` reads `off|msaa|fxaa|msaa+fxaa|auto`).
+
+- **MSAA** is 4× on the camera passes (colour and depth), resolved at the end of each camera
+  pass into the frame (the target, the HDR frame or the FXAA intermediate), before the scene
+  copy, bloom and tone mapping. Whether the frame's format can multisample is checked once per
+  format on the device (a probe texture under an error scope). `Auto` and `Msaa` use FXAA where
+  it cannot.
+- **FXAA** is a post pass on the display (tone-mapped, sRGB-encoded) image: five luma taps; where
+  the local contrast is above `max(1/32, 1/8 of the brightest)` it blends two and four taps
+  along the edge direction, keeping the four-tap result only when it stays in the local luma
+  range. Without HDR, the camera passes draw into an RGBA8 intermediate for it; with HDR, the
+  composite does.
+- `FrameStats::samples` and `FrameStats::fxaa` say what a frame used. The player takes `?aa=` on
+  the web page (and `?hdr=off` to force the 8-bit path).
+
+## In game data
+
+`game_core::SceneSettings` (all with serde defaults, so older games load unchanged):
+
+```json
+"settings": {
+  "environment": "textures/showroom-ribbons.hdr",
+  "environment_intensity": 1.0,
+  "environment_rotation": 0.6,
+  "environment_background": true,
+  "environment_blur": 0.2,
+  "bloom": { "enabled": true, "threshold": 1.2, "knee": 0.4, "intensity": 0.6, "radius": 1.0 }
+}
+```
+
+`build_render_scene` maps them onto `Environment`, taking the map from
+`SceneAssets::add_environment(path, map)` (a missing one is a warning; the hemisphere lights the
+scene). `game build` packs `textures/` as before and warns when a scene names an environment
+map that is not a file there, or not a `.hdr`. The player decodes each named map from the
+bundle when it starts.
+
 ## API
 
 ```rust
 use solidcraft_game_render::*;
 
 // Once per device.
-let mut renderer = GameRenderer::new(&device, &queue, RendererSettings { sample_count: 4, ..Default::default() });
+let mut renderer = GameRenderer::new(&device, &queue, RendererSettings { antialiasing: AntiAliasing::Auto, ..Default::default() });
 
 // Per game: prepare assets (meshes are converted once).
 let mut assets = SceneAssets::new();
 assets.add_model("models/tank.sc", &baked_tank)?;          // game_core::BakedModel
+assets.add_environment("textures/studio.hdr", Arc::new(EnvironmentMap::from_hdr(&hdr_bytes)?));
 assets.add_material("steel", Arc::new(RenderMaterial::color([0.56, 0.57, 0.58, 1.0], 1.0, 0.35)));
 
 // Per frame.
@@ -195,12 +330,53 @@ point light, sky and fog, at 4× MSAA.
   only with a same-key neighbour, so many overlapping transparent objects mean many draws.
 - The first use of a custom shader compiles its module and pipelines: a one-frame hitch. Warm up
   by rendering a frame offscreen at load.
-- WebGL2: a frame's uniform is 1376 bytes per camera (16 KiB is guaranteed). The material
-  uniform is 144 bytes.
+- WebGL2: a frame's uniform is 1584 bytes per camera (16 KiB is guaranteed). The material
+  uniform is 176 bytes.
+- Bloom costs `2 × levels` half-size-and-smaller passes plus the composite; glass costs one
+  copy pass and up to 5 downsample passes per camera that sees glass, and a second camera pass.
+  FXAA is one full-target pass. None of them runs on a frame that does not use it.
 
 ## Progress log
 
 ### 2027-01-01
+
+- Branch `game/render-ibl-bloom` (from `feat/game-engine`, with `game/runtime` merged in for the
+  player's use of this crate and `scripts/build-player-web.sh`):
+  - `environment` (new, public): Radiance `.hdr` decoding, equirectangular lookups, SH9
+    irradiance, the BRDF table and half floats, all on the CPU and bounded.
+  - `ibl` (new): the GPU prefilter (a GGX cube, one mip per roughness) in render passes, with an
+    RGBM fallback.
+  - `post` (new): the HDR frame, bloom chain, composite, scene copy with mips and FXAA.
+  - Shading: IBL in `sc_shade`, transmission (refraction or the blended fallback), linear output
+    on the HDR path; the sky draws the map.
+  - `RendererSettings` has `antialiasing` (replacing `sample_count`), `hdr` and
+    `environment_size`; `FrameStats` has `post_passes`, `samples`, `hdr`, `fxaa`, `environment`.
+  - Game data: `SceneSettings` environment and bloom fields, `PbrSurface` transmission fields,
+    the starter `glass` material refracts, game-build warns about unpacked environment maps, the
+    player decodes them and takes `?aa=` and `?hdr=off`.
+  - `games/render-showcase` (generated by `games/tools/render_showcase.py`): CAD parts in
+    polished steel, brushed aluminium, rubber, painted metal and CAD glass, an emissive
+    indicator, a checker panel behind the glass and thin rods for the edges, lit by
+    `showroom-ribbons.hdr` with bloom.
+- Checked so far:
+  - `cargo clippy -p solidcraft-game-render --all-targets -- -D warnings` passes.
+  - `cargo test -p solidcraft-game-render` on llvmpipe (Vulkan, WebGL2 limits): 21 of 22 pass.
+    The new GPU test renders the metal sphere reflecting the map (red above, blue below, for
+    float and RGBM cubes), the prefilter's detail falling mip by mip, a bloom halo and the
+    fallback warning, bloom off with no post pass, glass at IOR 1 matching what is behind
+    exactly (difference 0.0), and IOR 1.5 visibly magnifying the checker behind it. Its
+    bend threshold was then changed (from a guessed mean difference of 25 to a count of
+    pixels that flip), the BRDF table's Smith k fixed to α/2 and two decoder tests' tolerances
+    corrected; that last run, and the rest of the test (frosted blur, hostile values, blended
+    fallback, AA counts), has not run yet.
+  - Not yet run: `WGPU_BACKEND=gl`, clippy and tests of game-core, game-material, game-build
+    and the player, the wasm check, `cargo xtask layers`, `lists` and `assets`. The build
+    stopped when the VM's disk fell under its 35 GB floor.
+- Not done: the editor's material mirror (`crates/game-editor/src/material.rs`) has no
+  transmission fields yet; glass does not see other glass or blended surfaces behind it; the
+  refraction is one screen-space offset (no second interface), so a thick glass sphere does
+  not invert the image; reflections are the environment only (no screen-space or planar
+  reflections); the prefilter runs at load, on the window thread.
 
 - Landed on `game/render` (commits after `game/base` 65ccd530828): the crate, in these modules:
   - `math`: reversed-depth projections, `look_at`, inverse, normal matrix.
