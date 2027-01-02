@@ -8,6 +8,16 @@ Workstream 10 of [GameEngine.md](../../../GameEngine.md) · [wiki home](Home.md)
 
 In review: v1 on branch `game/erp` (catalog, assembly-tree BOM builder, inventory, MRP, costing, deterministic factory simulation, save games, report generator; 17 integration tests). Not yet wired into a game.
 
+In review: purchasing on branch `game/erp-purchasing` (suppliers with lead times, seeded
+reliability, currencies, freight and duty; approved sources per item with sourcing rules, second
+sources, MOQs, order multiples, price breaks and purchase units; supplier purchase orders in the
+simulation with transit and split deliveries; time-phased purchase planning with expedites;
+subcontracted operations; BOM and operation yields; shelf-life lots; cost breakdowns; purchasing
+reports; 14 more integration tests). Catalogs and saves without purchasing load, serialise and
+simulate byte-identically (the sample run's checksum below is unchanged). No game or script
+drives the crate yet (Foundry Front does not depend on it), so there was no scripting surface to
+extend.
+
 ## Design
 
 The crate is **standalone** (layer class `Standalone` in `xtask/src/layers.rs`): it depends only on
@@ -35,9 +45,10 @@ a headless server or a test can all drive it. It builds for `wasm32-unknown-unkn
 | `assembly.rs` | `AssemblyNode` (a CAD assembly tree) and `build_catalog`: the tree becomes items, BOMs and routings |
 | `inventory.rs` | `Inventory`: stock per location with on hand and reserved; receive, issue, reserve, unreserve, issue-reserved (backflush), transfer; a bounded ledger |
 | `mrp.rs` | `run`: demands and scheduled receipts to planned orders, MRP records and late-start exceptions |
-| `costing.rs` | `roll_up`: standard cost per item (material + conversion), bottom-up by low-level code |
+| `costing.rs` | `roll_up`: standard cost per item (material + conversion), bottom-up by low-level code; `breakdown` (raw, purchased, subcontract, labour per item) and `work_order_cost` |
 | `sim.rs` | `Economy`: catalog + inventory + credits + resource nodes + work orders + purchase orders + clock; `step(dt)` emits `Event`s; `firm` turns an MRP plan into orders; save games |
-| `report.rs` | Markdown: indented BOM, cost table, MRP table, work-centre timeline, event log, stock |
+| `report.rs` | Markdown: indented BOM, cost table, MRP table, work-centre timeline, event log, stock; purchase plan, open POs, shortages with their fixing order, spend, longest leads, single-source risks, stock in purchase units |
+| `purchasing.rs` | `Supplier`, `Sourcing`/`ApprovedSource`/`SourcingRule`, `PriceBreak`, `PurchaseUnit`, `PriceKind`, `ProcurementClass`, `Subcontract`; exchange rates; `Catalog::source` (sourcing rules) and `Catalog::quote` (sizing and landed cost) |
 | `sample.rs` | The Warden light tank, its factory, resource nodes and the sample run below |
 
 **Bills of materials.** A BOM line is `qty_per` of a component per one parent, plus
@@ -112,6 +123,332 @@ next to the baked unit (`erp/<unit>.json`, the serde form of `AssemblyNode`), an
 `build_catalog` on load. Shift patterns, work centres, prices and resource nodes are game data,
 not CAD.
 
+## Purchasing
+
+Purchasing turns "buy it from a resource node" into real procurement: named suppliers with lead
+times and terms, an approved supplier list per item, purchase orders that arrive later (and
+sometimes late), subcontracted operations, yields, shelf life and money in several currencies.
+All of it is optional master data: a catalog without suppliers plans and simulates exactly as
+before (bought items go to resource nodes).
+
+**Time.** Everything is `Millis` of simulation time, like the rest of the crate (`DAY_MS`,
+`HOUR_MS`, `MINUTE_MS` in `qty.rs`). Dates on prices are simulation times too.
+
+**Suppliers** (`Catalog::suppliers`). A supplier has a lead time (placing an order to its first
+delivery), a transit time (the last part of the lead time, when the order shows as in transit), a
+currency, freight per order, duty in permille of the goods value, a number of deliveries per
+order with an interval between them, and a reliability: the share of deliveries on time, in
+permille. Whether a delivery is late, and by how much (1 ms to `late_spread_ms`), comes from an
+FNV hash of the economy's `seed`, the order id and the delivery number, so every lockstep peer
+computes the same arrival and no float or RNG state is involved. Games show the promised date
+(`Delivery::promised_ms`); the real `arrive_ms` is in the save for the simulation.
+
+**Approved sources** (`Catalog::sourcing`, per bought item). Each source names a supplier and a
+`priority` (0 is preferred; higher numbers are alternates, the second sources), and carries the
+commercial terms: purchase unit, own lead time, MOQ and order multiple (in purchase units), price
+breaks, price currency, price kind (`estimate`, `quote`, `contract`), price date and expiry,
+split share, and a `blocked` flag. A source is usable unless it is blocked or its supplier is
+`on_hold`. The item's `rule` picks among usable sources:
+
+| Rule | Picks |
+|---|---|
+| `preferred` (default) | the usable source with the lowest priority (ties by supplier id); if the preferred is on hold or blocked, the next alternate |
+| `cheapest` | the lowest landed cost in credits for this quantity (goods at its price break, duty, freight, converted at the FX table); ties by priority |
+| `fastest` | the shortest lead time; ties by priority |
+| `split` | every usable source with a `share_permille` gets its share (shares normalised, the last takes the rounding remainder), each sized by its own terms; no shares: preferred |
+
+With no usable source at all, MRP plans the buy without a supplier and `Economy::firm` falls back
+to resource nodes, as before.
+
+**Sizing an order** (`ApprovedSource::size`). A need in stock units becomes purchase units
+(`ceil(need / per)`, whole units), then at least the MOQ, then up to a whole multiple, then whole
+units again; the delivered stock quantity is purchase units × `per`. Without a purchase unit the
+same happens in stock units, without whole-unit rounding. Price: the highest break whose
+`min_qty` is at most the quantity (below the first break, the first break's price); no breaks at
+all means the item's `standard_cost` in credits. Landed cost = goods + duty (in the price
+currency) + freight (per order, in the supplier's currency, overridable per order with
+`PoRequest::freight`), each converted to credits with `Catalog::fx` (millionths of a credit per
+unit of currency; rounding half away from zero).
+
+**Purchase orders** (`Economy::place_po(&PoRequest)`, `Economy::supplier_pos`). Placing sizes and
+prices the order, pays the landed cost from `credits` up front (like resource-node purchases) and
+schedules its deliveries. The simulation then, at chunk boundaries (so `step(a); step(b)` still
+equals `step(a + b)`): marks a delivery shipped at `arrive_ms - transit_ms` (`PoShipped`), reports
+a delivery that has not arrived by its promise once (`PoLate`), and receives deliveries at
+`arrive_ms` (`PoDelivered`, with `late_by_ms` and `complete`). Status goes `open` → `in_transit` →
+(`part_received`) → `received`; `cancel_po` refunds the undelivered share (`cancelled`).
+Supplier orders share the id sequence with work and resource-node orders, count towards the open
+order limit, and are MRP scheduled receipts at their promised dates.
+
+**Time-phased MRP.** Netting is unchanged (per item and location, in due order). A bought item's
+planned order is split over its sources by the rule; each carries `supplier`, `purchase_qty`,
+`unit` and `est_cost`, and is released (`start_ms`) its source's lead time before it is due.
+Late starts are `LateStart` exceptions as before. When a requirement goes short while an open
+order for it is due later, MRP adds an `Expedite { order, need_ms, due_ms }` exception (receipts
+carry their order id for this).
+
+**Subcontracting.** An `Operation` with a `subcontract` (supplier, lead time, cost per unit,
+setup cost per batch) is done outside: when a work order reaches it, the simulation pays the
+charge (in credits, through FX) and sends the units out (`SentToSubcontractor`; the work order's
+`outside` holds supplier, quantity, sent and due-back times, so the WIP is tracked at the
+supplier); no work centre is used and its `work_centre` is only a label. It comes back after the
+lead time plus the supplier's seeded lateness (`ReturnedFromSubcontractor`, then
+`OperationCompleted`). Without the credits the order waits and `SubcontractHeld` is reported once.
+The lead time counts in `Catalog::lead_time`, so MRP plans it.
+
+**Scrap and yield.** `BomLine::scrap_permille` (0–1000, extra on top of the quantity per) is
+unchanged. `BomLine::yield_permille` is the share of what is issued that ends up in the parent:
+0 means unset (100%); otherwise 10–1000, so a line can issue up to 100 times its quantity per
+(bar stock machined mostly away is yield 250: four times). It applies after scrap:
+`ceil(qty_per × parent × (1 + scrap) / yield)`. `Operation::yield_permille` (0 unset, else
+100–1000) is the share of units entering an operation that come out good; a work order for `n`
+good units starts `n` divided by every yield from the last operation back, rounded up to whole
+units for items counted in pieces (`Catalog::start_qty`). Components, operation times and MRP
+requirements use the started quantity; the order still delivers `n` and records the loss in
+`WorkOrder::scrapped`. Bounds keep hostile values from exploding quantities; past `Qty::MAX` is
+an `Overflow` error as everywhere.
+
+**Shelf life.** An item with `shelf_life_ms` is received as dated lots
+(`Inventory::lots`, earliest expiry first); issues, backflushes and transfers take lots
+first-expired-first-out, and transfers keep the expiry. When a lot expires, its unreserved stock
+is scrapped (`LotExpired`); stock already promised to a work order is used. Stock received
+before an item had a shelf life has no date and never expires. Past 1,000 lots per item and
+location, a receipt joins the lot that expires first (it expires early, never late).
+
+**Money and costs.** `costing::roll_up` is unchanged for items without suppliers; a sourced
+item's standard cost becomes goods plus duty per stock unit of the smallest order its rule places
+(freight is per order and shows in order totals and spend), and outside operations add their
+charge to conversion. `costing::breakdown` splits every item's unit cost into raw material,
+purchased, subcontract and labour through all levels; `costing::work_order_cost` does the same
+for one work order (outside operations at what was paid, or the charge for those not yet sent).
+
+**Item attributes** (all optional): `procurement` (`make`, `raw`, `bought_in`, `consumable`;
+unset follows `kind`), `category` (for spend), `material_grade`, `certificate_required`,
+`shelf_life_ms`, and `attributes`, a free string map (at most 64 entries).
+
+**Hostile input.** Every new value is bounded and checked on insert and on load
+(`Catalog::validate`, `Economy::validate`): ids, names and unit symbols; durations up to a year
+(shelf life up to ten years); transit at most the lead time; reliability up to 1000, duty up to
+10,000 permille, at most 100 deliveries per order, 32 sources per item, 32 price breaks
+(ascending, non-negative), 10,000 suppliers, 256 currencies with rates of 1 to 10^12
+millionths; known suppliers and currencies; no sourcing of made items and no supplier listed
+twice; supplier orders whose deliveries add up; lots that fit in on hand. Negative numbers,
+`NaN`, floats and out-of-range integers in JSON fail to parse into `Qty`/`Money`/`Millis`.
+
+### Format reference
+
+Every new field has a serde default and is left out when serialising if it is unused, so a
+catalog or save without purchasing serialises byte-for-byte as before and hashes the same.
+Quantities are thousandths of the unit (`Qty`), money thousandths of the currency (`Money`),
+times milliseconds.
+
+| Where | Field | Type, default | Meaning |
+|---|---|---|---|
+| `Catalog` | `suppliers` | map id → `Supplier`, `{}` | suppliers |
+| `Catalog` | `sourcing` | map item → `Sourcing`, `{}` | approved sources of bought items |
+| `Catalog` | `fx` | map currency → integer, `{}` | millionths of a credit per unit of the currency |
+| `Item` | `procurement` | `make`/`raw`/`bought_in`/`consumable`, unset | procurement class (unset follows `kind`) |
+| `Item` | `category` | string, unset | spend category |
+| `Item` | `material_grade` | string, unset | material standard and grade |
+| `Item` | `certificate_required` | bool, `false` | receipts need a certificate |
+| `Item` | `shelf_life_ms` | ms, unset | lots expire this long after receipt |
+| `Item` | `attributes` | map string → string, `{}` | free attributes |
+| `BomLine` | `yield_permille` | 0 or 10–1000, `0` | share of the issue that ends up in the parent |
+| `Operation` | `yield_permille` | 0 or 100–1000, `0` | share of units that come out good |
+| `Operation` | `subcontract` | `Subcontract`, unset | done outside by a supplier |
+| `Subcontract` | `supplier`, `lead_time_ms`, `cost_per_unit`, `setup_cost` | id, ms, money, money | who, how long, per unit and per batch charge in the supplier's currency |
+| `Supplier` | `id`, `name` | required | |
+| `Supplier` | `currency` | code, unset (credits) | invoice currency |
+| `Supplier` | `lead_time_ms`, `transit_ms` | ms, `0` | lead time; its last part in transit |
+| `Supplier` | `reliability_permille`, `late_spread_ms` | 0–1000 (`1000`), ms (`0`) | on-time share; how late a late delivery can be |
+| `Supplier` | `freight_per_po`, `duty_permille` | money (`0`), permille (`0`) | landed-cost terms |
+| `Supplier` | `deliveries_per_po`, `delivery_interval_ms` | 0–100 (`0` = 1), ms | split deliveries |
+| `Supplier` | `on_hold` | bool, `false` | takes no new orders |
+| `Sourcing` | `rule` | `preferred`/`cheapest`/`fastest`/`split`, `preferred` | |
+| `Sourcing` | `single_source` | bool, `false` | declared single source |
+| `Sourcing` | `sources` | list of `ApprovedSource`, `[]` | |
+| `ApprovedSource` | `supplier` | required | |
+| `ApprovedSource` | `priority` | integer, `0` | 0 preferred, higher alternates |
+| `ApprovedSource` | `supplier_part` | string, unset | supplier's part number |
+| `ApprovedSource` | `unit` | `{ "symbol", "per" }`, unset | purchase unit and stock units per purchase unit |
+| `ApprovedSource` | `lead_time_ms` | ms, unset (supplier's) | |
+| `ApprovedSource` | `moq`, `multiple` | purchase units, `0` | minimum order, order multiple |
+| `ApprovedSource` | `prices` | list of `{ "min_qty", "price" }`, `[]` | price breaks per purchase unit, ascending |
+| `ApprovedSource` | `currency` | code, unset (supplier's) | price currency |
+| `ApprovedSource` | `price_kind` | `estimate`/`quote`/`contract`, `quote` | |
+| `ApprovedSource` | `price_date_ms`, `price_valid_until_ms` | ms (`0`), ms (unset) | when given, until when valid |
+| `ApprovedSource` | `share_permille` | 0–1000, `0` | split share |
+| `ApprovedSource` | `blocked` | bool, `false` | not for new orders |
+| `Economy` | `seed` | integer, `0` | seed of supplier lateness |
+| `Economy` | `supplier_pos` | map id → `SupplierPo`, `{}` | supplier purchase orders (item, supplier, location, qty, purchase_qty, unit, received, currency, goods, duty, freight, total_credits, price_kind, status, created_ms, need_ms, deliveries, late_reported, closed_ms) |
+| `Delivery` | `qty`, `promised_ms`, `arrive_ms`, `shipped`, `received` | | one delivery of a supplier order |
+| `WorkOrder` | `outside` | `{ supplier, op, qty, sent_ms, back_ms, cost }`, unset | WIP at a subcontractor |
+| `WorkOrder` | `subcontract_cost`, `scrapped`, `held_reported` | money, qty, bool | paid outside; lost to yields; hold reported |
+| `Inventory` | `lots` | location → item → list of `{ received_ms, expires_ms, qty }`, `{}` | dated lots |
+| `ScheduledReceipt` | `order` | id, unset | the order behind a receipt |
+| `PlannedOrder` | `supplier`, `purchase_qty`, `unit`, `est_cost` | unset | sourced purchases |
+
+A generic catalog using every purchasing field (also `crates/game-erp/examples/purchasing_catalog.json`,
+loaded by a test so it stays valid): sheet steel bought by the sheet from a mill in EUR (contract
+price breaks, MOQ and multiple of five sheets, freight, duty, two deliveries a week apart, 90%
+on time) or from a stockist by the single sheet, cheapest landed cost wins; an adhesive with a
+shelf life; a bracket laser-cut at 98% yield and zinc-plated by a subcontractor.
+
+```json
+{
+  "items": {
+    "sheet-steel": {
+      "id": "sheet-steel", "name": "Sheet steel 2 mm", "kind": "raw", "uom": "kilogram", "standard_cost": 3000,
+      "procurement": "raw", "category": "sheet metal", "material_grade": "EN 10025 S355", "certificate_required": true
+    },
+    "adhesive": {
+      "id": "adhesive", "name": "Structural adhesive", "kind": "raw", "uom": "litre", "standard_cost": 12000,
+      "procurement": "consumable", "shelf_life_ms": 7776000000, "attributes": { "hazard": "flammable" }
+    },
+    "bracket": { "id": "bracket", "name": "Bracket", "kind": "manufactured", "uom": "each" }
+  },
+  "boms": {
+    "bracket": {
+      "lines": [
+        { "component": "sheet-steel", "qty_per": 2500, "scrap_permille": 50 },
+        { "component": "adhesive", "qty_per": 20, "yield_permille": 800 }
+      ]
+    }
+  },
+  "routings": {
+    "bracket": {
+      "operations": [
+        { "name": "laser cut", "work_centre": "laser", "setup_ms": 600000, "run_ms_per_unit": 90000, "yield_permille": 980 },
+        {
+          "name": "zinc plate", "work_centre": "outside",
+          "subcontract": { "supplier": "plater", "lead_time_ms": 259200000, "cost_per_unit": 1500, "setup_cost": 40000 }
+        }
+      ]
+    }
+  },
+  "work_centres": {
+    "laser": { "id": "laser", "name": "Laser", "machines": 1, "shifts": "always", "rate_per_hour": 90000 }
+  },
+  "suppliers": {
+    "mill-north": {
+      "id": "mill-north", "name": "North mill", "currency": "EUR", "lead_time_ms": 864000000, "transit_ms": 172800000,
+      "reliability_permille": 900, "late_spread_ms": 172800000, "freight_per_po": 120000, "duty_permille": 25,
+      "deliveries_per_po": 2, "delivery_interval_ms": 604800000
+    },
+    "stockist": { "id": "stockist", "name": "Metal stockist", "lead_time_ms": 172800000 },
+    "plater": { "id": "plater", "name": "Plating shop", "lead_time_ms": 259200000 }
+  },
+  "sourcing": {
+    "sheet-steel": {
+      "rule": "cheapest",
+      "sources": [
+        {
+          "supplier": "mill-north", "priority": 0, "supplier_part": "S355-2-3015",
+          "unit": { "symbol": "sheet", "per": 70650 }, "moq": 5000, "multiple": 5000,
+          "prices": [ { "min_qty": 0, "price": 95000 }, { "min_qty": 50000, "price": 82000 } ],
+          "price_kind": "contract", "price_date_ms": 0, "price_valid_until_ms": 31536000000
+        },
+        {
+          "supplier": "stockist", "priority": 1, "unit": { "symbol": "sheet", "per": 70650 },
+          "prices": [ { "price": 180000 } ], "price_kind": "quote"
+        }
+      ]
+    }
+  },
+  "fx": { "EUR": 1100000 }
+}
+```
+
+### Purchasing reports
+
+`report.rs` has a data form and a markdown table for each: `purchase_plan` (buys in an MRP plan:
+item, supplier, quantity in stock and purchase units, release and due dates, estimated landed
+cost, late), `open_pos` (open supplier orders with status, received, ETA and a `late` or
+`expedite` flag), `shortages`/`shortage_table` (every component a released work order waits for,
+with the open order due first that brings it and its ETA, or "nothing on order"),
+`spend`/`spend_table` (credits by supplier, category and procurement class, including resource
+nodes and subcontractors), `longest_leads`/`lead_table`, `single_source_risks`/`risk_table`
+(declared single source, one approved source, no usable source, outside operations) and
+`stock_table_dual` (stock in stock units and in the first usable purchase unit).
+
+Generated by `cargo run -p solidcraft-game-erp --example purchasing_report`: 40 brackets due on day
+12 at `works-1`, with seed 42; MRP plans, the plan is firmed and the factory runs ten days in
+one-day steps.
+
+#### Purchase plan
+
+| Item | Supplier | Qty | Purchase qty | Release | Due | Est. cost | Late |
+|---|---|---|---|---|---|---|---|
+| Sheet steel 2 mm | Metal stockist | 141.3 kg | 2 sheet | d6 22:48 | d8 22:48 | 360 cr |  |
+
+#### Open purchase orders after firming
+
+| PO | Item | Supplier | Ordered | Received | Status | ETA | Cost | Flag |
+|---|---|---|---|---|---|---|---|---|
+| 2 | Sheet steel 2 mm | Metal stockist | 141.3 kg | 0 kg | open | d2 00:00 | 360 cr |  |
+
+#### Shortages and the orders that fix them
+
+| WO | Short of | Need | Have | Fixed by | ETA |
+|---|---|---|---|---|---|
+| 1 | Sheet steel 2 mm | 107.625 kg | 0 kg | PO 2 | d2 00:00 |
+
+#### Events
+
+| Time | Event |
+|---|---|
+| 00:00 | WO 1 short of Sheet steel 2 mm: need 107.625 kg, have 0 kg |
+| 00:00 | Laser idle |
+| d2 00:00 | PO 2 shipped: 141.3 kg Sheet steel 2 mm, due d2 00:00 |
+| d2 00:00 | PO 2 delivered: 141.3 kg Sheet steel 2 mm |
+| d2 00:00 | WO 1 started: Bracket |
+| d2 01:11 | WO 1 op 1 done at Laser |
+| d2 01:11 | WO 1 sent to Plating shop: 40, back d5 01:11 |
+| d2 01:11 | Laser idle |
+| d5 01:11 | WO 1 back from Plating shop |
+| d5 01:11 | WO 1 op 2 done at outside |
+| d5 01:11 | **WO 1 completed: 40 ea Bracket** |
+
+#### Spend
+
+| Supplier | Spend |
+|---|---|
+| Metal stockist | 360 cr |
+| Plating shop | 100 cr |
+
+| Category | Spend |
+|---|---|
+| sheet metal | 360 cr |
+| subcontract | 100 cr |
+
+| Class | Spend |
+|---|---|
+| make | 100 cr |
+| raw | 360 cr |
+
+Total: 460 cr
+
+#### Longest lead times
+
+| Item | Lead time | Supplier |
+|---|---|---|
+| Sheet steel 2 mm | 10d 0h | North mill |
+| Structural adhesive | 0ms |  |
+
+#### Single-source risks
+
+| Item | Supplier | Why |
+|---|---|---|
+| Bracket | Plating shop | outside operation zinc plate |
+
+#### Stock at works-1 after ten days
+
+| Item | On hand | In purchase units | Reserved |
+|---|---|---|---|
+| Structural adhesive | 8.975 l |  | 0 l |
+| Bracket | 40 ea |  | 0 ea |
+| Sheet steel 2 mm | 33.675 kg | 0.476 sheet | 0 kg |
+
 ## API
 
 ```rust
@@ -139,8 +476,9 @@ Orders can also be placed by hand: `release_work_order(item, loc, qty, due)`, `c
 ## How to try it
 
 ```sh
-cargo test -p solidcraft-game-erp                               # 17 tests
+cargo test -p solidcraft-game-erp                               # 31 tests
 cargo run -p solidcraft-game-erp --example factory_report       # prints the report below
+cargo run -p solidcraft-game-erp --example purchasing_report    # the purchasing run under "Purchasing reports"
 ```
 
 ## Sample factory run
@@ -301,6 +639,22 @@ Machining      [------#####.          --------                --]
 
 ## Progress log
 
+- **2027-01-01** — purchasing on `game/erp-purchasing`: suppliers (lead time, transit, seeded
+  reliability, currency, freight, duty, split deliveries, on hold), approved sources per item with
+  preferred/cheapest/fastest/split rules and second-source fallback, MOQ, order multiple, price
+  breaks, purchase units with whole-unit rounding, price kind and date; supplier purchase orders
+  in `Economy::step` (open, in transit, part received, received, cancelled; `PoShipped`,
+  `PoDelivered`, `PoLate` events); MRP sources purchases per supplier, releases them by the
+  source's lead time and reports expedites; subcontracted operations with the WIP at the
+  supplier; BOM-line and operation yields; shelf-life lots with first-expired-first-out issue and
+  expiry; a fixed FX table; cost breakdowns per item and per work order; purchasing reports and
+  the `purchasing_report` example. Every new field is serde-default and left out of saves when
+  unused, so old saves round-trip byte for byte and the sample run's checksum is unchanged.
+  Checked: `cargo fmt`, `cargo clippy -p solidcraft-game-erp --all-targets -- -D warnings`,
+  `cargo test -p solidcraft-game-erp` (31 pass), `cargo check -p solidcraft-game-erp --target
+  wasm32-unknown-unknown`, both examples, `cargo xtask layers`, `cargo xtask lists`. Next: pay on
+  receipt or on terms, quality holds on expired lots, an `ErpSystem` adapter with purchasing
+  events for Foundry Front's UI.
 - **2027-01-01** — v1 landed on `game/erp`: fixed-point `Qty`/`Money`; catalog with items, UoM,
   multi-level BOMs with scrap, routings, work centres with shifts; cycle and depth checks (Kahn);
   assembly-tree BOM builder; inventory with reservations and ledger; MRP with lot sizing, lead
@@ -326,6 +680,13 @@ Machining      [------#####.          --------                --]
   `report.rs`'s data shapes.
 
 ## Open questions
+
+- Supplier orders are paid in full when placed, like resource-node orders. Should games pay on
+  receipt (or on terms), which would need a credit line or negative balances?
+- Supplier lateness is only ever late, never early, and a late delivery does not make later
+  split deliveries late too. Enough for gameplay?
+- Lots expire only their unreserved stock; a lot that expires while reserved is consumed by the
+  work order. Should expiry cancel the reservation instead (a quality hold)?
 
 - Should partially delivered purchase orders be usable before they are complete? (They are:
   deliveries go into stock as they arrive; only the completion event waits.)
