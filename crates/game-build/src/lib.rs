@@ -7,11 +7,15 @@
 //! - [`hull`]: convex hulls and convex pieces for moving colliders.
 //! - `bake` (feature `bake`): a design opened through the engine and baked to a
 //!   [`solidcraft_game_core::BakedModel`].
+//! - [`appearance`] (feature `bake`): a part's look in its design (appearance, image maps) made a
+//!   game material for the bundle.
 //! - `build` (feature `bake`): a game folder built into a bundle and a player folder.
 //! - `COMMANDS` (feature `bake`): the engine commands `game.bake` and `game.build`.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "bake")]
+pub mod appearance;
 #[cfg(feature = "bake")]
 mod bake;
 #[cfg(feature = "bake")]

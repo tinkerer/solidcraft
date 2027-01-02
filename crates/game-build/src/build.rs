@@ -177,15 +177,50 @@ fn baked_entry_name(design: &str, key: &str) -> String {
     format!("baked/{}-{short}.json", if safe.is_empty() { "design" } else { &safe })
 }
 
-/// The cached bake under `key`, when it is there, whole and of the same design file.
-fn from_cache(dir: &Path, key: &str, digest: &str) -> Option<BakedModel> {
+/// The folder under the cache where the files bakes make (materials, their images) are kept.
+const CACHE_ASSETS: &str = "assets";
+
+/// The cached bake under `key`, when it is there, whole and of the same design file, with the
+/// files its parts' looks need (a bake whose files are gone is baked again).
+fn from_cache(dir: &Path, key: &str, digest: &str) -> Option<(BakedModel, BTreeMap<String, Vec<u8>>)> {
     let data = read_limited(&dir.join(format!("{key}.json")), MAX_ENTRY_BYTES).ok()?;
     let model: BakedModel = serde_json::from_slice(&data).ok()?;
-    (model.source_digest == digest && model.validate().is_ok()).then_some(model)
+    if model.source_digest != digest || model.validate().is_err() {
+        return None;
+    }
+    let mut files = BTreeMap::new();
+    let read = |name: &str| -> Option<Vec<u8>> {
+        check_entry_name(name).ok()?;
+        read_limited(&dir.join(CACHE_ASSETS).join(name), MAX_ENTRY_BYTES).ok()
+    };
+    for a in model.parts.iter().filter_map(|p| p.appearance.as_ref()) {
+        let json = format!("materials/{}.json", a.material);
+        let text = read(&json)?;
+        let material = solidcraft_game_material::GameMaterial::from_json(std::str::from_utf8(&text).ok()?).ok()?;
+        for path in material.textures.values().filter_map(|t| match &t.source {
+            solidcraft_game_material::TextureSource::File { path } => Some(path.clone()),
+            solidcraft_game_material::TextureSource::Procedural { .. } => None,
+        }) {
+            files.insert(path.clone(), read(&path)?);
+        }
+        for m in &a.maps {
+            files.insert(m.path.clone(), read(&m.path)?);
+        }
+        files.insert(json, text);
+    }
+    Some((model, files))
 }
 
-fn to_cache(dir: &Path, key: &str, model: &BakedModel) -> Result<(), BuildError> {
+fn to_cache(dir: &Path, key: &str, model: &BakedModel, files: &BTreeMap<String, Vec<u8>>) -> Result<(), BuildError> {
     std::fs::create_dir_all(dir).map_err(|e| BuildError::io(dir, e))?;
+    for (name, data) in files {
+        check_entry_name(name)?;
+        let path = dir.join(CACHE_ASSETS).join(name);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| BuildError::io(parent, e))?;
+        }
+        std::fs::write(&path, data).map_err(|e| BuildError::io(&path, e))?;
+    }
     let path = dir.join(format!("{key}.json"));
     let tmp = dir.join(format!("{key}.json.part"));
     std::fs::write(&tmp, serde_json::to_vec(model).map_err(|e| BuildError::Design(e.to_string()))?).map_err(|e| BuildError::io(&tmp, e))?;
@@ -261,6 +296,8 @@ pub fn bundle_game(folder: &Path, options: &BuildOptions, warnings: &mut Vec<Str
     };
     let mut baked = BTreeMap::new();
     let mut built = Vec::new();
+    // The materials and images the bakes made of the parts' looks.
+    let mut generated: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     for model in cad_models(&game) {
         if !designs.contains_key(&model.design) {
             let path = inside(&root, &model.design)?;
@@ -274,19 +311,22 @@ pub fn bundle_game(folder: &Path, options: &BuildOptions, warnings: &mut Vec<Str
         let key = bake.cache_key(d);
         let cached = if options.rebake { None } else { from_cache(&cache, &key, d) };
         let was_cached = cached.is_some();
-        let model_baked = match cached {
+        let (model_baked, files) = match cached {
             Some(m) => m,
             None => {
                 let b = bake_design_bytes(&model.design, bytes, path.to_str(), &bake).map_err(|e| {
                     BuildError::Design(format!("{} ({}): {e}", model.design, if model.part.is_empty() { "whole design" } else { &model.part }))
                 })?;
                 warnings.extend(b.warnings.into_iter().map(|w| format!("{}: {w}", model.design)));
-                if let Err(e) = to_cache(&cache, &key, &b.model) {
+                if let Err(e) = to_cache(&cache, &key, &b.model, &b.files) {
                     warnings.push(format!("the bake of {} was not cached: {e}", model.design));
                 }
-                b.model
+                (b.model, b.files)
             }
         };
+        for (name, data) in files {
+            generated.entry(name).or_insert(data);
+        }
         let file = baked_entry_name(&model.design, &key);
         built.push(BuiltModel {
             design: model.design.clone(),
@@ -309,7 +349,21 @@ pub fn bundle_game(folder: &Path, options: &BuildOptions, warnings: &mut Vec<Str
         });
         baked.insert(file, model_baked);
     }
-    let files = gather_assets(&root, warnings)?;
+    let mut files = gather_assets(&root, warnings)?;
+    // The game's own files win over what a bake made: a game author's material is theirs.
+    let mut total: u64 = files.values().map(|d| d.len() as u64).sum();
+    for (name, data) in generated {
+        if files.contains_key(&name) {
+            warnings.push(format!("{name}: the game has a file of this name, so the design look baked as it is left out"));
+            continue;
+        }
+        check_entry_name(&name)?;
+        total += data.len() as u64;
+        if total > MAX_TOTAL_BYTES || files.len() >= MAX_ENTRIES {
+            return Err(BuildError::TooLarge { what: "the game's assets and baked looks".into(), limit: MAX_TOTAL_BYTES });
+        }
+        files.insert(name, data);
+    }
     Ok((Bundle { manifest, game, baked, files }, built))
 }
 

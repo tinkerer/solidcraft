@@ -109,6 +109,7 @@ fn tiny_model(design: &str) -> BakedModel {
             mass: Some(1.5),
             center_of_mass: Some([0.3, 0.3, 0.0]),
             convex_hulls: vec![],
+            appearance: None,
         }],
         joints: vec![],
     }
@@ -528,6 +529,220 @@ mod baking {
             assert_eq!(report.assets, 0);
             assert!(report.warnings.iter().any(|w| w.contains("link")), "{:?}", report.warnings);
         }
+    }
+
+    /// A PNG of `w` × `h` pixels of one colour (`channels` 1: grey, 3: RGB, 4: RGBA).
+    fn png(w: u32, h: u32, pixel: &[u8]) -> Vec<u8> {
+        use image::ImageEncoder;
+        let color = match pixel.len() {
+            1 => image::ExtendedColorType::L8,
+            3 => image::ExtendedColorType::Rgb8,
+            _ => image::ExtendedColorType::Rgba8,
+        };
+        let data: Vec<u8> = (0..w * h).flat_map(|_| pixel.iter().copied()).collect();
+        let mut out = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut out).write_image(&data, w, h, color).unwrap();
+        out
+    }
+
+    /// A 100 × 40 × 10 mm board with the `Steel - Satin PBR` appearance, and in render setup
+    /// `Game` a colour, normal and roughness map laid 20 mm by 40 mm a repeat.
+    fn textured_board(dir: &Path) -> Vec<u8> {
+        let mut s = Session::new_design("Board");
+        run(&mut s, "solid.box", json!({"length": 100, "width": 40, "height": 10, "body_name": "Board"}));
+        run(&mut s, "material.assign", json!({"bodies": ["Board"], "material": "Steel"}));
+        run(&mut s, "appearance.assign", json!({"bodies": ["Board"], "appearance": "Steel - Satin PBR"}));
+        let maps = [
+            ("base_color_srgb", png(4, 4, &[200, 100, 50, 255])),
+            ("normal_opengl", png(4, 4, &[128, 128, 255])),
+            ("roughness_linear", png(4, 4, &[64])),
+        ];
+        let mut input = json!({"name": "Game", "set": {"width": 64, "height": 64, "job": {"method": "gpu_path", "options": {}}},
+            "body_index": 0, "body_name": "Board", "frame": {"origin": [0, 0, 0], "u": [20, 0, 0], "v": [0, 40, 0]}, "maps": {},
+            "provenance": {"author": "Original test", "source": "synthetic", "license": "CC0-1.0"}});
+        for (role, bytes) in maps {
+            let path = dir.join(format!("{role}.png"));
+            std::fs::write(&path, &bytes).unwrap();
+            input["maps"][role] =
+                json!({"path": path.to_str().unwrap(), "expected_sha256": solidcraft_engine::doc::render_resources::HdrId::of(&bytes)});
+        }
+        run(&mut s, "render.surface.import", input);
+        save(&mut s, dir, "board.sc")
+    }
+
+    #[test]
+    fn a_design_look_and_its_maps_bake_to_a_game_material() {
+        // Links engine-app, whose load-time install then has run; calling it again is a no-op.
+        solidcraft_engine_app::install();
+        let dir = tempfile::tempdir().unwrap();
+        let bytes = textured_board(dir.path());
+        let baked = bake_design_bytes("models/board.sc", &bytes, None, &BakeOptions::default()).unwrap();
+        let part = &baked.model.parts[0];
+        assert_eq!(part.cad_material.as_deref(), Some("Steel"), "the physical side keeps the engineering material");
+        let a = part.appearance.as_ref().expect("the board's look is baked");
+        assert_eq!(a.name, "Steel - Satin PBR");
+        assert_eq!(a.color, [158, 164, 172]);
+        assert_eq!((a.metallic, a.roughness, a.dielectric_ior, a.opacity), (Some(1.0), Some(0.4), Some(1.5), 1.0));
+        assert_eq!(a.source, "Game");
+        let roles: Vec<&str> = a.maps.iter().map(|m| m.role.as_str()).collect();
+        assert_eq!(roles, ["base_color", "normal_open_gl", "roughness"]);
+        // 20 mm and 40 mm a repeat, in metres, in the part's frame.
+        let m = a.mapping.unwrap();
+        assert_eq!((m.u, m.v, m.flip_v), ([0.02, 0.0, 0.0], [0.0, 0.04, 0.0], false));
+        for map in &a.maps {
+            assert!(baked.files.contains_key(&map.path), "{} in {:?}", map.path, baked.files.keys());
+            assert!(map.path.starts_with("materials/textures/"));
+        }
+        // The game material: each map replaces its constant, as the design's renderer does.
+        let text = std::str::from_utf8(&baked.files[&format!("materials/{}.json", a.material)]).unwrap();
+        let mat = solidcraft_game_material::GameMaterial::from_json(text).unwrap();
+        assert_eq!(mat.id, a.material);
+        assert_eq!(mat.cad_material.as_deref(), Some("Steel"));
+        assert_eq!(mat.physical(), solidcraft_game_material::PhysicalMaterial::from_cad(Some("Steel"), None));
+        let sf = &mat.surface;
+        assert_eq!(sf.base_color.0, [1.0, 1.0, 1.0, 1.0]);
+        assert_eq!((sf.metallic, sf.roughness), (1.0, 1.0), "metallic stays the look's 1, roughness comes from its map");
+        assert_eq!(sf.base_color_map.as_deref(), Some("base_color"));
+        assert_eq!(sf.normal_map.as_deref(), Some("normal"));
+        assert_eq!(sf.metallic_roughness_map.as_deref(), Some("metallic_roughness"));
+        assert_eq!(sf.alpha_mode, solidcraft_game_material::AlphaMode::Opaque);
+        assert_eq!(mat.textures.len(), 3);
+        assert_eq!(mat.textures["base_color"].color_space, solidcraft_game_material::ColorSpace::Srgb);
+        assert_eq!(mat.textures["normal"].color_space, solidcraft_game_material::ColorSpace::Linear);
+        match &mat.uv.as_ref().unwrap().projection {
+            solidcraft_game_material::UvProjection::Planar { u_axis, v_axis, .. } => {
+                assert_eq!((*u_axis, *v_axis), ([0.02, 0.0, 0.0], [0.0, 0.04, 0.0]))
+            }
+            other => panic!("{other:?}"),
+        }
+        // Roughness in green, metallic (no map: white, the constant stands) in blue.
+        let solidcraft_game_material::TextureSource::File { path } = &mat.textures["metallic_roughness"].source else { panic!() };
+        let mr = image::load_from_memory(&baked.files[path]).unwrap().to_rgba8();
+        assert_eq!(mr.get_pixel(1, 1).0, [255, 64, 255, 255]);
+        let base = image::load_from_memory(&baked.files[&a.maps[0].path]).unwrap().to_rgba8();
+        assert_eq!(base.get_pixel(0, 0).0, [200, 100, 50, 255]);
+        // The same look bakes to the same material: identical looks share one.
+        let again = bake_design_bytes("models/other.sc", &bytes, None, &BakeOptions::default()).unwrap();
+        assert_eq!(again.model.parts[0].appearance.as_ref().unwrap().material, a.material);
+
+        // A plain colour with some transparency: blended, no maps.
+        let mut s = Session::new_design("Pane");
+        run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 1, "body_name": "Pane"}));
+        run(&mut s, "appearance.assign", json!({"bodies": ["Pane"], "color": "#336699", "opacity": 0.5}));
+        let pane = bake_design_bytes("p", &save(&mut s, dir.path(), "pane.sc"), None, &BakeOptions::default()).unwrap();
+        let a = pane.model.parts[0].appearance.as_ref().unwrap();
+        assert_eq!((a.color, a.opacity, a.metallic, a.maps.len()), ([0x33, 0x66, 0x99], 0.5, None, 0));
+        let mat =
+            solidcraft_game_material::GameMaterial::from_json(std::str::from_utf8(&pane.files[&format!("materials/{}.json", a.material)]).unwrap())
+                .unwrap();
+        assert_eq!(mat.surface.alpha_mode, solidcraft_game_material::AlphaMode::Blend);
+        assert!((mat.surface.base_color.0[3] - 0.5).abs() < 1e-6 && mat.uv.is_none() && mat.textures.is_empty());
+    }
+
+    #[test]
+    fn a_design_without_a_look_of_its_own_bakes_as_before() {
+        // Links engine-app, whose load-time install then has run; calling it again is a no-op.
+        solidcraft_engine_app::install();
+        let dir = tempfile::tempdir().unwrap();
+        // The material card's box has only its material's look, if any: no appearance.
+        let bytes = material_card_design(dir.path());
+        let baked = bake_design_bytes("b", &bytes, None, &BakeOptions::default()).unwrap();
+        assert!(baked.model.parts[0].appearance.is_none());
+        assert!(baked.files.is_empty());
+        let mut s = Session::new_design("Plain");
+        run(&mut s, "solid.box", json!({"length": 10, "width": 10, "height": 10, "body_name": "Plain"}));
+        run(&mut s, "material.assign", json!({"bodies": ["Plain"], "material": "Steel"}));
+        let baked = bake_design_bytes("p", &save(&mut s, dir.path(), "plain.sc"), None, &BakeOptions::default()).unwrap();
+        assert!(baked.model.parts[0].appearance.is_none(), "a material's look alone stays with the CAD material lookup");
+        assert_eq!(baked.model.parts[0].cad_material.as_deref(), Some("Steel"));
+    }
+
+    #[test]
+    fn hostile_and_oversized_maps_are_left_out_without_panics() {
+        use crate::appearance::{BodyLook, MAX_MAP_BYTES, decode_map, make_material};
+        use solidcraft_engine::io::{SurfaceMap, SurfacePlan};
+        assert!(decode_map(&png(4, 4, &[1, 2, 3])).is_ok());
+        assert!(decode_map(&png(1025, 1, &[7])).is_err(), "wider than a design may hold");
+        assert!(decode_map(&png(1, 2048, &[7])).is_err());
+        assert!(decode_map(b"").is_err());
+        assert!(decode_map(b"\x89PNG\r\n\x1a\nnonsense").is_err());
+        assert!(decode_map(b"GIF89a\x01\x00\x01\x00").is_err());
+        assert!(decode_map(&vec![0u8; MAX_MAP_BYTES + 1]).is_err());
+        // A PNG whose header claims 100000 × 1 pixels.
+        let mut big = png(1, 1, &[7]);
+        big[16..20].copy_from_slice(&100_000u32.to_be_bytes());
+        assert!(decode_map(&big).is_err());
+        let map = |bytes: Vec<u8>, sha: &str| Some(SurfaceMap { sha256: sha.into(), bytes: bytes.into() });
+        let plan = SurfacePlan {
+            setup: "Game".into(),
+            definition: "B".into(),
+            component: 0,
+            path: vec![],
+            world: "B".into(),
+            origin: [0.0; 3],
+            u: [1.0, 0.0, 0.0],
+            v: [0.0, 1.0, 0.0],
+            flip_v: true,
+            normal_strength: f64::NAN,
+            base_color: map(big, "../../etc/passwd"),
+            normal: map(png(2048, 2, &[1, 2, 3]), "ab"),
+            roughness: map(png(2, 2, &[9]), "/../cd"),
+            metallic: map(b"junk".to_vec(), "ef"),
+        };
+        let mapping = solidcraft_game_core::BakedPlanarMapping { origin: [0.0; 3], u: [0.001, 0.0, 0.0], v: [0.0, 0.001, 0.0], flip_v: true };
+        let look = BodyLook {
+            look: solidcraft_engine::doc::appearance::Look::custom([1, 2, 3], f64::NAN),
+            surface: Some((plan, mapping)),
+            face_looks: false,
+        };
+        let (mut images, mut warnings) = (Vec::new(), Vec::new());
+        let made = make_material(&look, Some("Steel"), &mut images, &mut warnings, "B").unwrap();
+        assert_eq!(made.appearance.maps.len(), 1, "only the roughness map is readable: {warnings:?}");
+        assert_eq!(warnings.len(), 3, "{warnings:?}");
+        // Names come from hex digits only: every file stays in the bundle's materials folder.
+        for name in made.files.keys() {
+            assert!(crate::bundle::check_entry_name(name).is_ok() && name.starts_with("materials/"), "{name}");
+            assert!(!name.contains(".."), "{name}");
+        }
+        assert_eq!(made.appearance.normal_strength, 1.0);
+        assert!(made.appearance.validate().is_ok());
+        // No more than 32 distinct design images in one bake.
+        let mut full: Vec<String> = (0..crate::appearance::MAX_MAPS_PER_BAKE).map(|i| format!("{i:016x}")).collect();
+        let mut warnings = Vec::new();
+        let capped = make_material(&look, None, &mut full, &mut warnings, "B").unwrap();
+        assert!(capped.appearance.maps.is_empty() && capped.appearance.mapping.is_none(), "{warnings:?}");
+    }
+
+    #[test]
+    fn a_built_game_carries_the_look_and_the_authors_files_win() {
+        // Links engine-app, whose load-time install then has run; calling it again is a no-op.
+        solidcraft_engine_app::install();
+        let root = tempfile::tempdir().unwrap();
+        let game = root.path().join("game");
+        std::fs::create_dir_all(game.join("models")).unwrap();
+        std::fs::write(game.join("models/board.sc"), textured_board(root.path())).unwrap();
+        write_game(&game, &[CadModel { design: "models/board.sc".into(), ..CadModel::default() }]);
+        let out = root.path().join("out");
+        let options = BuildOptions::new(Target::Bundle, &out);
+        let read = || Bundle::from_bytes(&std::fs::read(out.join("game.scgame")).unwrap()).unwrap();
+        build_game(&game, &options).unwrap();
+        let bundle = read();
+        let a = bundle.baked.values().next().unwrap().parts[0].appearance.clone().unwrap();
+        let json = format!("materials/{}.json", a.material);
+        assert!(bundle.files.contains_key(&json), "{:?}", bundle.files.keys());
+        assert!(a.maps.iter().all(|m| bundle.files.contains_key(&m.path)));
+        assert_eq!(bundle.files.keys().filter(|k| k.starts_with("materials/textures/")).count(), 4, "three maps and the packed roughness");
+        // From the cache, the same files.
+        let again = build_game(&game, &options).unwrap();
+        assert!(again.models.iter().all(|m| m.cached));
+        assert_eq!(read(), bundle);
+        // A game file of the same name is the author's, and wins.
+        std::fs::create_dir_all(game.join("materials")).unwrap();
+        let mine = r#"{"id": "mine", "name": "Mine"}"#;
+        std::fs::write(game.join(&json), mine).unwrap();
+        let report = build_game(&game, &options).unwrap();
+        assert!(report.warnings.iter().any(|w| w.contains(&json)), "{:?}", report.warnings);
+        assert_eq!(read().files[&json], mine.as_bytes());
     }
 
     #[test]

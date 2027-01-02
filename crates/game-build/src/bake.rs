@@ -15,8 +15,9 @@ use sha2::{Digest, Sha256};
 use solidcraft_engine::Session;
 use solidcraft_engine::kernel::MeshTolerance;
 use solidcraft_engine::schema::mass_properties::{AssemblyMassResult, MassFrame, OccurrenceMass};
-use solidcraft_game_core::{BakedJoint, BakedMesh, BakedModel, BakedPart, CadModel, MM_PER_M, Transform};
+use solidcraft_game_core::{BakedAppearance, BakedJoint, BakedMesh, BakedModel, BakedPart, BakedPlanarMapping, CadModel, MM_PER_M, Transform};
 
+use crate::appearance::{BodyLook, SurfaceIndex, body_look, make_material};
 use crate::hull::{convex_hull, convex_pieces};
 use crate::{BuildError, DEFAULT_TOLERANCE_MM};
 
@@ -32,7 +33,7 @@ pub const MAX_PIECES_PER_PART: usize = 64;
 pub const ROOT_PART: &str = "root";
 /// Bumped when a bake of the same design and settings would come out differently: it is part
 /// of the cache key.
-pub const BAKER_VERSION: u32 = 1;
+pub const BAKER_VERSION: u32 = 2;
 
 /// How a part's collider pieces are made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema)]
@@ -112,6 +113,9 @@ impl BakeOptions {
 pub struct Baked {
     pub model: BakedModel,
     pub warnings: Vec<String>,
+    /// Bundle files the bake made: the game materials of its parts' looks
+    /// (`materials/<id>.json`) and their images (`materials/textures/…`).
+    pub files: BTreeMap<String, Vec<u8>>,
 }
 
 /// The sha-256 of a design file's bytes, in hex: [`BakedModel::source_digest`].
@@ -227,6 +231,9 @@ struct Placed<'a> {
     path: String,
     /// The same by component names (`Turret/Barrel`), which a part filter may use instead.
     component_path: String,
+    /// Occurrence ids from the top (empty for the design itself), as render setups name
+    /// placements.
+    ids: Vec<u64>,
     frame: Frame,
 }
 
@@ -242,6 +249,8 @@ struct PartAcc {
     massless: bool,
     materials: BTreeMap<String, f64>,
     hulls: Vec<Vec<[f32; 3]>>,
+    /// Each body's own look and how much it weighs (kg, else its triangles), for the part's look.
+    looks: Vec<(BodyLook, f64)>,
 }
 
 /// Bakes the design open in `session`. `design` and `digest` are recorded in the result.
@@ -274,7 +283,7 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
             let path = ids.iter().map(|id| names.get(id).copied().unwrap_or("?")).collect::<Vec<_>>().join("/");
             let component_path =
                 ids.iter().map(|id| components_of.get(id).and_then(|c| component_names.get(c)).copied().unwrap_or("?")).collect::<Vec<_>>().join("/");
-            Placed { mass: o, path, component_path, frame: if o.occurrence == 0 { Frame::IDENTITY } else { Frame::of(&o.frame) } }
+            Placed { mass: o, path, component_path, ids, frame: if o.occurrence == 0 { Frame::IDENTITY } else { Frame::of(&o.frame) } }
         })
         .collect();
 
@@ -290,6 +299,7 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
         .iter()
         .map(|g| (g.group, (if g.frame_occurrence == 0 { Frame::IDENTITY } else { Frame::of(&g.frame) }, g.frame_occurrence)))
         .collect();
+    let surfaces = SurfaceIndex::new(session, &mut warnings);
     let tolerance = MeshTolerance { chord: options.tolerance_mm, angle: Some(solidcraft_engine::kernel::DISPLAY_ANGLE) };
     let mut parts: BTreeMap<usize, PartAcc> = BTreeMap::new();
     let mut baked_bodies = 0usize;
@@ -391,6 +401,27 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
                 acc.hulls.truncate(MAX_PIECES_PER_PART);
                 warnings.push(format!("part {:?} has more than {MAX_PIECES_PER_PART} convex pieces; the rest are left out", acc.path));
             }
+            // The body's look, and its maps' projection from its definition frame (mm) into the
+            // part's frame (m).
+            let plan = surfaces.find(body.definition_name(), p.mass.component, &p.ids);
+            let look = body_look(session, &state, body);
+            if look.is_some() || plan.is_some() {
+                let surface = plan.map(|plan| {
+                    let axis = |a: [f64; 3]| frame.dir_to_local(p.frame.dir(a)).map(|c| c / MM_PER_M);
+                    let mapping = BakedPlanarMapping {
+                        origin: to_part(plan.origin).map(|c| c / MM_PER_M),
+                        u: axis(plan.u),
+                        v: axis(plan.v),
+                        flip_v: plan.flip_v,
+                    };
+                    (plan.clone(), mapping)
+                });
+                let face_looks = !session.doc.face_colors(body).is_empty();
+                // A body with maps but no look of its own takes its maps over the default white.
+                let look = look.unwrap_or_else(|| solidcraft_engine::doc::appearance::Look::custom([255, 255, 255], 1.0));
+                let weight = entry.and_then(|e| e.mass_kg).filter(|m| m.is_finite() && *m > 0.0).unwrap_or(0.0);
+                acc.looks.push((BodyLook { look, surface, face_looks }, weight));
+            }
             baked_bodies += 1;
         }
     }
@@ -404,12 +435,15 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
 
     let mut out_parts = Vec::new();
     let mut part_of_group: HashMap<usize, (String, Frame)> = HashMap::new();
+    let mut files = BTreeMap::new();
+    let mut images = Vec::new();
     for (key, acc) in parts {
         let frame = acc.frame.unwrap_or(Frame::IDENTITY);
         part_of_group.insert(key, (acc.path.clone(), frame));
         let (mass, center_of_mass) =
             if acc.mass > 0.0 && !acc.massless { (Some(acc.mass), Some(acc.moment.map(|m| m / acc.mass / MM_PER_M))) } else { (None, None) };
         let cad_material = acc.materials.iter().max_by(|a, b| a.1.total_cmp(b.1)).map(|(name, _)| name.clone()).filter(|n| !n.is_empty());
+        let appearance = part_appearance(&acc.path, &acc.looks, cad_material.as_deref(), &mut images, &mut files, &mut warnings);
         out_parts.push(BakedPart {
             path: acc.path,
             transform: if options.keep_joints { frame.transform() } else { Transform::IDENTITY },
@@ -418,13 +452,50 @@ pub fn bake_session(session: &mut Session, design: &str, digest: &str, options: 
             mass,
             center_of_mass,
             convex_hulls: acc.hulls,
+            appearance,
         });
     }
 
     let joints = if options.keep_joints { bake_joints(session, &masses, &part_of_group, &mut warnings)? } else { Vec::new() };
     let model = BakedModel { design: design.to_owned(), source_digest: digest.to_owned(), parts: out_parts, joints };
     model.validate().map_err(BuildError::Game)?;
-    Ok(Baked { model, warnings })
+    Ok(Baked { model, warnings, files })
+}
+
+/// A part's look: that of its heaviest body with maps, else of its heaviest body with a look.
+/// Its game material and images are added to `files`.
+fn part_appearance(
+    path: &str,
+    looks: &[(BodyLook, f64)],
+    cad_material: Option<&str>,
+    images: &mut Vec<String>,
+    files: &mut BTreeMap<String, Vec<u8>>,
+    warnings: &mut Vec<String>,
+) -> Option<BakedAppearance> {
+    let (chosen, _) =
+        looks.iter().max_by(|a, b| (a.0.surface.is_some(), a.1).partial_cmp(&(b.0.surface.is_some(), b.1)).unwrap_or(std::cmp::Ordering::Equal))?;
+    let distinct = looks
+        .iter()
+        .filter(|(l, _)| l.look != chosen.look || l.surface.as_ref().map(|s| &s.0.world) != chosen.surface.as_ref().map(|s| &s.0.world))
+        .count();
+    if distinct > 0 {
+        warnings.push(format!("part {path:?}: its bodies have different looks; it is drawn with {:?}", chosen.look.name));
+    }
+    if looks.iter().any(|(l, _)| l.face_looks) {
+        warnings.push(format!("part {path:?}: face appearances are not carried into the game; it takes its body look"));
+    }
+    match make_material(chosen, cad_material, images, warnings, path) {
+        Ok(made) => {
+            for (name, data) in made.files {
+                files.entry(name).or_insert(data);
+            }
+            Some(made.appearance)
+        }
+        Err(e) => {
+            warnings.push(format!("part {path:?}: its look {:?} is left out: {e}", chosen.look.name));
+            None
+        }
+    }
 }
 
 /// The joints between baked parts: each unsuppressed, active joint whose sides are in two

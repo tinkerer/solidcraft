@@ -31,7 +31,7 @@ pub static COMMANDS: &[CommandSpec] = &[
             "tolerance_mm? (chord tolerance, 0.001..1000, default 0.25), part? (a component path such as Turret/Barrel, or a body name; \
              default the whole design), keep_joints? (default false: one part; true: a part per rigid group and the joints between \
              them), hulls? (none|single|pieces, default pieces), include_model? (default false: the whole baked model, meshes included) \
-             -> design, parts: [{path, vertices, triangles, faces, mass_kg?, center_of_mass_m?, convex_pieces, material?}], joints: \
+             -> design, parts: [{path, vertices, triangles, faces, mass_kg?, center_of_mass_m?, convex_pieces, material?, appearance?, game_material?, texture_maps?}], joints: \
              [{name, kind, parent, child, limits?}], warnings, model?. Bakes the design as it is now (activate a configuration first); \
              lengths in metres; reads only",
         ),
@@ -86,6 +86,15 @@ pub struct BakedPartSummary {
     pub convex_pieces: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub material: Option<String>,
+    /// The part's own look in the design (its appearance's name), when it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<String>,
+    /// The game material the look becomes in a built game (`materials/<id>.json`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_material: Option<String>,
+    /// The roles of the look's image maps (`base_color`, `normal_open_gl`, `roughness`, `metallic`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub texture_maps: Vec<String>,
 }
 
 /// One kept joint, summed up.
@@ -138,6 +147,9 @@ fn bake(s: &mut Session, p: &Value) -> Result<Value> {
                 center_of_mass_m: part.center_of_mass,
                 convex_pieces: part.convex_hulls.len(),
                 material: part.cad_material.clone(),
+                appearance: part.appearance.as_ref().map(|a| a.name.clone()),
+                game_material: part.appearance.as_ref().map(|a| a.material.clone()),
+                texture_maps: part.appearance.iter().flat_map(|a| a.maps.iter().map(|m| m.role.clone())).collect(),
             })
             .collect(),
         joints: m

@@ -7787,6 +7787,7 @@ name = "solidcraft-game-build"
 version = "0.79.0"
 dependencies = [
  "cad-geom",
+ "image",
  "schemars",
  "serde",
  "serde_json",
@@ -7794,6 +7795,7 @@ dependencies = [
  "solidcraft-engine",
  "solidcraft-engine-app",
  "solidcraft-game-core",
+ "solidcraft-game-material",
  "tempfile",
  "thiserror 2.0.21",
  "zip",

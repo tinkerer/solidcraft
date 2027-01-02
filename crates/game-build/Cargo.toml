@@ -13,11 +13,13 @@ default = ["bake"]
 # Baking designs through the engine: the `game.bake` and `game.build` commands, the folder build.
 # Off, the crate is only the `.scgame` bundle reader and writer, for the standalone player, which
 # has no CAD kernel (`default-features = false`).
-bake = ["dep:solidcraft-engine", "dep:schemars"]
+bake = ["dep:solidcraft-engine", "dep:schemars", "dep:solidcraft-game-material", "dep:image"]
 
 [dependencies]
 # det: the same sines and cosines on every platform, so a bundle bakes the same everywhere (#13866)
 cad-geom = { workspace = true }
+# The design's image maps, checked and written as PNG for the players (they read PNG only).
+image = { workspace = true, optional = true, features = ["jpeg"] }
 schemars = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -25,6 +27,8 @@ serde_json = { workspace = true }
 sha2 = { workspace = true }
 solidcraft-engine = { workspace = true, optional = true }
 solidcraft-game-core = { workspace = true }
+# The game materials a bake makes of its parts' looks.
+solidcraft-game-material = { workspace = true, optional = true }
 thiserror = { workspace = true }
 # The `.scgame` bundle is a zip of the game folder.
 zip = { workspace = true }
