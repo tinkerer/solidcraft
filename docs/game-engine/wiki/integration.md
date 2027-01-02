@@ -135,9 +135,21 @@ and open from `/game/` with `?open=/models/<name>.sc`.
     game-script 22 (1 ignored), game-session 24, physics 19, player 43 + 4 headless. The CLI's
     `game` code has no unit tests of its own (`cargo test -p solidcraft-cli --lib game`: 0 run);
     it is exercised by building the games below.
-- Builds on the VM queue for a long time while phase-3 agents build; a test build of engine and
-  ui-egui together was killed by the kernel for memory (swap full), so they run one at a time with
-  `-j 2`.
+- Not done in this round: the engine `game_tests` and ui-egui `game_workspace` tests, the wasm
+  checks of `solidcraft-ui-egui` and `solidcraft-web`, and the redeploy of `/game/` and
+  `/game/play/` from the merged tree.
+  - A first try at the engine and ui-egui tests together was killed by the kernel for memory
+    (signal 9, swap full).
+  - After that, from about 18:00 on 2027-01-01 to 05:40 on 2027-01-02, the VM's build queue was
+    always held by phase-3 priority-lane builds, so no ordinary build could start.
+  - By then the disk was down to 36 GB free, and a web-release build needs tens of GB. So the
+    builds were stopped, as the disk rule says.
+  - The later integration round (`game/integrate-2`) builds on this branch and should run these
+    checks and the deploy.
+- What is live now was built from the phase-2 branches, not from this merge. The shared
+  Playwright browser loaded Brickyard, Iron Tread and Foundry Front at `/game/play/<name>/` on
+  2027-01-02. Each drew its scene and kept stepping; Foundry Front's canvas, for example, reported
+  87 frames, 683 steps and 31 draws.
 
 ### 2027-01-01
 
