@@ -29,7 +29,7 @@ mod scene;
 mod timer;
 mod world;
 
-pub use baked::{BakedJoint, BakedMesh, BakedModel, BakedPart};
+pub use baked::{BakedAppearance, BakedGlow, BakedJoint, BakedMesh, BakedModel, BakedPart, BakedPlanarMapping, BakedTextureMap, MAX_APPEARANCE_MAPS};
 pub use component::{
     AudioSource, Behaviour, BehaviourSource, BodyKind, CadModel, Camera, Collider, ColliderShape, Component, Light, LightKind, MaterialRef,
     Projection, RigidBody, ScriptLanguage,

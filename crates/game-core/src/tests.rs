@@ -97,6 +97,66 @@ fn baked_meshes_refuse_bad_indices() {
     assert!(m.validate().is_err());
 }
 
+#[test]
+fn baked_parts_without_an_appearance_still_load_and_one_with_it_round_trips() {
+    // A part as bakes before appearances wrote it: no `appearance` key.
+    let old = r#"{"design": "models/box.sc", "source_digest": "abc", "parts": [{"path": "", "mesh": {"positions": [[0,0,0],[1,0,0],[0,1,0]],
+        "normals": [[0,0,1],[0,0,1],[0,0,1]], "indices": [0,1,2]}, "cad_material": "Steel", "mass": 1.5}], "joints": []}"#;
+    let m: BakedModel = serde_json::from_str(old).unwrap();
+    assert!(m.validate().is_ok());
+    assert!(m.parts[0].appearance.is_none());
+    // Written again, it still has no `appearance` key, so older players read it as before.
+    assert!(!serde_json::to_string(&m).unwrap().contains("appearance"));
+
+    let mut with = m.clone();
+    with.parts[0].appearance = Some(crate::BakedAppearance {
+        material: "cad-0123456789ab".into(),
+        name: "Steel - Satin PBR".into(),
+        color: [158, 164, 172],
+        opacity: 1.0,
+        metallic: Some(1.0),
+        roughness: Some(0.4),
+        dielectric_ior: Some(1.5),
+        maps: vec![crate::BakedTextureMap { role: "base_color".into(), path: "materials/textures/ab.png".into(), sha256: "ab".into() }],
+        mapping: Some(crate::BakedPlanarMapping { origin: [0.0; 3], u: [0.1, 0.0, 0.0], v: [0.0, 0.1, 0.0], flip_v: true }),
+        normal_strength: 1.0,
+        ..Default::default()
+    });
+    assert!(with.validate().is_ok());
+    let back: BakedModel = serde_json::from_str(&serde_json::to_string(&with).unwrap()).unwrap();
+    assert_eq!(back, with);
+}
+
+#[test]
+fn baked_appearances_refuse_hostile_values() {
+    let good = crate::BakedAppearance { material: "cad-1".into(), opacity: 1.0, normal_strength: 1.0, ..Default::default() };
+    assert!(good.validate().is_ok());
+    let map = |path: &str| crate::BakedTextureMap { role: "base_color".into(), path: path.into(), sha256: String::new() };
+    let axis = |u: [f64; 3]| Some(crate::BakedPlanarMapping { origin: [0.0; 3], u, v: [0.0, 1.0, 0.0], flip_v: false });
+    let bad = [
+        crate::BakedAppearance { material: "".into(), ..good.clone() },
+        crate::BakedAppearance { material: "../steel".into(), ..good.clone() },
+        crate::BakedAppearance { material: "x".repeat(65), ..good.clone() },
+        crate::BakedAppearance { opacity: f64::NAN, ..good.clone() },
+        crate::BakedAppearance { opacity: 1.5, ..good.clone() },
+        crate::BakedAppearance { roughness: Some(-0.1), ..good.clone() },
+        crate::BakedAppearance { dielectric_ior: Some(f64::INFINITY), ..good.clone() },
+        crate::BakedAppearance { emissive: Some(crate::BakedGlow { color: [1, 2, 3], strength: f64::NAN }), ..good.clone() },
+        crate::BakedAppearance { name: "n".repeat(10_000), ..good.clone() },
+        crate::BakedAppearance { maps: vec![map("/etc/passwd")], ..good.clone() },
+        crate::BakedAppearance { maps: vec![map("materials/../../x.png")], ..good.clone() },
+        crate::BakedAppearance { maps: vec![map("C:\\x.png")], ..good.clone() },
+        crate::BakedAppearance { maps: vec![map("materials/t.png"); crate::MAX_APPEARANCE_MAPS + 1], ..good.clone() },
+        crate::BakedAppearance { mapping: axis([0.0; 3]), ..good.clone() },
+        crate::BakedAppearance { mapping: axis([f64::NAN, 0.0, 0.0]), ..good.clone() },
+    ];
+    for a in bad {
+        assert!(a.validate().is_err(), "{a:?}");
+        let model = BakedModel { parts: vec![crate::BakedPart { appearance: Some(a), ..Default::default() }], ..Default::default() };
+        assert!(model.validate().is_err());
+    }
+}
+
 // ---- queries ------------------------------------------------------------------------------
 
 fn tree() -> Scene {
