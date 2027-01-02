@@ -179,6 +179,40 @@ impl SceneCamera {
         };
     }
 
+    /// Turns to look along `dir` about the pivot (a view preset, a click on the axis gizmo).
+    /// Straight up or down is held just short of the pole.
+    pub fn look_along(&mut self, dir: Vec3) {
+        let n = dot(dir, dir).sqrt();
+        if !(n.is_finite() && n > 1e-12) {
+            return;
+        }
+        let d = [dir[0] / n, dir[1] / n, dir[2] / n];
+        let flat = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        // Straight down or up keeps the heading, so the view does not spin.
+        if flat > 1e-9 {
+            self.yaw = det::atan2(d[0], d[1]).rem_euclid(std::f64::consts::TAU);
+        }
+        self.pitch = det::asin((-d[2]).clamp(-1.0, 1.0)).clamp(-MAX_PITCH, MAX_PITCH);
+    }
+
+    /// Puts the eye at `eye` looking along `forward`, keeping the distance to the pivot (piloting
+    /// a game camera, a bookmark taken from one).
+    pub fn set_pose(&mut self, eye: Vec3, forward: Vec3) {
+        if !finite(&eye) {
+            return;
+        }
+        self.look_along(forward);
+        let f = self.forward();
+        self.pivot = [eye[0] + f[0] * self.distance, eye[1] + f[1] * self.distance, eye[2] + f[2] * self.distance];
+    }
+
+    /// The view's right and up directions (unit vectors).
+    pub fn right_up(&self) -> (Vec3, Vec3) {
+        let f = self.forward();
+        let r = normalize([f[1], -f[0], 0.0]);
+        (r, cross(r, f))
+    }
+
     /// Column-major view matrix (world to camera, camera looking down −Z with +Y up).
     pub fn view_matrix(&self) -> [f32; 16] {
         let eye = self.eye();

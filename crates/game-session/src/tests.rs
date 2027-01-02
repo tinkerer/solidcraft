@@ -550,6 +550,27 @@ fn scene_camera_orbits_flies_and_frames() {
 }
 
 #[test]
+fn scene_camera_snaps_to_axes_and_takes_a_pose() {
+    let mut c = SceneCamera::default();
+    let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|i| (a[i] - b[i]).abs() < 1e-6);
+    for dir in [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]] {
+        c.look_along(dir);
+        assert!(near(c.forward(), dir), "{dir:?} -> {:?}", c.forward());
+    }
+    let yaw = c.yaw;
+    c.look_along([0.0, 0.0, -1.0]);
+    assert!((c.pitch - MAX_PITCH).abs() < 1e-12 && (c.yaw - yaw).abs() < 1e-12, "top keeps the heading");
+    c.look_along([0.0; 3]);
+    c.look_along([f64::NAN, 0.0, 0.0]);
+    c.check().unwrap();
+    c.set_pose([3.0, 4.0, 5.0], [1.0, 0.0, 0.0]);
+    assert!(near(c.eye(), [3.0, 4.0, 5.0]));
+    assert!(near(c.forward(), [1.0, 0.0, 0.0]));
+    let (r, u) = c.right_up();
+    assert!(near(r, [0.0, -1.0, 0.0]) && near(u, [0.0, 0.0, 1.0]), "{r:?} {u:?}");
+}
+
+#[test]
 fn a_waiting_replica_refuses_a_snapshot_that_does_not_check() {
     let bus = LocalBus::new();
     let mut obj = Peer::join(SID, WindowId(20), WindowRole::Object, bus.connect()).unwrap();
