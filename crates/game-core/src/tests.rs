@@ -424,7 +424,7 @@ fn hinge_model() -> BakedModel {
     }
 }
 
-fn close(a: f64, b: f64) -> bool {
+fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
 }
 
@@ -436,8 +436,8 @@ fn joints_set_clamp_drive_and_move_their_parts() {
     assert_eq!(joints.names(), vec!["yaw".to_owned(), "lift".to_owned()]);
     let Some(yaw) = joints.get_mut("yaw") else { panic!("yaw") };
     assert_eq!(yaw.motion(), JointMotion::Angle);
-    assert!(close(yaw.set(5.0), 1.0), "clamped to the upper limit");
-    assert!(close(yaw.set(f64::NAN), 1.0), "a NaN keeps the value");
+    assert!(near(yaw.set(5.0), 1.0), "clamped to the upper limit");
+    assert!(near(yaw.set(f64::NAN), 1.0), "a NaN keeps the value");
     assert!(yaw.drive(-3.0, 0.5).is_ok());
     assert_eq!(yaw.target, Some(-1.0));
     assert!(yaw.drive(f64::INFINITY, 1.0).is_err());
@@ -446,13 +446,13 @@ fn joints_set_clamp_drive_and_move_their_parts() {
         joints.step(0.1);
     }
     let Some(yaw) = joints.get("yaw") else { panic!("yaw") };
-    assert!(close(yaw.value, 0.5), "{}", yaw.value);
-    assert!(close(yaw.velocity, -0.5));
+    assert!(near(yaw.value, 0.5), "{}", yaw.value);
+    assert!(near(yaw.velocity, -0.5));
     for _ in 0..40 {
         joints.step(0.1);
     }
     let Some(yaw) = joints.get("yaw") else { panic!("yaw") };
-    assert!(close(yaw.value, -1.0) && yaw.target.is_none());
+    assert!(near(yaw.value, -1.0) && yaw.target.is_none());
 
     // Turn the arm a quarter turn: the arm's part swings from +X to +Y about the base's origin,
     // and the slide on it (lifted 0.1) follows.
@@ -531,17 +531,17 @@ fn clips_sample_as_a_pure_function_of_time() {
     let Ok(anim) = serde_json::from_value::<Animation>(clip_json()) else { panic!("animation") };
     assert!(anim.validate().is_ok());
     let Some(open) = anim.clip("open") else { panic!("open") };
-    assert!(close(open.length(), 2.0));
+    assert!(near(open.length(), 2.0));
     let joint_at = |t: f64| open.sample(t).number(animation::TrackProperty::Joint, "", "yaw").unwrap_or(f64::NAN);
-    assert!(close(joint_at(0.5), 0.5) && close(joint_at(1.5), 1.0) && close(joint_at(9.0), 1.0));
+    assert!(near(joint_at(0.5), 0.5) && near(joint_at(1.5), 1.0) && near(joint_at(9.0), 1.0));
     assert_eq!(open.sample(1.25), open.sample(1.25), "the same time gives the same pose");
     let step = open.sample(1.4).get(animation::TrackProperty::Material, "Lamp", "emission").cloned();
     assert_eq!(step, Some(animation::Sample::Numbers(vec![0.0; 3])), "a step track holds until its next key");
 
     let mut spin = anim.clip("spin").cloned().unwrap_or_default();
-    assert!(close(spin.wrap_time(2.25), 0.25));
+    assert!(near(spin.wrap_time(2.25), 0.25));
     spin.wrap = Wrap::PingPong;
-    assert!(close(spin.wrap_time(1.25), 0.75) && close(spin.wrap_time(2.25), 0.25));
+    assert!(near(spin.wrap_time(1.25), 0.75) && near(spin.wrap_time(2.25), 0.25));
     // Smooth keys pass through every key and ease at the ends.
     spin.tracks[0].interpolation = animation::Interpolation::Smooth;
     spin.tracks[0].keys.insert(1, animation::Key { t: 0.5, v: vec![0.0, 0.0, 0.25], ..animation::Key::default() });
@@ -549,7 +549,7 @@ fn clips_sample_as_a_pure_function_of_time() {
         Some(animation::Sample::Numbers(v)) => v[2],
         _ => f64::NAN,
     };
-    assert!(close(z(0.5), 0.25) && close(z(0.0), 0.0) && close(z(1.0), 1.0));
+    assert!(near(z(0.5), 0.25) && near(z(0.0), 0.0) && near(z(1.0), 1.0));
     assert!(z(0.05) < 0.05 * 0.5, "eases out of the first key: {}", z(0.05));
 
     // Events: forward, across loop cycles and backward.
@@ -583,9 +583,9 @@ fn the_animation_system_plays_fires_events_seeks_and_blends() {
     }
     assert_eq!(fired, vec!["quarter", "half"]);
     let yaw = |w: &World| joint::joint(w, ObjectId(1), "yaw").map(|j| j.value).unwrap_or(f64::NAN);
-    assert!(close(yaw(&world), 1.0));
+    assert!(near(yaw(&world), 1.0));
     let x = |w: &World| w.scene.get(ObjectId(1)).map_or(f64::NAN, |o| o.transform.translation[0]);
-    assert!(close(x(&world), 1.0));
+    assert!(near(x(&world), 1.0));
     for _ in 0..8 {
         assert!(world.step(&mut [&mut sys], 0.25).is_ok());
         fired.extend(messages(&mut world));
@@ -594,20 +594,20 @@ fn the_animation_system_plays_fires_events_seeks_and_blends() {
     let lamp = world.scene.get(ObjectId(2)).and_then(|o| o.component(animation::MATERIAL_PARAMS_KIND)).cloned();
     assert!(matches!(lamp, Some(Component::Custom { data, .. }) if data["emission"] == serde_json::json!([1.0, 1.0, 0.0])));
     let Ok(s) = animation::state(&world, ObjectId(1)) else { panic!("state") };
-    assert!(s.finished && !s.playing && close(s.time, 2.0));
+    assert!(s.finished && !s.playing && near(s.time, 2.0));
 
     // Seeking is exact, fires nothing, and the timeline reports it.
     assert!(animation::seek_timeline(&mut world, 0.5).is_ok());
     assert!(messages(&mut world).iter().all(|m| m == "hud"));
-    assert!(close(yaw(&world), 0.5) && close(x(&world), 0.5));
+    assert!(near(yaw(&world), 0.5) && near(x(&world), 0.5));
     let Some(tl) = animation::timeline(&world) else { panic!("timeline") };
-    assert!(close(tl.time, 0.5) && close(tl.length, 2.0) && tl.playing);
+    assert!(near(tl.time, 0.5) && near(tl.length, 2.0) && tl.playing);
     // From there it plays on and passes `half` again.
     for _ in 0..3 {
         assert!(world.step(&mut [&mut sys], 0.25).is_ok());
     }
     assert!(messages(&mut world).contains(&"half".to_owned()));
-    assert!(close(yaw(&world), 1.0));
+    assert!(near(yaw(&world), 1.0));
 
     // A cross-fade to the looping clip: halfway through the fade the position is the blend.
     assert!(animation::play(&mut world, ObjectId(1), "spin", PlayOptions { fade: 1.0, ..PlayOptions::default() }).is_ok());
@@ -617,7 +617,7 @@ fn the_animation_system_plays_fires_events_seeks_and_blends() {
     let Some(o) = world.scene.get(ObjectId(1)) else { panic!("door") };
     let t = o.transform.translation;
     // The old clip at 1.75 s is at x = 1.75, the new one at 0.5 s is at z = 0.5; the weight is 0.5.
-    assert!(close(t[0], 0.875) && close(t[2], 0.25), "{t:?}");
+    assert!(near(t[0], 0.875) && near(t[2], 0.25), "{t:?}");
     assert!(animation::play(&mut world, ObjectId(1), "nope", PlayOptions::default()).is_err());
     assert!(animation::stop(&mut world, ObjectId(1)).is_ok());
     assert!(animation::state(&world, ObjectId(1)).is_ok_and(|s| s.clip.is_empty()));
@@ -639,7 +639,7 @@ fn replaying_from_a_seek_matches_playing_through() {
     let pose = |w: &World| w.scene.get(ObjectId(1)).map(|o| (o.transform, joint::Joints::read(o).ok().flatten()));
     let (pa, pb) = (pose(&a), pose(&b));
     let (Some((ta, ja)), Some((tb, jb))) = (pa, pb) else { panic!("poses") };
-    assert!((0..3).all(|k| close(ta.translation[k], tb.translation[k])));
+    assert!((0..3).all(|k| near(ta.translation[k], tb.translation[k])));
     assert_eq!(ja.and_then(|j| j.get("yaw").map(|j| j.value)), jb.and_then(|j| j.get("yaw").map(|j| j.value)));
 }
 
