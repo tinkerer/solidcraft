@@ -168,6 +168,57 @@ fn a_timer_spawns_prefabs() {
 }
 
 #[test]
+fn joint_and_animation_nodes_drive_play_and_read() {
+    use solidcraft_game_core::{AnimationSystem, animation, joint};
+    let mut b = B::new("hinge");
+    let start = b.node("event.start");
+    let seq = b.node("flow.sequence");
+    let drive = b.node("joint.drive");
+    let play = b.node("animation.play");
+    let bad = b.node("joint.set");
+    let done = b.node("event.message");
+    let get = b.node("joint.get");
+    let kept = b.node("joint.baked");
+    let print = b.node("debug.print");
+    let print_kind = b.node("debug.print");
+    b.val(drive, "joint", Value::Text("yaw".into())).val(drive, "target", Value::Number(5.0)).val(drive, "speed", Value::Number(30.0));
+    b.val(play, "clip", Value::Text("wave".into()));
+    b.val(bad, "joint", Value::Text("nope".into()));
+    b.val(done, "name", Value::Text("done".into())).val(get, "joint", Value::Text("yaw".into())).val(kept, "joint", Value::Text("lift".into()));
+    b.link(start, "then", seq, "in").link(seq, "first", drive, "in").link(seq, "second", play, "in").link(seq, "third", bad, "in");
+    b.link(done, "then", print, "in").link(get, "max", print, "value").link(print, "then", print_kind, "in").link(kept, "kind", print_kind, "value");
+    let joints = serde_json::json!({"joints": [
+        {"name": "yaw", "kind": "revolute", "limits": [-1.0, 1.0]},
+        {"name": "lift", "kind": "slider"}
+    ]});
+    let clips = serde_json::json!({"clips": [{"name": "wave", "tracks": [
+        {"property": "joint", "name": "lift", "keys": [{"t": 0, "v": 0}, {"t": 0.1, "v": 0.1, "event": "done"}]}
+    ]}]});
+    let o = GameObject::new(ObjectId(1), "Hinge")
+        .with(graph_behaviour("hinge"))
+        .with(Component::Custom { kind: joint::JOINTS_KIND.into(), data: joints })
+        .with(Component::Custom { kind: animation::ANIMATION_KIND.into(), data: clips });
+    let mut w = World::new(game(vec![o]), None).unwrap();
+    let mut sys = LogicSystem::new(7);
+    sys.add_graph(&b.0).unwrap();
+    let mut anim = AnimationSystem::new();
+    for _ in 0..10 {
+        w.step(&mut [&mut sys, &mut anim], DT).unwrap();
+    }
+    assert!((joint::joint(&w, ObjectId(1), "yaw").unwrap().value - 1.0).abs() < 1e-12, "driven, clamped to the limit");
+    let printed = messages(&mut w, PRINT_MESSAGE);
+    assert_eq!(printed.len(), 2, "the clip's event reached the graph");
+    assert!(printed[0].as_str().unwrap().starts_with('1'), "{printed:?}");
+    assert_eq!(printed[1], serde_json::json!("slider"));
+    let s = animation::state(&w, ObjectId(1)).unwrap();
+    assert!(s.clip == "wave" && s.finished, "{s:?}");
+    assert!((joint::joint(&w, ObjectId(1), "lift").unwrap().value - 0.1).abs() < 1e-12);
+    // The missing joint is a runtime error for that node only.
+    assert_eq!(sys.errors().len(), 1, "{:?}", sys.errors());
+    assert!(sys.errors()[0].error.to_string().contains("nope"));
+}
+
+#[test]
 fn a_one_shot_timer_runs_once_and_a_missing_prefab_is_reported() {
     let mut b = B::new("once");
     let timer = b.node("event.timer");
@@ -692,55 +743,4 @@ fn hostile_sizes_are_refused() {
         g.connect(PinRef::new(prev.unwrap(), "result"), PinRef::new(p, "value")).unwrap();
     }
     assert_eq!(validate(&g).first().map(|e| e.code), Some(ErrorCode::TooLarge));
-}
-
-#[test]
-fn joint_and_animation_nodes_drive_play_and_read() {
-    use solidcraft_game_core::{AnimationSystem, animation, joint};
-    let mut b = B::new("hinge");
-    let start = b.node("event.start");
-    let seq = b.node("flow.sequence");
-    let drive = b.node("joint.drive");
-    let play = b.node("animation.play");
-    let bad = b.node("joint.set");
-    let done = b.node("event.message");
-    let get = b.node("joint.get");
-    let kept = b.node("joint.baked");
-    let print = b.node("debug.print");
-    let print_kind = b.node("debug.print");
-    b.val(drive, "joint", Value::Text("yaw".into())).val(drive, "target", Value::Number(5.0)).val(drive, "speed", Value::Number(30.0));
-    b.val(play, "clip", Value::Text("wave".into()));
-    b.val(bad, "joint", Value::Text("nope".into()));
-    b.val(done, "name", Value::Text("done".into())).val(get, "joint", Value::Text("yaw".into())).val(kept, "joint", Value::Text("lift".into()));
-    b.link(start, "then", seq, "in").link(seq, "first", drive, "in").link(seq, "second", play, "in").link(seq, "third", bad, "in");
-    b.link(done, "then", print, "in").link(get, "max", print, "value").link(print, "then", print_kind, "in").link(kept, "kind", print_kind, "value");
-    let joints = serde_json::json!({"joints": [
-        {"name": "yaw", "kind": "revolute", "limits": [-1.0, 1.0]},
-        {"name": "lift", "kind": "slider"}
-    ]});
-    let clips = serde_json::json!({"clips": [{"name": "wave", "tracks": [
-        {"property": "joint", "name": "lift", "keys": [{"t": 0, "v": 0}, {"t": 0.1, "v": 0.1, "event": "done"}]}
-    ]}]});
-    let o = GameObject::new(ObjectId(1), "Hinge")
-        .with(graph_behaviour("hinge"))
-        .with(Component::Custom { kind: joint::JOINTS_KIND.into(), data: joints })
-        .with(Component::Custom { kind: animation::ANIMATION_KIND.into(), data: clips });
-    let mut w = World::new(game(vec![o]), None).unwrap();
-    let mut sys = LogicSystem::new(7);
-    sys.add_graph(&b.0).unwrap();
-    let mut anim = AnimationSystem::new();
-    for _ in 0..10 {
-        w.step(&mut [&mut sys, &mut anim], DT).unwrap();
-    }
-    assert!((joint::joint(&w, ObjectId(1), "yaw").unwrap().value - 1.0).abs() < 1e-12, "driven, clamped to the limit");
-    let printed = messages(&mut w, PRINT_MESSAGE);
-    assert_eq!(printed.len(), 2, "the clip's event reached the graph");
-    assert!(printed[0].as_str().unwrap().starts_with('1'), "{printed:?}");
-    assert_eq!(printed[1], serde_json::json!("slider"));
-    let s = animation::state(&w, ObjectId(1)).unwrap();
-    assert!(s.clip == "wave" && s.finished, "{s:?}");
-    assert!((joint::joint(&w, ObjectId(1), "lift").unwrap().value - 0.1).abs() < 1e-12);
-    // The missing joint is a runtime error for that node only.
-    assert_eq!(sys.errors().len(), 1, "{:?}", sys.errors());
-    assert!(sys.errors()[0].error.to_string().contains("nope"));
 }

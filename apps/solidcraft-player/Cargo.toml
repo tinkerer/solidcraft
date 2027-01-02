@@ -56,9 +56,11 @@ wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
 js-sys = { workspace = true }
 web-sys = { workspace = true, features = [
+    # the timeline bar (web.rs)
+    "HtmlInputElement",
     "console", "Window", "Document", "Element", "HtmlElement", "Node", "HtmlCanvasElement", "Location", "Navigator", "Performance",
     "Event", "EventTarget", "KeyboardEvent", "PointerEvent", "MouseEvent", "WheelEvent", "FocusEvent", "Response", "RequestInit", "Headers",
-    "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url", "HtmlInputElement",
+    "Gamepad", "GamepadButton", "CssStyleDeclaration", "DomRect", "UrlSearchParams", "Url",
 ] }
 
 [dev-dependencies]

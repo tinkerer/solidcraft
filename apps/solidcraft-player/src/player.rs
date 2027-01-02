@@ -3,7 +3,6 @@
 //! and real time, and draw [`Player::frame_scene`].
 use std::collections::BTreeMap;
 
-use game_core::animation::{self, Timeline};
 use game_core::{GameEvent, System, World};
 
 use crate::PlayerError;
@@ -130,6 +129,50 @@ impl Player {
         parts.join(" · ")
     }
 
+    /// Where the scene's animation timeline is (`None`: nothing in the scene is on it).
+    pub fn timeline(&self) -> Option<game_core::animation::Timeline> {
+        game_core::animation::timeline(&self.world)
+    }
+
+    /// Seeks every object on the timeline to clip time `t` (clamped to the timeline) and shows
+    /// that pose now, paused or not. No clip events fire for the jump.
+    pub fn seek(&mut self, t: f64) -> Result<(), PlayerError> {
+        self.start()?;
+        let length = self.timeline().map_or(0.0, |tl| tl.length);
+        let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, length.max(0.0)) };
+        game_core::animation::seek_timeline(&mut self.world, t)?;
+        self.world.refresh_transforms();
+        self.collect_events();
+        Ok(())
+    }
+
+    /// Seeks by `by` seconds from where the timeline is.
+    pub fn seek_by(&mut self, by: f64) -> Result<(), PlayerError> {
+        let at = self.timeline().map_or(0.0, |tl| tl.time);
+        self.seek(at + by)
+    }
+
+    /// The timeline keys, when the scene has a timeline: `,` steps it back one fixed step (and
+    /// pauses), Page Up and Page Down seek a second, Home and End seek to the ends.
+    fn timeline_key(&mut self, binding: &str) -> Result<bool, PlayerError> {
+        if self.timeline().is_none() {
+            return Ok(false);
+        }
+        match binding {
+            "key:Comma" => {
+                self.paused = true;
+                let dt = self.world.scene.settings.fixed_dt;
+                self.seek_by(-dt)?;
+            }
+            "key:PageUp" => self.seek_by(-SEEK_STEP)?,
+            "key:PageDown" => self.seek_by(SEEK_STEP)?,
+            "key:Home" => self.seek(0.0)?,
+            "key:End" => self.seek(f64::INFINITY)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
     /// The names of the systems, in the order they step.
     pub fn system_names(&self) -> Vec<String> {
         self.systems.iter().map(|s| s.name().to_owned()).collect()
@@ -213,50 +256,6 @@ impl Player {
             }
             self.recent.push(e);
         }
-    }
-
-    /// Where the scene's animation timeline is (`None`: nothing in the scene is on it).
-    pub fn timeline(&self) -> Option<Timeline> {
-        animation::timeline(&self.world)
-    }
-
-    /// Seeks every object on the timeline to clip time `t` (clamped to the timeline) and shows
-    /// that pose now, paused or not. No clip events fire for the jump.
-    pub fn seek(&mut self, t: f64) -> Result<(), PlayerError> {
-        self.start()?;
-        let length = self.timeline().map_or(0.0, |tl| tl.length);
-        let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, length.max(0.0)) };
-        animation::seek_timeline(&mut self.world, t)?;
-        self.world.refresh_transforms();
-        self.collect_events();
-        Ok(())
-    }
-
-    /// Seeks by `by` seconds from where the timeline is.
-    pub fn seek_by(&mut self, by: f64) -> Result<(), PlayerError> {
-        let at = self.timeline().map_or(0.0, |tl| tl.time);
-        self.seek(at + by)
-    }
-
-    /// The timeline keys, when the scene has a timeline: `,` steps it back one fixed step (and
-    /// pauses), Page Up and Page Down seek a second, Home and End seek to the ends.
-    fn timeline_key(&mut self, binding: &str) -> Result<bool, PlayerError> {
-        if self.timeline().is_none() {
-            return Ok(false);
-        }
-        match binding {
-            "key:Comma" => {
-                self.paused = true;
-                let dt = self.world.scene.settings.fixed_dt;
-                self.seek_by(-dt)?;
-            }
-            "key:PageUp" => self.seek_by(-SEEK_STEP)?,
-            "key:PageDown" => self.seek_by(SEEK_STEP)?,
-            "key:Home" => self.seek(0.0)?,
-            "key:End" => self.seek(f64::INFINITY)?,
-            _ => return Ok(false),
-        }
-        Ok(true)
     }
 
     /// Reads the step's events, and empties the world's list once it is long. Systems read the
