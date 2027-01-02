@@ -194,13 +194,26 @@ timeline bar appears under the game; drag it, or use `,`, Page Up, Page Down, Ho
 
 ## Progress log
 
+### 2027-01-02
+
+- Merged the updated `feat/game-engine` (the player's TypeScript and Logic Graph providers, its
+  HUD and time-scale keys). Animation now steps after the behaviours and graphs and only when the
+  game has clips or joints; HUD tracks write a HUD slot; the timeline keys moved to `,`, Page Up,
+  Page Down, Home and End because `[` and `]` are the time scale. New tests sit mid-file so they
+  merge cleanly with the scene-cameras and audio branches.
+
 ### 2027-01-01
 
 - Joints (`joint.rs`) and animation clips (`animation.rs`) in `game-core`; `AnimationSystem` in
   the player's default systems, with joint templates from the bundle's baked models; parts drawn
   at their joint poses; seek, timeline bar and keys in the player; the joint and animation API in
-  `game.d.ts`, the prelude and `BehaviourCtx`; eight Logic Graph nodes. Tests are in the crates'
-  existing test files.
+  `game.d.ts`, the prelude and `BehaviourCtx`; eight Logic Graph nodes.
+- Checked: `cargo test -p solidcraft-game-core` (35 tests, 5 new: joints set/clamp/drive and
+  parts following a chain of joints; clips sampled as a pure function of time with step, linear
+  and smooth keys, wrap modes, events forward, backward and across loops, blending; the system
+  playing, firing events, finishing, seeking and cross-fading; seek equals play-through; hostile
+  components), `-p solidcraft-game-logic` (17), `-p solidcraft-game-script` (21) and
+  `-p solidcraft-player` (30, new `timeline_seeks_scrubs_and_draws_joint_poses`).
 
 ## Needs from others
 
